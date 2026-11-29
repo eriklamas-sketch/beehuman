@@ -2547,8 +2547,8 @@ const ENTORNOS_SUPABASE = {
 };
 const ENTORNO_FORZADO = null; // producción. Solo una copia local de prueba lo cambia.
 const ENTORNO_ACTUAL = ENTORNO_FORZADO || 'produccion';
-// Ola 1 (Incidencias): apagada en producción hasta aplicar su migración y autorizar su activación.
-const OLA1_ACTIVA = false;
+// Ola 1 (Incidencias): encendida; las 13 migraciones de Etapa 2 están aplicadas en producción (29-nov-2026). Piloto P9.
+const OLA1_ACTIVA = true;
 // Etapa 1 (Historia laboral e IDSE): encendida; sus 11 migraciones de fase 1 ya están aplicadas en producción (11-nov-2026).
 const LABORAL_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).

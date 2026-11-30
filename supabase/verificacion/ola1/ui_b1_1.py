@@ -128,7 +128,8 @@ with sync_playwright() as p:
     # ============ Nómina: revisión ============
     ctx, pg = abrir(b, 'nomina'); abrir_hoja_revision(pg)
     cab = pg.eval_on_selector_all('#inc-r-importes thead th', 'els => els.map(e => e.textContent.trim())')
-    ok(all(x in cab for x in ('Concepto', 'Cantidad', 'Valor por hora', 'Cálculo', 'Esquema de pago', 'Sugerido', 'Final')), 'C1 Columnas de la revisión', ' | '.join(cab))
+    # Frente visual (29-nov): el cálculo pasa a una segunda línea bajo el concepto (sigue en [data-calculo]).
+    ok(all(x in cab for x in ('Concepto', 'Cantidad', 'Valor por hora', 'Esquema de pago', 'Sugerido', 'Final', 'Estado')), 'C1 Columnas de la revisión (cálculo bajo el concepto)', ' | '.join(cab))
     celda = lambda lid, attr: pg.eval_on_selector(f'#inc-r-importes tr[data-linea="{lid}"] [{attr}]', 'e => e.innerText.replace(/\\s+/g," ").trim()')
     lb = linea(pg, 'BENITO')[0]
     ok(celda(lb['id'], 'data-calculo') == '9 h × $50.00 × 2 + 5 h × $50.00 × 3' and '1,650.00' in lb['txt'],
@@ -148,12 +149,16 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{OUT}/b11_01_revision.png', full_page=True)
     pg.click('#inc-r-volver'); espera(pg, 1200)
     falta = texto(pg, '#inc-r-faltantes')
+    # Frente visual (29-nov): «Marcar como procesado» está en el cierre de «Concentrado».
+    pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); pg.wait_for_timeout(800)
     ok('ADELA PALACIOS GALVAN · Horas extra tarifa: esquema de pago por asignar' in falta and pg.is_disabled('#inc-r-proc'), 'C3 El tablero lo lista entre lo que falta y no deja procesar', falta[:160])
+    pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_selector('#inc-r-tablero', timeout=15000); pg.wait_for_timeout(800)
     pg.click('#inc-r-tablero [data-rev-hoja]'); espera(pg, 1200)
     efe = pg.eval_on_selector(f'[data-esq="{la["id"]}"]', "s => [...s.options].find(o => o.textContent.includes('EFECTIVO')).value")
     pg.select_option(f'[data-esq="{la["id"]}"]', efe); pg.click(f'[data-asignar="{la["id"]}"]'); espera(pg, 1300)
     la2 = linea(pg, 'ADELA')[0]
     ok(la2['cat'] == 'neto' and la2['origen'] == 'pendiente' and 'asignado por Nómina' in la2['txt'], 'C3 Nómina asigna EFECTIVO: neto, por decidir, «asignado por Nómina»', la2['txt'][:110])
+    pg.click('#inc-r-ajustes-sec summary'); pg.wait_for_timeout(200)  # frente visual: la bitácora es plegable
     ok(pg.query_selector('#inc-r-ajustes tr[data-ajuste="esquema"]') is not None and 'por asignar → EFECTIVO' in texto(pg, '#inc-r-ajustes'), 'C3 La asignación aparece en la bitácora', texto(pg, '#inc-r-ajustes')[:120])
     # C4 / C5
     lb = linea(pg, 'BENITO')[0]
@@ -172,8 +177,11 @@ with sync_playwright() as p:
     ok(not pg.errores, 'Nómina (revisión): sin errores de JavaScript', str(pg.errores[:2]))
     # E2 configuración en solo lectura
     pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
-    dis = pg.eval_on_selector_all('#inc-c-cuerpo input, #inc-c-cuerpo select', 'els => els.every(e => e.disabled)')
-    ok(pg.is_visible('#inc-c-solo-lectura') and dis and not pg.is_visible('#inc-c-guardar-prm') and not pg.is_visible('#inc-k-guardar'), 'E2 Nómina ve la configuración en solo lectura (sin guardar ni editar)')
+    # Reorganización de Configuración: Nómina ve valores de consulta, sin campos ni botones de edición.
+    dis = pg.eval_on_selector_all('#inc-c-cuerpo input, #inc-c-cuerpo select, #inc-c-cuerpo textarea', 'els => els.length === 0')
+    ok(pg.is_visible('#inc-c-solo-lectura') and dis and pg.is_visible('#inc-c-prm-consulta') and not pg.is_visible('#inc-c-guardar-prm') and not pg.is_visible('#inc-k-guardar')
+       and not pg.is_visible('#inc-c-editar-prm') and not pg.is_visible('#inc-c-nuevo') and not pg.is_visible('[data-inc-plantilla]') and not pg.is_visible('[data-inc-resp]'),
+       'E2 Nómina ve la configuración en consulta (valores, sin campos, guardar ni editar)', texto(pg, '#inc-c-prm-consulta')[:90] if pg.is_visible('#inc-c-prm-consulta') else '')
     pg.screenshot(path=f'{OUT}/b11_03_config_nomina.png', full_page=True)
     ctx.close()
     # celular
@@ -184,9 +192,11 @@ with sync_playwright() as p:
 
     # ============ E1: Administrador configura ============
     ctx, pg = abrir(b, 'admin'); incidencias(pg); pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
+    if pg.is_visible('#inc-c-editar-prm'): pg.click('#inc-c-editar-prm'); espera(pg, 400)
     ok(pg.is_visible('#inc-c-fdo') and pg.input_value('#inc-c-fdo') in ('2', '2.000'), 'E1 Campo «Factor de horas dobles» (2)', pg.input_value('#inc-c-fdo'))
     pg.fill('#inc-c-umb', ''); pg.fill('#inc-c-fdo', '2.5'); pg.click('#inc-c-guardar-prm'); espera(pg, 1200)
     ok(sql(f"select coalesce(umbral_triples_semana::text,'vacío')||' '||factor_doble from public.inc_parametros where empresa_id='{E1}'") == 'vacío 2.500', 'E1 Umbral vacío (sin triples) y factor doble 2.5 guardados', texto(pg, '#inc-c-msg-prm'))
+    pg.click('#inc-c-nuevo'); espera(pg, 400)
     pg.fill('#inc-k-nom', 'Horas sencillas'); pg.fill('#inc-k-abr', 'HS'); pg.select_option('#inc-k-tipo', 'horas'); pg.select_option('#inc-k-modo', 'tarifa')
     pg.dispatch_event('#inc-k-modo', 'change'); pg.fill('#inc-k-tar', '50')
     ok(pg.is_visible('#inc-k-cls') and 'Nómina lo asigna' in texto(pg, '#inc-k-ayuda'), 'E1 Con tarifa aparece «Esquema preferido» y la ayuda explica la asignación', texto(pg, '#inc-k-ayuda')[:90])
@@ -195,7 +205,31 @@ with sync_playwright() as p:
     fila = pg.eval_on_selector_all('#inc-c-cuerpo table.inc-lista tbody tr', "els => els.map(e => e.innerText.replace(/\\s+/g,' ').trim()).filter(t => t.startsWith('HS '))")
     ok(fila and '$50.00 por hora' in fila[0] and 'EFECTIVO' in fila[0], 'E1 La lista muestra valor y esquema preferido', fila[0] if fila else '')
     pg.screenshot(path=f'{OUT}/b11_05_config_admin.png', full_page=True)
+    # ===== Reorganización de Configuración: consulta separada de la edición (Administrador) =====
+    cons = texto(pg, '#inc-c-prm-consulta')
+    ok(pg.is_visible('#inc-c-prm-consulta') and not pg.is_visible('#inc-c-prm-form') and 'Sin triples' in cons and '× 2.5' in cons and pg.is_visible('#inc-c-editar-prm'),
+       'K1 Tras guardar, los parámetros quedan en consulta con los valores guardados y «Editar parámetros»', cons[:120])
+    ok(not pg.is_visible('#inc-c-form') and pg.is_visible('#inc-c-nuevo') and 'Concepto guardado' in texto(pg, '#inc-c-msg-con'),
+       'K2 Tras guardar un concepto el formulario se cierra, el mensaje sigue visible y queda «Nuevo concepto»', texto(pg, '#inc-c-msg-con'))
+    pg.click('#inc-c-editar-prm'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-prm-form') and not pg.is_visible('#inc-c-prm-consulta') and float(pg.input_value('#inc-c-fdo') or 0) == 2.5, 'K3 «Editar parámetros» abre el formulario con los valores actuales', pg.input_value('#inc-c-fdo'))
+    pg.fill('#inc-c-fdo', '9'); pg.click('#inc-c-cancelar-prm'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-prm-consulta') and sql(f"select factor_doble from public.inc_parametros where empresa_id='{E1}'") == '2.500', 'K4 «Cancelar» vuelve a la consulta sin guardar')
+    pg.click('#inc-c-nuevo'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-form') and texto(pg, '#inc-c-form-titulo').lower() == 'nuevo concepto' and pg.input_value('#inc-k-nom') == '', 'K5 «Nuevo concepto» abre el formulario vacío')
+    pg.click('#inc-k-cancelar'); espera(pg, 400)
+    ok(not pg.is_visible('#inc-c-form'), 'K6 «Cancelar» cierra el formulario de concepto')
+    hs = sql(f"select id from public.inc_conceptos where abreviatura='HS' and empresa_id='{E1}'")
+    pg.click(f'[data-inc-editar="{hs}"]'); espera(pg, 500)
+    ok(pg.is_visible('#inc-c-form') and 'editar concepto' in texto(pg, '#inc-c-form-titulo').lower() and pg.input_value('#inc-k-abr') == 'HS' and pg.is_visible('#inc-t-agregar'),
+       'K7 «Editar» abre el formulario del concepto con su tarifa por área', texto(pg, '#inc-c-form-titulo'))
+    pg.screenshot(path=f'{OUT}/b11_06_config_admin_editar.png', full_page=True)
     ok(not pg.errores, 'Administrador: sin errores de JavaScript', str(pg.errores[:2])); ctx.close()
+    for quien in ('admin', 'nomina'):
+        ctx, pg = abrir(b, quien, 390, 844); incidencias(pg); pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
+        anch = pg.evaluate("() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]")
+        ok(anch[1] <= anch[0] + 1 and pg.is_visible('#inc-c-prm-consulta'), f'K8 Celular ({quien}): Configuración en consulta sin desplazamiento horizontal', str(anch))
+        pg.screenshot(path=f'{OUT}/b11_07_config_celular_{quien}.png', full_page=True); ctx.close()
     b.close()
 
 malas = [x for x in peticiones['coord'] if any(k in x for k in ('inc_importes', 'inc_esquemas_asignables', 'inc_asignar', 'inc_decidir'))]

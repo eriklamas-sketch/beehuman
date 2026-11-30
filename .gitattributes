@@ -1,0 +1,2 @@
+# Los SQL se guardan byte a byte: varias funciones dependen de CRLF exactos y las migraciones verifican huellas.
+*.sql -text

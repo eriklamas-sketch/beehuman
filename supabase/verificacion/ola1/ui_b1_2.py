@@ -153,10 +153,12 @@ with sync_playwright() as p:
     ctx, pg = abrir('nomina'); periodo(pg, P1)
     ok(pg.query_selector('#inc-r-firmar-per') is None and pg.query_selector('#inc-r-ir-conc') is not None and 'importe por decidir' in texto(pg, '#inc-r-faltantes'),
        'U12 Hojas, con pendientes: sin botón de firma de Nómina; solo el estado y el acceso al concentrado', texto(pg, '#inc-r-firma-per')[:120])
-    ok(pg.is_disabled('#inc-r-proc') and 'Falta la firma de Nómina del periodo' in texto(pg, '#inc-r-faltantes'),
-       '+CONS-U1 Sin firma: el faltante se explica y «Marcar como procesado» está deshabilitado')
+    falta_u1 = texto(pg, '#inc-r-faltantes')
     pg.screenshot(path=f'{OUT}/U2_hojas_sin_firma.png', full_page=True)
     concentrado(pg)
+    # Frente visual (29-nov): «Marcar como procesado» está en el cierre de «Concentrado».
+    ok(pg.is_disabled('#inc-r-proc') and 'Falta la firma de Nómina del periodo' in falta_u1,
+       '+CONS-U1 Sin firma: el faltante se explica y «Marcar como procesado» está deshabilitado')
     ok(pg.is_disabled('#inc-r-firmar-per') and 'Primero resuelve los pendientes' in texto(pg, '#inc-r-firma-per') and 'importe por decidir' in texto(pg, '#inc-c-bloquean'),
        'U2 Con un importe por decidir: botón deshabilitado y la explicación (Concentrado)', texto(pg, '#inc-r-firma-per'))
     pg.screenshot(path=f'{OUT}/U2_con_pendientes.png', full_page=True)
@@ -229,7 +231,7 @@ with sync_playwright() as p:
     print('== Procesar desde la pantalla (conservación) ==')
     sql(f"select public.inc_firmar_hoja('{H1}','rh')", 'admin')
     sql(f"select public.inc_firmar_periodo('{P1}', public.inc_firma_periodo_estado('{P1}')->'huella_actual'->>'total')", 'nomina')
-    ctx, pg = abrir('nomina'); periodo(pg, P1)
+    ctx, pg = abrir('nomina'); periodo(pg, P1); concentrado(pg)
     habil = not pg.is_disabled('#inc-r-proc')
     pg.click('#inc-r-proc'); pg.wait_for_timeout(2000)
     ok(habil and 'procesado' in texto(pg, '#inc-r-msg').lower() and pg.query_selector('#inc-r-proc') is None and 'Procesado' in texto(pg, '.inc-cab'),

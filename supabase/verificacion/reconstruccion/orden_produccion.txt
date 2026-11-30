@@ -1,0 +1,31 @@
+# Orden de aplicación en PRODUCCIÓN (vovyvvpwtjdlswerfjqb) y archivo del repositorio que corresponde.
+# Formato: version_registrada_en_produccion | archivo (relativo a supabase/) | reversión
+# La versión registrada es la del momento de aplicar (apply_migration), no la del nombre del archivo.
+# Verificado contra list_migrations de producción el 30-nov-2026 (27 versiones).
+20261001173928 | migrations/20261001173928_base_v1_esquema_reconstruido.sql | (base V1; sin reversión)
+20261018000000 | migrations/20261018000000_beehuman_v2_0_roles_m1_m2.sql | reversion/20261018000000_reversion_v2_0.sql
+20261111195135 | pendiente/20261030000000_normalizar_periodicidades.sql | reversion/20261030000000_reversion_normalizar_periodicidades.sql
+20261111195201 | pendiente/20261030000100_mensual_30_dias.sql | reversion/20261030000100_reversion_mensual_30_dias.sql
+20261111195930 | pendiente/20261104000000_eventos_laborales_idse.sql | reversion/20261104000000_reversion_eventos_laborales_idse.sql
+20261111200057 | pendiente/20261104000100_relacion_principal_con_rp.sql | reversion/20261104000100_reversion_relacion_principal_con_rp.sql
+20261111200222 | pendiente/20261105000000_idse_bajas.sql | reversion/20261105000000_reversion_idse_bajas.sql
+20261111200306 | pendiente/20261105000100_idse_modificaciones.sql | reversion/20261105000100_reversion_idse_modificaciones.sql
+20261111200331 | pendiente/20261107000000_laboral_historial_tipo_email.sql | reversion/20261107000000_reversion_laboral_historial_tipo_email.sql
+20261111202033 | pendiente/20261108000200_modificacion_salario_reglas.sql | reversion/20261108000200_reversion_modificacion_salario_reglas.sql
+20261111202123 | pendiente/20261109000000_fechas_hora_mexico.sql | reversion/20261109000000_reversion_fechas_hora_mexico.sql
+20261111202247 | pendiente/20261109000200_idse_validadores_guia.sql | reversion/20261109000200_reversion_idse_validadores_guia.sql
+20261111202359 | pendiente/20261111000000_idse_umf_numero_interno_opcionales.sql | reversion/20261111000000_reversion_idse_umf_numero_interno_opcionales.sql
+20261127160737 | pendiente/20261028000000_ola1_hoja_coordinador.sql | reversion/20261028000000_reversion_ola1.sql
+20261127162648 | pendiente/20261112000000_b2_incidencias_relacion_esquemas.sql | reversion/20261112000000_reversion_b2_incidencias_relacion_esquemas.sql
+20261127162823 | pendiente/20261112000100_b1_revision_nomina.sql | reversion/20261112000100_reversion_b1_revision_nomina.sql
+20261127163040 | pendiente/20261112000200_b1_1_valor_hora.sql | reversion/20261112000200_reversion_b1_1_valor_hora.sql
+20261127163156 | pendiente/20261112000300_b1_1a_tarifa_por_decidir.sql | reversion/20261112000300_reversion_b1_1a_tarifa_por_decidir.sql
+20261127163305 | pendiente/20261112000400_b1_1b_delete_con_where.sql | reversion/20261112000400_reversion_b1_1b_delete_con_where.sql
+20261129165414 | pendiente/20261113000000_b5_creditos_descuentos.sql | reversion/20261113000000_reversion_b5_creditos_descuentos.sql
+20261129165516 | pendiente/20261116000000_mis_hojas_coordinador.sql | reversion/20261116000000_reversion_mis_hojas_coordinador.sql
+20261129165533 | pendiente/20261117000000_b5_fonacot_completo.sql | reversion/20261117000000_reversion_b5_fonacot_completo.sql
+20261129165741 | pendiente/20261123000000_b3_concentrado_firma_periodo.sql | reversion/20261123000000_reversion_b3_concentrado_firma_periodo.sql
+20261129165824 | pendiente/20261124000000_b6_bandeja_envios.sql | reversion/20261124000000_reversion_b6_bandeja_envios.sql
+20261129165846 | pendiente/20261124000100_ola1_fechas_hora_mexico.sql | reversion/20261124000100_reversion_ola1_fechas_hora_mexico.sql
+20261129170128 | pendiente/20261125000000_excel_canonico_v1.sql | reversion/20261125000000_reversion_excel_canonico_v1.sql
+20261129183801 | pendiente/20261126000000_importacion_masiva_v2.sql | reversion/20261126000000_reversion_importacion_masiva_v2.sql

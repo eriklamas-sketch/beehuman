@@ -503,6 +503,9 @@ body:not(.laboral-activo) [data-tab="idse"],
 body:not(.laboral-activo) #panel-idse,
 body:not(.laboral-activo) [data-detail-tab="historia"],
 body:not(.ola1-activa) #panel-incidencias,
+body:not(.rol-administrador) nav.tabs button[data-tab="usuarios"],
+body:not(.rol-administrador) #panel-usuarios,
+body:not(.usuarios-activo) [data-tab="usuarios"],
 body.rol-coordinador .global-search,
 body.rol-coordinador .company-switch,
 body.rol-coordinador .sidebar-bottom > button:first-of-type { display:none !important; }
@@ -1692,6 +1695,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button data-tab="equipo"><span class="nav-icon">♧</span>Mi equipo</button>
         <button data-tab="incidencias"><span class="nav-icon">◷</span>Incidencias</button>
         <button data-tab="idse"><span class="nav-icon">⇪</span>IDSE</button>
+        <button data-tab="usuarios"><span class="nav-icon">⚿</span>Usuarios</button>
       </nav>
       <div class="sidebar-bottom">
         <button type="button" onclick="cambiarPestana('catalogos')"><span class="nav-icon">⚙</span>Configuración</button>
@@ -2145,6 +2149,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
   </section>
 
   <section class="panel" id="panel-idse"><div id="idse-raiz"></div></section>
+  <section class="panel" id="panel-usuarios"><div id="usr-raiz"></div></section>
   <section class="panel" id="panel-catalogos">
     <!-- @@V21_NAV_INICIO -->
     <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a></span></nav>
@@ -2565,12 +2570,15 @@ const OLA1_ACTIVA = true;
 // VISTA PREVIA: Etapa 1 (Historia laboral e IDSE) solo contra beehuman-pruebas.
 // Antes de publicar en producción debe quedar en false hasta aplicar allí la migración.
 const LABORAL_ACTIVO = true;
+// B1 (Usuarios y accesos): requiere la migración 20261201000000 y la Edge Function «admin-usuarios».
+const USUARIOS_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 const RETORNO_RECUPERACION = (function(){
   try {
     const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
     if (h.get('type') === 'recovery' && h.get('access_token')) return 'recuperar';
+    if (h.get('type') === 'invite' && h.get('access_token')) return 'invitacion';   // B1: enlace de invitación
     if (h.get('error_code') || h.get('error')) return 'enlace_invalido';
   } catch (e) {}
   return null;
@@ -2586,11 +2594,18 @@ let rolPersonalId = null; // V2.0 M2: ficha vinculada del usuario (la usa «Mi e
 const ETIQUETA_ROL = { administrador: 'Administrador', nomina: 'Nómina', consulta: 'Consulta', coordinador: 'Coordinador' };
 function esConsulta(){ return rolActual === 'consulta'; }
 function puedeEscribirPersonal(){ return rolActual === 'administrador' || rolActual === 'nomina'; }
+let accesoDesactivado = false; // B1: el Administrador desactivó este acceso
 async function cargarRolActual(){
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  const { data, error } = await sb.from('usuarios_tenant').select('rol, personal_id').eq('user_id', user.id).maybeSingle();
+  let r = await sb.from('usuarios_tenant').select('rol, personal_id, activo, nombre').eq('user_id', user.id).maybeSingle();
+  // Base sin B1 (columnas activo/nombre inexistentes): se lee como antes.
+  if (r.error && (r.error.code === '42703' || /activo|nombre/.test(r.error.message || ''))) r = await sb.from('usuarios_tenant').select('rol, personal_id').eq('user_id', user.id).maybeSingle();
+  const { data, error } = r;
   if (error) { console.error('No se pudo leer el rol:', error); return null; }
+  accesoDesactivado = !!(data && data.activo === false);
+  ponerIdentidadUsuario(data && data.nombre, user.email);
+  if (accesoDesactivado) { rolPersonalId = null; return null; }
   rolPersonalId = data ? (data.personal_id || null) : null;
   return data ? data.rol : null;
 }
@@ -2609,7 +2624,12 @@ function aplicarRolEnInterfaz(){
   const etiqueta = document.getElementById('usuario-rol');
   if (etiqueta) etiqueta.textContent = ETIQUETA_ROL[rolActual] || 'Sin acceso';
   const texto = document.getElementById('aviso-rol-texto');
-  if (texto) texto.textContent = 'Tu usuario no tiene acceso configurado en BeeHuman. Pide al administrador de tu cuenta que te asigne un rol.';
+  const titulo = document.getElementById('aviso-rol-titulo');
+  if (titulo) titulo.textContent = accesoDesactivado ? 'Acceso desactivado' : 'Sin módulos habilitados';
+  if (texto) texto.textContent = accesoDesactivado
+    ? 'El administrador de tu cuenta desactivó tu acceso a BeeHuman. Si crees que es un error, comunícate con él.'
+    : 'Tu usuario no tiene acceso configurado en BeeHuman. Pide al administrador de tu cuenta que te asigne un rol.';
+  if (accesoDesactivado && etiqueta) etiqueta.textContent = 'Acceso desactivado';
 }
 
 let empresas=[], proyectos=[], personal=[], periodicidades=[];
@@ -4037,7 +4057,7 @@ function desgloseRegistroPatronalHTML(vigentes, esquemas){
 
 // V2.0 M2: pestañas que cada rol puede abrir (los demás roles: todas).
 const PESTANAS_POR_ROL = { consulta: ['resumen', 'lista'], coordinador: ['equipo', 'incidencias'] };
-function pestanaPermitida(tab){ const l = PESTANAS_POR_ROL[rolActual]; return !l || l.includes(tab); }
+function pestanaPermitida(tab){ if (tab === 'usuarios') return rolActual === 'administrador'; const l = PESTANAS_POR_ROL[rolActual]; return !l || l.includes(tab); }
 function cambiarPestana(tab){
   const btn = document.querySelector('nav.tabs button[data-tab="'+tab+'"]');
   if (!btn || !pestanaPermitida(tab)) return;
@@ -4197,9 +4217,12 @@ function actualizarDashboard(){
     }
   }
 }
-function prepararIdentidadUsuario(){
-  const email=(document.getElementById('login-email').value||'').trim();
-  const nombre=email?email.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Usuario BeeHuman';
+function prepararIdentidadUsuario(){ ponerIdentidadUsuario(null, (document.getElementById('login-email').value||'').trim()); }
+// B1: el encabezado usa el nombre visible que define el Administrador; sin él, el correo de la sesión
+// (antes salía del campo del formulario y se perdía al recargar con la sesión abierta).
+function ponerIdentidadUsuario(nombreVisible, email){
+  const nv=(nombreVisible||'').trim();
+  const nombre=nv||(email?email.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Usuario BeeHuman');
   const iniciales=nombre.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'BH';
   const poner=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
   poner('usuario-nombre',nombre);poner('usuario-iniciales',iniciales);poner('saludo-usuario','Hola, '+nombre.split(' ')[0]);
@@ -7703,16 +7726,21 @@ document.getElementById('form-login').addEventListener('submit', async function(
   if (RETORNO_RECUPERACION) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // sin tokens en la barra de direcciones
     mostrarLogin();
-    if (RETORNO_RECUPERACION === 'recuperar') {
+    if (RETORNO_RECUPERACION === 'recuperar' || RETORNO_RECUPERACION === 'invitacion') {
       const { data: { session } } = await sb.auth.getSession();
       if (session) {
         // Si se abandona sin guardar, la sesión del enlace no debe abrir la aplicación en la siguiente visita.
         try { localStorage.setItem('bh_recuperacion_pendiente', '1'); } catch (e) {}
-        vistaLogin('nueva'); document.getElementById('nueva-pass').focus(); return;
+        vistaLogin('nueva');
+        if (RETORNO_RECUPERACION === 'invitacion') {
+          document.getElementById('login-titulo').textContent = 'Bienvenido a BeeHuman';
+          document.getElementById('login-subtitulo').textContent = 'Crea la contraseña con la que entrarás. Debe tener al menos 8 caracteres.';
+        }
+        document.getElementById('nueva-pass').focus(); return;
       }
     }
     vistaLogin('recuperar');
-    toastLogin('toast-recuperar', 'err', 'El enlace venció o ya se usó. Solicita uno nuevo.');
+    toastLogin('toast-recuperar', 'err', 'El enlace venció o ya se usó. Solicita uno nuevo aquí; si era una invitación, pide al administrador que te la reenvíe.');
     return;
   }
   let { data: { session } } = await sb.auth.getSession();
@@ -7862,6 +7890,11 @@ if (OLA1_ACTIVA) {
 if (LABORAL_ACTIVO) {
   document.body.classList.add('laboral-activo');
   const s2 = document.createElement('script'); s2.src = 'laboral.js'; document.body.appendChild(s2);
+}
+// B1: usuarios y accesos (solo Administrador).
+if (USUARIOS_ACTIVO) {
+  document.body.classList.add('usuarios-activo');
+  const s4 = document.createElement('script'); s4.src = 'usuarios.js'; document.body.appendChild(s4);
 }
 </script>
 </body>

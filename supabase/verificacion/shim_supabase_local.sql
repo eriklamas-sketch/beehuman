@@ -43,7 +43,13 @@ create schema if not exists auth;
 grant usage on schema auth to anon, authenticated, service_role;
 create table if not exists auth.users (
   id uuid primary key,
-  email character varying(255)   -- mismo tipo que en Supabase (no text): evita que la base local oculte errores de tipo
+  email character varying(255),  -- mismo tipo que en Supabase (no text): evita que la base local oculte errores de tipo
+  -- B1 (usuarios y accesos): columnas de Supabase Auth que lee admin_usuarios_listar, con sus mismos tipos.
+  created_at timestamp with time zone default now(),
+  invited_at timestamp with time zone,
+  email_confirmed_at timestamp with time zone,
+  last_sign_in_at timestamp with time zone,
+  banned_until timestamp with time zone
 );
 -- Misma definición que usa Supabase: lee el claim «sub» de la sesión.
 create or replace function auth.uid() returns uuid

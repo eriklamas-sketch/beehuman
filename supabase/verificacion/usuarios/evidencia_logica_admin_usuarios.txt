@@ -1,0 +1,25 @@
+OK    L1 sin token → 401, no toca nada
+OK    L2 token inválido → 401, no llama a la base
+OK    L3 acción desconocida → 400
+OK    L4 invitar con enlace: validar → Auth → registrar; devuelve enlace  [getUser,rpc:validar_invitacion,generarEnlace,rpc:registrar_invitacion]
+OK    L4b el registro usa el usuario creado y el actor del JWT
+OK    L4c correo normalizado y redirección https conservada
+OK    L5 falla el registro → 400 con el mensaje de la regla y se elimina el usuario recién creado
+OK    L5b si la compensación falla, queda en la bitácora
+OK    L6 regla de negocio → 400 sin tocar Auth
+OK    L7 actor sin permiso → 403 sin tocar Auth
+OK    L8 usuario previo de Auth: enlace de recuperación y nunca se elimina
+OK    L9 actor del JWT; tenant_id/actor del cuerpo descartados; tipos saneados
+OK    L10 desactivar: base primero, luego bloqueo en Auth
+OK    L10b si la base rechaza, no se bloquea en Auth
+OK    L11 bloqueo en Auth falla → 200 con aviso visible y bitácora
+OK    L11b reactivar quita el bloqueo
+OK    L12 reenviar: enlace nuevo para crear contraseña
+OK    L13 envío por correo: sin enlace en la respuesta
+OK    L14 error inesperado → 500 genérico, sin filtrar datos
+OK    L15 Auth falla al crear: no se registra nada; la bitácora no lleva correos
+OK    L16 redirección no https se descarta (Auth usa su sitio predeterminado)
+OK    L17 revocar: la base valida y registra; después se elimina el usuario de Auth
+OK    L18 si ya entró alguna vez, la base rechaza y no se elimina nada
+OK    L19 si Auth no elimina, queda bloqueado y con aviso visible
+RESUMEN|PASA 24|FALLA 0

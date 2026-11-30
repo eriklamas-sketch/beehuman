@@ -1,5 +1,6 @@
 -- =====================================================================================================
--- BeeHuman · Prueba de aislamiento entre empresas cliente (tenants) en las 28 tablas del NÚCLEO
+-- BeeHuman · Prueba de aislamiento entre empresas cliente (tenants) en las 29 tablas del NÚCLEO
+-- (B1, 1-dic-2026: se agrega usuarios_eventos, historial de accesos; antes eran 28)
 -- (todas las tablas de public que no son inc_* ni cred_*; esas 20 las cubre p67_dos_tenants.sql).
 --
 -- QUÉ HACE
@@ -54,8 +55,8 @@ begin
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
      and c.relname not like 'inc\_%' and c.relname not like 'cred\_%'
      and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name=c.relname and k.column_name='tenant_id');
-  if coalesce(array_length(tablas_tenant,1),0) <> 25 then
-    raise exception 'BEEHUMAN_AISLAMIENTO_ABORTADO: se esperaban 25 tablas del núcleo con tenant_id y hay %: %', array_length(tablas_tenant,1), tablas_tenant;
+  if coalesce(array_length(tablas_tenant,1),0) <> 26 then
+    raise exception 'BEEHUMAN_AISLAMIENTO_ABORTADO: se esperaban 26 tablas del núcleo con tenant_id y hay %: %', array_length(tablas_tenant,1), tablas_tenant;
   end if;
 
   -- ---------------------------------------------------------------- 1. siembra (solo en esta transacción)
@@ -100,6 +101,7 @@ begin
       insert into public.usuarios_tenant (user_id, tenant_id, rol, personal_id) values (u, ts[i], roles[j], case when roles[j] = 'coordinador' then per[i] end);
     end loop;
     insert into public.usuario_alcances (tenant_id, user_id, empresa_id) values (ts[i], us[(i-1)*4 + 3], emp[i]);
+    insert into public.usuarios_eventos (tenant_id, user_id, actor_id, accion) values (ts[i], us[(i-1)*4 + 2], us[(i-1)*4 + 1], 'invitar');
   end loop;
   execute 'set local session_replication_role = origin';
   -- comprobación de siembra: cada tabla del núcleo tiene filas en ambos tenants

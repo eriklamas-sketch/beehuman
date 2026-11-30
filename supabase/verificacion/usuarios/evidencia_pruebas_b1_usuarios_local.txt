@@ -1,0 +1,45 @@
+ERROR:  BEEHUMAN_B1
+B1|R1a Nómina no administra|PASA|42501
+B1|R1b actor desconocido|PASA|42501
+B1|R2 reenviar de otro cliente|PASA|usuario no encontrado
+B1|R2 actualizar de otro cliente|PASA|usuario no encontrado
+B1|R2 desactivar de otro cliente|PASA|usuario no encontrado
+B1|R2 el usuario ajeno sigue intacto|PASA|
+B1|R3a auto-desactivación|PASA|
+B1|R3b auto-cambio de rol|PASA|
+B1|R4 el último Administrador activo no puede dejar de serlo|PASA|1 activo
+B1|R5a correo de otro cliente (mayúsculas)|PASA|
+B1|R5b correo ya es usuario de esta cuenta|PASA|
+B1|R6a coordinador sin ficha|PASA|
+B1|R6b ficha de otro cliente|PASA|
+B1|R6c ficha ya vinculada|PASA|
+B1|V1 Consulta sin alcance|PASA|
+B1|V2 alcance con empresa de otro cliente|PASA|
+B1|V3 correo inválido|PASA|
+B1|F1 validar invitación nueva|PASA|
+B1|F2 usuario de Auth distinto del correo|PASA|
+B1|F3 registrar invitación (vínculo, 2 alcances, evento)|PASA|
+B1|F4 cambio de rol limpia alcances y registra antes/después|PASA|
+B1|F5 guardar sin cambios no ensucia el historial|PASA|
+B1|D1 desactivado: sin cliente, sin rol, 0 filas (antes 4 personas)|PASA|
+B1|D2 no se reenvía a un desactivado|PASA|
+B1|D3 reactivar devuelve el acceso; historial con autor|PASA|
+B1|RA1 reactivar: mismo rol y alcance (antes y después idénticos); ve 3 personas, 0 fuera de su empresa|PASA|
+B1|RA2 después de reactivar, el nuevo alcance asignado es el único que vale|PASA|
+B1|RV1 revocar invitación: inactiva, evento con autor y motivo, deja de ser responsable|PASA|
+B1|RV2 al eliminar el usuario de Auth se va el vínculo y se conserva el historial (2 eventos)|PASA|
+B1|RV3 quien ya entró no se revoca: se desactiva|PASA|
+B1|A1 la app no ejecuta admin_usuarios_operar|PASA|
+B1|A2 la app no escribe usuarios_tenant (I/U/D → sin privilegio)|PASA|
+B1|A3a listar: el Administrador T2 ve solo sus 2 usuarios|PASA|
+B1|A3b listar: Nómina rechazada|PASA|42501
+B1|A4a responsables: Nómina T1 ve 4 de su cliente, 0 ajenos|PASA|
+B1|A4b responsables: el Coordinador no ve usuarios|PASA|
+B1|A5 historial: solo el Administrador de su cliente lo lee (14 eventos); nadie lo escribe|PASA|
+B1|I1 responsables: solo Administrador o Nómina activo del mismo cliente|PASA|
+B1|I2 el listado avisa de qué es responsable cada usuario|PASA|
+B1|I3 firmas con el nombre visible del usuario sin ficha|PASA|
+B1|N1 control: sin filtro «activo» el desactivado vería 4 personas → D1 lo detecta|PASA|
+B1|N2 control: función expuesta → A1 lo detecta|PASA|
+B1|N3 control: política con fuga → el Administrador T2 vería 15 eventos de T1; A5 lo detecta|PASA|
+RESUMEN|PASA 43|FALLA 0

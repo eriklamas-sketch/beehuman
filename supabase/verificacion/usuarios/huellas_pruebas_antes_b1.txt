@@ -1,0 +1,12 @@
+beehuman-pruebas (sflvpgkmtaxzogpgetxn) · antes de aplicar B1 · 30-nov-2026 (huellas.sql, solo lectura)
+ESQUEMA|columnas|1ac3f49eb38105faeae895444a1f2b16
+ESQUEMA|disparadores|280d409cdfa05b22b3f80508def6595f
+ESQUEMA|funciones|5096441960ae012e364c8be84091668b
+ESQUEMA|indices|4ffe74cc2b59c86270826af2b3731e2c
+ESQUEMA|politicas|d99176c7ae7153640c5774e2d50e4412
+ESQUEMA|restricciones|dc45e5777368873ef1c06ff316c59234
+ESQUEMA|tablas_permisos|5f581ba24652cf3f86c0214ca5877405
+ESQUEMA|total|6318bd60f68385507a5c4a4a20562c5b
+ESQUEMA|vistas|db616d8a7664ce06bb1348e4dc6b31a6
+DATOS|~total|6c249140598a3afea67ae10400cd2a47
+ESQUEMA|tablas_permisos_sin_maintain|f8e761a5a62e4f499a86d4e7f062e1ca

@@ -1,4 +1,4 @@
-# Matriz de pruebas por rol y aislamiento (consolidada al 30-nov-2026)
+# Matriz de pruebas por rol y aislamiento (consolidada al 30-nov-2026; actualizada con B1 · Usuarios y accesos)
 
 Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a dónde está la evidencia, con su fecha y su entorno.
 
@@ -14,8 +14,9 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 | Módulo y tablas | L | P | PR | Evidencia |
 |---|---|---|---|---|
 | **Incidencias y Créditos**: 20 tablas `inc_`/`cred_` | ✔ 69 PASA + 3 controles negativos (26-nov) | ✔ 68 PASA (26-nov) | ✔ **68 PASA dinámica (29-nov)**, 8 usuarios, 2 tenants | `supabase/verificacion/aislamiento/p67_dos_tenants.sql`; informes `Etapa2-P6-P7-dos-tenants-resultado-26nov` y `Etapa2-P0-P8-cierre-produccion-29nov` |
-| **Núcleo**: 28 tablas de Personal, Empresas, Historia laboral, IDSE, catálogos, usuarios y tenants | ✔ 132 PASA + 8 controles negativos (30-nov) | ✔ **132 PASA (30-nov)**, huella igual antes y después | Solo estática (30-nov): RLS activo en las 48 tablas, `anon` sin lectura y `authenticated` sin DELETE salvo 7 tablas `inc_` que lo requieren. **Dinámica: no ejecutada; requiere autorización** | `supabase/verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql` y `resultados_20261130.md` |
+| **Núcleo**: 29 tablas de Personal, Empresas, Historia laboral, IDSE, catálogos, usuarios, historial de accesos (`usuarios_eventos`, B1) y tenants | ✔ 137 PASA con B1 (30-nov; antes 132 + 8 controles negativos) | ✔ **137 PASA con B1 (30-nov)**; sin residuos | Solo estática (30-nov): RLS activo en las 48 tablas, `anon` sin lectura y `authenticated` sin DELETE salvo 7 tablas `inc_` que lo requieren. **Dinámica: no ejecutada; requiere autorización** | `supabase/verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql` y `resultados_20261130.md` |
 | V2.0 (15 tablas de entonces, 2 administradores de tenants distintos) | ✔ `PRUEBA_COMPLETA_OK` en base aislada (19-oct) | ✖ B1 nunca se ejecutó; la sustituye la fila anterior | Estática (20-oct) | `docs/V2.0-cierre.md` §6-bis y §7 |
+| **B1 Usuarios y accesos**: reglas, desactivación, revocación, historial y controles negativos | ✔ 43 PASA (30-nov) | ✔ **43 PASA (30-nov)** con B1 aplicada | No aplicada | `supabase/verificacion/usuarios/pruebas_b1_usuarios.sql`, `evidencia_pruebas_b1_usuarios_pruebas.txt`, `aislamiento/resultados_b1_20261130.md` |
 | Historia laboral e IDSE (OT no ve, no da de baja ni registra) | ✔ 134/134 (9-nov) | — | Estática | `supabase/verificacion/eventos/evidencia_pruebas_eventos.txt` |
 
 ## 2. Permisos por rol y módulo
@@ -32,6 +33,11 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 | Créditos (INFONAVIT/FONACOT) | ✔ | ✔ | ✖ | ✖ | ✖ | L: `ui_b5*`. PR: P6/P7 D4 «no ven créditos» |
 | Catálogos compartidos (`causas_baja`, `parametros_generales`) | Lectura | Lectura | Lectura | Lectura | ✖ | L y P 30-nov: nadie inserta, cambia ni borra |
 | Tenants | Solo el suyo | Solo el suyo | Solo el suyo | Solo el suyo | ✖ | L y P 30-nov |
+| **Usuarios: listar, invitar, cambiar rol/alcance/ficha, revocar, desactivar, reactivar** (B1) | ✔ solo su cliente; nunca a sí mismo (rol ni desactivación); siempre queda ≥1 Administrador activo | ✖ (42501) | ✖ | ✖ | ✖ | L y P 30-nov: pruebas_b1_usuarios R1–R6, F, D, RA, RV, A1–A3; `ui_usuarios` U1 (pestaña oculta y forzada) |
+| Usuarios: escritura directa en `usuarios_tenant` / `usuario_alcances` | ✖ | ✖ | ✖ | ✖ | ✖ | L y P: A2 (I/U/D sin privilegio); solo la Edge Function `admin-usuarios` (service_role) vía `admin_usuarios_operar` |
+| Historial de accesos (`usuarios_eventos`) | Lee el de su cliente | ✖ | ✖ | ✖ | ✖ | L y P: A5 y VIS del núcleo; nadie escribe desde la app |
+| Responsables que firman (lista y designación) | Ve y designa (solo ADM/NOM activos) | Ve la lista | ✖ | ✖ | ✖ | L y P: A4, I1; `ui_usuarios` U11 |
+| Usuario desactivado (sesión abierta) | — | — | — | — | — | L y P: D1 (0 filas en todas las tablas), N1 (control negativo detectado); Auth bloqueado (U8 local; real: pendiente recorrido de Erik) |
 
 ## 3. Lo que sigue sin evidencia (y cuándo importa)
 
@@ -39,4 +45,5 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 |---|---|---|
 | Aislamiento **dinámico** del núcleo en producción | Bajo hoy: hay evidencia estática en PR y dinámica en L y P con el mismo esquema. Las políticas de P son idénticas a las de PR (`d99176c7…`) | Antes de dar de alta al primer cliente real, con autorización. Decidir antes qué hacer con el consumo de folios de la prueba I de `personal` |
 | Respaldo de plataforma y restauración real | Alto en cuanto haya datos reales | Requisito obligatorio antes de cargar datos reales de clientes (plan Pro y ensayo) |
-| Interfaz de Personal, IDSE e Importación por rol de punta a punta en P | Bajo | Junto con la pantalla de administración de usuarios (roadmap) |
+| Interfaz de Personal, IDSE e Importación por rol de punta a punta en P | Bajo | Integración de enero (recorridos completos, §6 del plan) |
+| B1: recorrido real de invitación, desactivación, reactivación y revocación con Auth real | Medio hasta comprobarlo | Vista previa `integracion/app` contra P, con Erik (30-nov) |

@@ -516,6 +516,9 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const err = prm.error || con.error;
     if (err) { $('inc-c-cuerpo').innerHTML = `<div class="inc-msg err" style="display:block">${esc(limpiarError(err))}</div>`; return; }
     S.cfg.prm = prm.data; S.cfg.conceptos = con.data || []; S.cfg.areas = are.data || []; S.cfg.clasificaciones = cls.data || [];
+    // B1: usuarios que pueden firmar (Administrador y Nómina). Sin B1 en la base, queda vacío y se conserva «Designarme».
+    const rs = await sb.rpc('usuarios_responsables');
+    S.cfg.responsables = rs.error ? null : (rs.data || []);
     const ids = S.cfg.conceptos.map(c => c.id);
     const ta = ids.length ? await sb.from('inc_tarifas_area').select('*').in('concepto_id', ids) : { data: [] };
     S.cfg.tarifas = ta.data || [];
@@ -523,7 +526,14 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
   }
   function pintarConfig() {
     const p = S.cfg.prm || { base_calculo: 'mixto', jornada_horas: 8, umbral_triples_semana: 9, factor_doble: 2, factor_triple: 3, aviso_horas_dia: 3, aviso_dias_semana: 3, prima_dominical_pct: 25 };
-    const resp = (uid) => !uid ? 'Sin designar' : (uid === S.usuarioId ? 'Tú' : 'Otro usuario');
+    const resp = (uid) => {
+      if (!uid) return 'Sin designar';
+      const u = (S.cfg.responsables || []).find(x => x.user_id === uid);
+      if (!u) return uid === S.usuarioId ? 'Tú' : 'Otro usuario';
+      return u.nombre + (uid === S.usuarioId ? ' (tú)' : '') + (u.activo ? '' : ' — acceso desactivado: designa a otra persona');
+    };
+    const opResp = (sel) => '<option value="">Sin designar</option>' + (S.cfg.responsables || []).filter(u => u.activo || u.user_id === sel)
+      .map(u => `<option value="${esc(u.user_id)}" ${u.user_id === sel ? 'selected' : ''} ${u.activo ? '' : 'disabled'}>${esc(u.nombre)} · ${u.rol === 'administrador' ? 'Administrador' : 'Nómina'}${u.user_id === S.usuarioId ? ' (tú)' : ''}</option>`).join('');
     const ed = S.cfg.editando || {};
     const soloLectura = rolActual !== 'administrador';
     // El formulario de concepto solo se muestra al pulsar «Nuevo concepto», una plantilla o «Editar».
@@ -569,9 +579,15 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
 
       <div class="inc-sec-cab"><h3 class="inc-sec-t">Responsables que firman</h3></div>
       <p class="hint">Nómina: <b>${resp(p.responsable_nomina_user)}</b> · RH: <b>${resp(p.responsable_rh_user)}</b></p>
-      ${soloLectura ? '' : `<div class="inc-acciones"><button type="button" class="inc-sec" data-inc-resp="responsable_nomina_user">Designarme responsable de Nómina</button>
+      ${soloLectura ? '' : (S.cfg.responsables ? `<div class="inc-fila" id="inc-c-resp-form">
+        <div><label for="inc-c-resp-nomina">Responsable de Nómina</label><select id="inc-c-resp-nomina">${opResp(p.responsable_nomina_user)}</select></div>
+        <div><label for="inc-c-resp-rh">Responsable de RH</label><select id="inc-c-resp-rh">${opResp(p.responsable_rh_user)}</select></div></div>
+      <div class="inc-acciones"><button type="button" class="primary" id="inc-c-guardar-resp">Guardar responsables</button>
+        <button type="button" class="inc-sec" data-inc-resp="responsable_nomina_user">Designarme responsable de Nómina</button>
         <button type="button" class="inc-sec" data-inc-resp="responsable_rh_user">Designarme responsable de RH</button></div>
-      <p class="inc-nota">Para designar a otra persona, BeeHuman necesita una función que liste los usuarios de Nómina y Administrador; hoy la base no permite listarlos. Queda como pendiente con su propia autorización.</p>`}
+      <p class="inc-nota">Solo pueden firmar usuarios activos con rol Administrador o Nómina. Los usuarios se administran en «Usuarios».</p>`
+      : `<div class="inc-acciones"><button type="button" class="inc-sec" data-inc-resp="responsable_nomina_user">Designarme responsable de Nómina</button>
+        <button type="button" class="inc-sec" data-inc-resp="responsable_rh_user">Designarme responsable de RH</button></div>`)}
       <div class="inc-msg" id="inc-c-msg-resp"></div>
 
       <div class="inc-sec-cab"><h3 class="inc-sec-t">Conceptos (columnas de la hoja)</h3>
@@ -636,6 +652,8 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     ['inc-k-tipo', 'inc-k-modo'].forEach(id => $(id).addEventListener('change', ayuda)); ayuda();
     $('inc-c-guardar-prm').addEventListener('click', guardarParametros);
     document.querySelectorAll('[data-inc-resp]').forEach(b => b.addEventListener('click', () => designar(b.dataset.incResp)));
+    if ($('inc-c-guardar-resp')) $('inc-c-guardar-resp').addEventListener('click', () => designar(null, {
+      responsable_nomina_user: $('inc-c-resp-nomina').value || null, responsable_rh_user: $('inc-c-resp-rh').value || null }));
     document.querySelectorAll('[data-inc-plantilla]').forEach(b => b.addEventListener('click', () => {
       S.cfg.editando = Object.assign({}, PLANTILLAS[b.dataset.incPlantilla]); pintarConfig();
       // La plantilla solo rellena: el concepto no existe hasta pulsar «Agregar concepto» (hallazgo 1 del piloto).
@@ -677,9 +695,10 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     if (r.error) return msg('inc-c-msg-prm', 'err', limpiarError(r.error));
     S.cfg.editPrm = false; await cargarConfig(); msg('inc-c-msg-prm', 'ok', 'Parámetros guardados. Aplican a las hojas que se envíen desde ahora.');
   }
-  async function designar(campo) {
-    const r = S.cfg.prm ? await sb.from('inc_parametros').update({ [campo]: S.usuarioId }).eq('empresa_id', S.cfg.empresaId)
-      : await sb.from('inc_parametros').insert({ empresa_id: S.cfg.empresaId, tenant_id: S.tenantId, [campo]: S.usuarioId });
+  async function designar(campo, valores) {
+    const v = valores || { [campo]: S.usuarioId };
+    const r = S.cfg.prm ? await sb.from('inc_parametros').update(v).eq('empresa_id', S.cfg.empresaId)
+      : await sb.from('inc_parametros').insert(Object.assign({ empresa_id: S.cfg.empresaId, tenant_id: S.tenantId }, v));
     if (r.error) return msg('inc-c-msg-resp', 'err', limpiarError(r.error));
     await cargarConfig(); msg('inc-c-msg-resp', 'ok', 'Responsable designado.');
   }

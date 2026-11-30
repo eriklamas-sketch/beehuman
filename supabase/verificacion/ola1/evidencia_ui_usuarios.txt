@@ -1,0 +1,70 @@
+== U1 · solo el Administrador ==
+OK    U1 nomina: no ve «Usuarios» ni puede abrir la pestaña
+OK    U1 consulta: no ve «Usuarios» ni puede abrir la pestaña
+OK    U1 coord: no ve «Usuarios» ni puede abrir la pestaña
+OK    U1 Administrador: ve «Usuarios» en el menú
+OK    U12 encabezado con el nombre visible tras abrir con sesión guardada  [Ana Administradora]
+== U2 · lista ==
+OK    U2 lista los 5 usuarios de la cuenta (ninguno de la otra cuenta)  [5]
+OK    U2 estado: activo (ya entró) / invitación pendiente (nunca entró)
+OK    U2 el Coordinador muestra su ficha vinculada
+OK    U2 el propio Administrador aparece «(tú)» y sin «Desactivar»
+OK    U2 contador separado: 2 activos, 3 invitaciones pendientes, 0 desactivados  [{'activo': 2, 'pendiente': 3, 'desactivado': 0}]
+OK    U2 una invitación pendiente ofrece «Revocar invitación» en lugar de «Desactivar»
+== U3 · invitar Nómina ==
+OK    U3 invitación creada: enlace de invitación visible para copiar  [https://local.invalid/auth/v1/verify?type=invite&token=c0d84]
+OK    U3 «Copiar enlace» lo deja en el portapapeles
+OK    U3 la base registra el vínculo (Nómina, nombre visible) y el evento con autor
+OK    U3 aparece en la lista como invitación pendiente
+OK    U3 al cerrar, el enlace deja de mostrarse (no se guarda)
+== U4 · Coordinador ==
+OK    U4 sin ficha no se envía (mensaje claro; no se crea nada)  [Elige la ficha de personal del Coordinador.]
+OK    U4 la ficha ya vinculada a otro usuario aparece deshabilitada
+OK    U4 la búsqueda filtra las fichas por nombre  [['0a100000-0000-4000-8000-000000000011']]
+OK    U4 Coordinador vinculado a ADELA
+== U5 · Consulta ==
+OK    U5 sin alcance no se envía  [Consulta necesita al menos un alcance: elige una empresa, un proyecto o ambos.]
+OK    U5 alcance guardado: una empresa y un proyecto (dos concesiones)
+== U6 · reglas ==
+OK    U6 correo de otra cuenta: rechazado con mensaje de la base  [Ese correo ya está registrado en BeeHuman con otra cuenta y no puede agregarse.]
+OK    U6 correo repetido: rechazado  [Ese correo ya es usuario de esta cuenta.]
+OK    U6 los rechazos no crean usuarios de acceso
+== U7 · editar ==
+OK    U7 alcance reducido a la empresa
+OK    U7 historial: cambio con antes → después, motivo y autor; también la invitación  [HISTORIAL DE ACCESO · CONSULTA.NUEVA@DEMO.INVALID Cambio de acceso · 30/11/2026, 05:10 p.m. · por Ana Administradora Alcance: JARDINES DE MEXICO, CONSTRUCTORA A]
+== U10 · reenviar y propio rol ==
+OK    U10 reenviar: enlace nuevo y evento registrado
+OK    U10 el Administrador no puede cambiar su propio rol (campo bloqueado y aviso)
+== U11 · responsables ==
+OK    U11 la lista de responsables muestra Administradores y Nómina activos (no Consulta)  [['Sin designar', 'Ana Administradora · Administrador (tú)', 'Laura Nueva · Nómina', 'nomina@demo.invalid · Nómina', 'rh@demo.invalid · Nómina']]
+OK    U11 el Administrador designa a otra persona como responsable de Nómina  [Responsable designado.]
+== U8 · desactivar ==
+OK    U8 la confirmación avisa que es responsable que firma
+OK    U8 desactivado en la base, bloqueado en Auth y marcado en la lista
+OK    U8 la lista avisa que era responsable y que hay que designar a otra persona
+OK    U8 sin diálogos del navegador ni errores de JavaScript (Administrador)  [[]]
+OK    U8 el usuario desactivado ve «Acceso desactivado» y ningún módulo  [Acceso desactivado
+
+El administrador de tu cuenta desactivó tu acceso a BeeHuman. Si crees que es un error, comunícate con él.]
+OK    U8 la base no le entrega datos (0 personas)
+== U9 · reactivar ==
+OK    U9 reactivado en la base y sin bloqueo en Auth
+OK    U9 sin errores de JavaScript  [[]]
+OK    U9 el usuario reactivado entra con su mismo rol
+== U15 · revocar ==
+OK    U15 la confirmación explica que el enlace dejará de funcionar
+OK    U15 revocada: el usuario de acceso se elimina (el enlace ya no sirve), sale de la lista y queda el evento
+OK    U15 aparece en «Invitaciones revocadas» con motivo  [Invitaciones revocadas (1)
+coord.nuevo@demo.invalid · Coordinador · 30/11/2026, 05:10 p.m. · por Ana Administradora · Co]
+OK    U15 el mismo correo puede invitarse de nuevo (usuario de acceso nuevo)
+OK    U15 sin errores de JavaScript  [[]]
+== U13 · enlace de invitación ==
+OK    U13 el enlace de invitación pide crear la contraseña (sin tokens en la barra)  [Bienvenido a BeeHuman]
+OK    U13 sin errores de JavaScript  [[]]
+== U14 · celular ==
+OK    U14 lista en tarjetas con etiquetas, sin desplazamiento horizontal  [grid "Rol"]
+OK    U14 formulario de invitación usable a 390 px
+OK    U14 enlace y botón «Copiar» visibles en celular
+OK    U14 sin errores de JavaScript  [[]]
+
+RESUMEN|OK 51|FALLA 0

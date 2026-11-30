@@ -198,6 +198,13 @@
 #panel-incidencias .inc-p-crear .inc-fila{grid-template-columns:repeat(4,minmax(150px,1fr)) auto}
 #panel-incidencias .inc-p-crear .inc-fila button{margin:0;white-space:nowrap}
 #panel-incidencias .card+.card.inc-p-lista-card{margin-top:14px}
+#panel-incidencias .inc-sincoord{border:1px solid #F3D9A4;background:#FFFBF2;border-radius:10px;padding:9px 12px;margin:8px 0 4px;font-size:13px}
+#panel-incidencias .inc-sincoord-cab{display:flex;flex-direction:column;gap:2px}
+#panel-incidencias .inc-sincoord-cab>b{color:#8A5A00}
+#panel-incidencias .inc-sincoord details>summary{cursor:pointer;font-weight:600;color:var(--v21-navy,#16264A);margin-top:6px}
+#panel-incidencias .inc-sincoord table{margin-top:8px}
+#panel-incidencias .inc-sincoord-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#EEF1F7;color:#45506A;font-size:11px;font-weight:600}
+#panel-incidencias .inc-sincoord #inc-sin-coord-ayuda{margin-top:8px}
 @media (max-width:700px){
   #panel-incidencias .inc-franja,#panel-incidencias .inc-cierre{grid-template-columns:1fr}
   #panel-incidencias .inc-consulta{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1099,6 +1106,74 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       const el = $(b.dataset.irLista); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
   }
+  // ---------- Aviso: personas del periodo sin coordinador (informativo; no bloquea firma ni procesado) ----------
+  // Replica, con datos que Administrador y Nómina ya leen, la regla con la que la base arma las hojas
+  // (inc_personas_hoja + inc_relacion_en): una persona entra a una hoja el día D si tiene una asignación de
+  // coordinador que cubre D y una relación laboral vigente con la empresa del periodo ese día.
+  const ddmm = s => { const d = fechaUTC(s); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
+  function rangosDias(dias) {
+    const out = []; let ini = null, prev = null;
+    dias.forEach(d => { if (prev && sumar(prev, 1) === d) { prev = d; return; } if (ini) out.push([ini, prev]); ini = prev = d; });
+    if (ini) out.push([ini, prev]);
+    return out.map(([a, b]) => a === b ? ddmm(a) : `${ddmm(a)}–${ddmm(b)}`).join(', ');
+  }
+  async function coberturaCoordinador(pe) {
+    if (!['administrador', 'nomina'].includes(rolActual)) return null;
+    const [rl, as] = await Promise.all([
+      sb.from('relaciones_laborales').select('personal_id, estado, fecha_ingreso, fecha_baja').eq('empresa_id', pe.empresa_id).neq('estado', 'anulada'),
+      sb.from('inc_asignaciones').select('personal_id, coordinador_id, desde, hasta').lte('desde', pe.fin).or(`hasta.is.null,hasta.gte.${pe.inicio}`)
+    ]);
+    if (rl.error || as.error) return { error: limpiarError(rl.error || as.error) };
+    const dias = []; for (let d = pe.inicio; d <= pe.fin; d = sumar(d, 1)) dias.push(d);
+    const vigente = (r, d) => (!r.fecha_ingreso || r.fecha_ingreso <= d) && ((r.estado === 'vigente' && !r.fecha_baja) || (r.fecha_baja && d <= r.fecha_baja));
+    const relPor = new Map(), asgPor = new Map(), coordinan = new Set();
+    (rl.data || []).forEach(r => { if (!relPor.has(r.personal_id)) relPor.set(r.personal_id, []); relPor.get(r.personal_id).push(r); });
+    (as.data || []).forEach(a => { if (!asgPor.has(a.personal_id)) asgPor.set(a.personal_id, []); asgPor.get(a.personal_id).push(a); coordinan.add(a.coordinador_id); });
+    const pers = new Map((typeof personal !== 'undefined' ? personal : []).map(x => [x.id, x]));
+    const lista = [];
+    relPor.forEach((rels, pid) => {
+      const vig = dias.filter(d => rels.some(r => vigente(r, d)));
+      if (!vig.length) return;
+      const asg = asgPor.get(pid) || [];
+      const sin = vig.filter(d => !asg.some(a => a.desde <= d && (!a.hasta || d <= a.hasta)));
+      if (!sin.length) return;
+      const x = pers.get(pid) || {};
+      lista.push({ id: pid, nombre: x.nombre_completo || 'Persona sin nombre en la lista', empleado: x.empleado_id || '—', total: sin.length === vig.length,
+        diasSin: sin.length, diasVig: vig.length, rangos: rangosDias(sin), coordinador: coordinan.has(pid), externo: x.coordinador_externo || '' });
+    });
+    lista.sort((a, b) => (b.total - a.total) || a.nombre.localeCompare(b.nombre, 'es'));
+    return { lista, sin: lista.filter(x => x.total).length, parcial: lista.filter(x => !x.total).length };
+  }
+  function htmlSinCoord(cob, procesado) {
+    if (!cob) return '';
+    if (cob.error) return `<div class="inc-sincoord" id="inc-sin-coord" data-error="1"><b>No se pudo revisar quién tiene coordinador</b><span class="inc-nota">${esc(cob.error)}</span></div>`;
+    if (!cob.lista.length) return '';
+    const partes = [];
+    if (cob.sin) partes.push(`${plural(cob.sin, 'persona')} sin coordinador en todo el periodo`);
+    if (cob.parcial) partes.push(`${plural(cob.parcial, 'persona')} con cobertura parcial`);
+    return `<div class="inc-sincoord" id="inc-sin-coord" data-sin="${cob.sin}" data-parcial="${cob.parcial}">
+      <div class="inc-sincoord-cab"><b>${esc(partes.join(' · '))}</b>
+        <span class="inc-nota">Aviso informativo: sus incidencias de esos días no llegan a ninguna hoja y en el concentrado aparecen sin incidencias. No impide firmar ni procesar.</span></div>
+      <details id="inc-sin-coord-det"><summary>Ver quiénes y cómo resolverlo</summary>
+        <div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-c-resp" id="inc-sin-coord-tabla"><thead><tr><th>Persona</th><th>ID</th><th>Situación</th><th>Días sin cobertura</th><th></th></tr></thead><tbody>
+        ${cob.lista.map(x => `<tr data-sc-persona="${esc(x.id)}" data-sc-tipo="${x.total ? 'total' : 'parcial'}">
+          <td data-l="Persona"><b>${esc(x.nombre)}</b>${x.coordinador ? '<span class="inc-sincoord-tag" data-sc-coord>Es coordinador</span>' : ''}${x.externo ? `<span class="inc-sincoord-tag" data-sc-externo>Coordinador externo: ${esc(x.externo)}</span>` : ''}</td>
+          <td data-l="ID">${esc(x.empleado)}</td>
+          <td data-l="Situación">${x.total ? '<span class="inc-estado devuelta">Sin coordinador todo el periodo</span>' : '<span class="inc-estado borrador">Cobertura parcial</span>'}</td>
+          <td data-l="Días sin cobertura" data-sc-dias="${x.diasSin}"><b>${x.diasSin} de ${x.diasVig}</b> <span class="inc-nota">${esc(x.rangos)}</span></td>
+          <td class="inc-c-acc"><button type="button" class="inc-sec" data-sc-ficha="${esc(x.id)}">Ver en Personal</button></td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="inc-nota" id="inc-sin-coord-ayuda"><b>Cómo resolverlo:</b> «Ver en Personal» abre la ficha en «Laborales · Organización»; ahí se elige su coordinador «Del directorio» y se guarda.
+          La asignación aplica <b>desde el día en que se guarda</b>: no corrige los días anteriores de este periodo.
+          Un coordinador <b>no puede asignarse a sí mismo</b>: elige a otra persona como su coordinador.
+          Un coordinador externo no tiene hoja en BeeHuman.${procesado ? ' Este periodo ya está procesado: la asignación servirá para los periodos siguientes.' : ''}</p>
+      </details></div>`;
+  }
+  function conectarSinCoord() {
+    document.querySelectorAll('#inc-sin-coord [data-sc-ficha]').forEach(b => b.addEventListener('click', () => {
+      if (typeof abrirDetalle === 'function') abrirDetalle(b.dataset.scFicha, 'organizacion');
+    }));
+  }
   const ORDEN_TABLERO = { devuelta: 0, sin_abrir: 1, borrador: 1, enviada: 2, procesada: 2 };
 
   // ---------- 2. Tablero del periodo ----------
@@ -1123,6 +1198,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         .order('creado_en', { ascending: false })
     ]);
     const respNomina = prmP.data ? prmP.data.responsable_nomina_user : null;
+    const cobCoord = await coberturaCoordinador(p);
     const firmaEst = fEst.error ? null : fEst.data;
     const firmasHist = fHist.data || [];
     const faltan = p.procesado_en ? [] : (fl.error ? [{ tipo: 'error', detalle: limpiarError(fl.error) }] : (fl.data || []));
@@ -1141,6 +1217,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         <p class="hint">Una fila por coordinador con personal de esta empresa (relación laboral vigente) en el periodo.</p></div>
         <div>${p.procesado_en ? '<span class="inc-estado procesada">Procesado</span>' : '<span class="inc-estado borrador">Abierto</span>'}</div></div>
       ${htmlFranja({ R, firmaEst, procesado: !!p.procesado_en, bloquean: bloqueanFirma, soloProcesar, flError: fl.error ? limpiarError(fl.error) : '', listaId: 'inc-r-faltantes' })}
+      ${htmlSinCoord(cobCoord, !!p.procesado_en)}
       ${pestanasPeriodo('hojas')}
       ${filas.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista" id="inc-r-tablero"><thead><tr><th>Coordinador</th><th>Personas</th><th>Hoja</th><th>Firma RH (versión vigente)</th><th>Complementos</th><th></th></tr></thead><tbody>${filasOrd.map(f => `<tr data-coord="${esc(f.coordinador_id)}" data-estado="${esc(f.estado)}">
         <td><b>${esc(f.coordinador)}</b>${f.estado === 'devuelta' && f.ultimo_motivo ? `<span class="inc-motivo">Devuelta: ${esc(f.ultimo_motivo)}</span>` : ''}</td>
@@ -1163,7 +1240,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     </div>`;
     $('inc-r-volver').addEventListener('click', () => { S.rev = {}; vistaRevision(); });
     conectarPestanas(p.id);
-    conectarFranja();
+    conectarFranja(); conectarSinCoord();
     if (cred && cred.data && window.credPanelPeriodo) window.credPanelPeriodo($('inc-r-cred'), Object.assign({ periodo_id: p.id }, cred.data), revPeriodo);
     cont.querySelectorAll('[data-rev-hoja]').forEach(b => b.addEventListener('click', () => { S.rev = { periodoId: p.id, hojaId: b.dataset.revHoja }; vistaRevision(); }));
     // Desde «Hojas» no se firma ni se procesa: los botones llevan al cierre en el concentrado.
@@ -1324,6 +1401,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         .eq('huella->>modalidad', 'preliminar').order('creado_en', { ascending: false }).limit(1)
     ]);
     const procesado = C.estado === 'procesado';
+    const cobCoord = await coberturaCoordinador(pe);
     const faltan = C.faltantes || [];
     const bloquean = faltan.filter(bloqueaFirma), soloProcesar = faltan.filter(f => !bloqueaFirma(f));
     const conceptos = C.conceptos || [], kById = new Map(conceptos.map(k => [k.id, k]));
@@ -1486,6 +1564,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         <p class="hint">Concentrado por persona: solo cuentan las hojas enviadas, en su versión vigente.${est[2] ? ' ' + esc(est[2]) : ''}</p></div>
         <div><span class="inc-estado ${est[1]}" id="inc-c-estado" data-estado="${esc(C.estado)}">${esc(est[0])}</span></div></div>
       ${htmlFranja({ R, firmaEst: firma, procesado, bloquean, soloProcesar, flError: '', listaId: 'inc-c-pendientes' })}
+      ${htmlSinCoord(cobCoord, procesado)}
       ${pestanasPeriodo('concentrado')}
       ${cred && cred.error ? `<div class="inc-msg err" style="display:block">Descuentos de créditos: ${esc(limpiarError(cred.error))}</div>` : ''}
       ${htmlPost}
@@ -1507,7 +1586,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     </div>`;
     $('inc-r-volver').addEventListener('click', () => { S.rev = {}; vistaRevision(); });
     conectarPestanas(pe.id);
-    conectarFranja();
+    conectarFranja(); conectarSinCoord();
     conectarFirmaPeriodo(pe.id, C.huella && C.huella.total, revConcentrado);
     conectarExportar(pe.id);
     // Misma RPC y misma condición que antes en «Hojas» (inc_marcar_procesado; la base exige cero faltantes).

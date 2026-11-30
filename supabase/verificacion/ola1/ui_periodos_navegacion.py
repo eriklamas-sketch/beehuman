@@ -135,6 +135,13 @@ with sync_playwright() as p:
        'N1 Cada periodo de la empresa sintética tiene «Revisar» con el id de su propia fila', f'{len(filas)} filas')
     ok(all(f is not None for f in filas.values()), 'N1 Todas las filas de «Periodos» tienen «Revisar»', str(len(filas)))
     pg.screenshot(path=f'{OUT}/N_escritorio_periodos.png', full_page=True)
+    # Reorganización de Periodos: dos tarjetas (crear / consultar) y «X de Y enviadas»
+    ok(pg.is_visible('#inc-p-crear-card #inc-p-crear') and pg.is_visible('#inc-p-lista-card #inc-p-periodos') and pg.query_selector('#inc-p-crear-card #inc-p-periodos') is None,
+       'P1 «Periodos» separa «Crear periodo» y la lista en dos tarjetas')
+    for pv in PV:
+        env, tot = sql(f"select count(*) filter (where estado <> 'borrador') || '|' || count(*) from public.inc_hojas where periodo_id = '{pv['id']}' and tipo = 'normal'").split('|')
+        celda = pg.inner_text(f'#inc-p-periodos tr[data-periodo="{pv["id"]}"] td[data-l="Hojas enviadas"]').strip()
+        ok(celda == f'{env} de {tot} enviadas', f"P2 {pv['n']}: la columna dice «{env} de {tot} enviadas» (hojas enviadas de hojas abiertas)", celda)
 
     print('== N2 · «Periodos» → «Revisar» abre el periodo correcto ==')
     for pv in PV:

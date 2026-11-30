@@ -185,8 +185,23 @@
 #panel-incidencias .inc-tabla th.inc-th-total{cursor:pointer}
 #panel-incidencias .inc-tabla th.inc-th-total span{display:block;font-size:10px;font-weight:600;color:#8690A6;letter-spacing:.03em}
 #panel-incidencias .inc-leyenda .inc-ley-total{color:#45506A}
+#panel-incidencias h3.inc-sec-t{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6B7385;margin:0}
+#panel-incidencias .inc-sec-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 8px}
+#panel-incidencias .inc-sec-cab .inc-acciones{margin:0}
+#panel-incidencias .inc-consulta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+#panel-incidencias .inc-consulta[hidden],#panel-incidencias .inc-form-caja[hidden]{display:none}
+#panel-incidencias .inc-consulta>div{border:1px solid var(--v21-borde,#E5E9F1);border-radius:10px;padding:8px 12px;background:#fff;min-width:0}
+#panel-incidencias .inc-consulta small{display:block;font-size:11px;color:#8690A6;margin-bottom:2px}
+#panel-incidencias .inc-consulta b{font-size:14px;color:var(--v21-texto,#1C2840)}
+#panel-incidencias .inc-form-caja{border:1px solid #DCE3F0;border-radius:12px;padding:12px 14px;background:#FAFBFE;margin:10px 0 4px}
+#panel-incidencias .inc-form-caja>h3{margin:0 0 4px;font-size:15px}
+#panel-incidencias .inc-p-crear .inc-fila{grid-template-columns:repeat(4,minmax(150px,1fr)) auto}
+#panel-incidencias .inc-p-crear .inc-fila button{margin:0;white-space:nowrap}
+#panel-incidencias .card+.card.inc-p-lista-card{margin-top:14px}
 @media (max-width:700px){
   #panel-incidencias .inc-franja,#panel-incidencias .inc-cierre{grid-template-columns:1fr}
+  #panel-incidencias .inc-consulta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #panel-incidencias .inc-p-crear .inc-fila{grid-template-columns:1fr}
 }
 #panel-incidencias .inc-sub .inc-cuenta{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:#B42318;color:#fff;font-size:11px;line-height:18px;text-align:center}
 nav.tabs button[data-tab="incidencias"] .inc-aviso{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:#B42318;color:#fff;font:700 11px/18px Inter,sans-serif;text-align:center;vertical-align:middle}
@@ -349,18 +364,23 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const cont = $('inc-vista');
     const emps = (typeof empresas !== 'undefined' ? empresas : []).filter(e => e.activo !== false);
     const pers = (typeof periodicidades !== 'undefined' ? periodicidades : []);
-    cont.innerHTML = `<div class="card">
-      <div class="inc-cab"><div><h2>Periodos de incidencias</h2><p class="hint">Cada periodo abre una hoja por coordinador. Los coordinadores capturan, envían y la hoja queda cerrada para ellos.</p></div></div>
+    // Dos tarjetas: crear (edición) y consultar la lista (consulta). Mismos controles, ids y llamadas que antes.
+    cont.innerHTML = `<div class="card inc-p-crear" id="inc-p-crear-card">
+      <div class="inc-cab"><div><h2>Crear periodo</h2><p class="hint">Cada periodo abre una hoja por coordinador. Los coordinadores capturan, envían y la hoja queda cerrada para ellos.</p></div></div>
       <div class="inc-fila">
         <div><label for="inc-p-emp">Empresa</label><select id="inc-p-emp">${emps.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select></div>
         <div><label for="inc-p-per">Periodicidad</label><select id="inc-p-per">${pers.map(p => `<option value="${esc(p.id)}" data-dias="${esc(p.dias_default || 7)}">${esc(p.nombre)}</option>`).join('')}</select></div>
         <div><label for="inc-p-ini">Inicio</label><input type="date" id="inc-p-ini"></div>
         <div><label for="inc-p-fin">Fin</label><input type="date" id="inc-p-fin"></div>
+        <div><button type="button" class="primary" id="inc-p-crear">Crear periodo</button></div>
       </div>
-      <div class="inc-acciones"><button type="button" class="primary" id="inc-p-crear">Crear periodo</button><span class="inc-nota">El fin se calcula con los días de la periodicidad; puedes ajustarlo.</span></div>
+      <span class="inc-nota">El fin se calcula con los días de la periodicidad; puedes ajustarlo.</span>
       <div class="inc-msg" id="inc-p-msg"></div>
+    </div>
+    <div class="card inc-p-lista-card" id="inc-p-lista-card">
+      <div class="inc-cab"><div><h2>Periodos de incidencias</h2><p class="hint">Todas las empresas, del más reciente al más antiguo.</p></div></div>
       <div id="inc-p-lista"><p class="hint">Cargando…</p></div>
-      <p class="inc-nota">Para revisar las hojas enviadas, decidir importes, firmar y marcar el periodo como procesado, usa «Revisión».</p>
+      <p class="inc-nota">Para revisar las hojas enviadas, decidir importes, firmar y marcar el periodo como procesado, usa «Revisar» o la pestaña «Revisión».</p>
     </div>`;
     const ajustarFin = () => {
       const ini = $('inc-p-ini').value; const opt = $('inc-p-per').selectedOptions[0];
@@ -388,7 +408,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const porPer = new Map(); (hojas || []).filter(h => h.tipo === 'normal').forEach(h => { const a = porPer.get(h.periodo_id) || { env: 0, tot: 0 }; a.tot++; if (h.estado !== 'borrador') a.env++; porPer.set(h.periodo_id, a); });
     el.innerHTML = `<table class="inc-lista inc-c-resp" id="inc-p-periodos"><thead><tr><th>Empresa</th><th>Periodo</th><th>Hojas enviadas</th><th>Estado</th><th></th></tr></thead><tbody>${data.map(p => {
       const a = porPer.get(p.id) || { env: 0, tot: 0 };
-      return `<tr data-periodo="${esc(p.id)}"><td data-l="Empresa">${esc(nombreEmpresa(p.empresa_id))}</td><td data-l="Periodo">${esc(fechaLarga(p.inicio))} – ${esc(fechaLarga(p.fin))}</td><td data-l="Hojas enviadas">${a.env} de ${a.tot} abiertas</td><td data-l="Estado">${p.procesado_en ? '<span class="inc-estado procesada">Procesado</span>' : '<span class="inc-estado borrador">Abierto</span>'}</td>
+      return `<tr data-periodo="${esc(p.id)}"><td data-l="Empresa">${esc(nombreEmpresa(p.empresa_id))}</td><td data-l="Periodo">${esc(fechaLarga(p.inicio))} – ${esc(fechaLarga(p.fin))}</td><td data-l="Hojas enviadas">${a.env} de ${a.tot} enviadas</td><td data-l="Estado">${p.procesado_en ? '<span class="inc-estado procesada">Procesado</span>' : '<span class="inc-estado borrador">Abierto</span>'}</td>
         <td class="inc-c-acc"><button type="button" class="inc-sec" data-p-rev="${esc(p.id)}">Revisar</button></td></tr>`;
     }).join('')}</tbody></table>`;
     // Cada fila abre su propio periodo en «Revisión» (antes la lista era solo informativa).
@@ -429,7 +449,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       <div class="inc-cab"><div><h2>Configuración de incidencias</h2><p class="hint">Conceptos, cálculo y responsables por empresa. Los cambios no alteran hojas ya enviadas: cada envío conserva la configuración con la que se calculó.</p></div>
       <div style="min-width:240px"><label for="inc-c-emp" class="inc-nota">Empresa</label><select id="inc-c-emp">${emps.map(e => `<option value="${esc(e.id)}" ${e.id === S.cfg.empresaId ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div></div>
       <div id="inc-c-cuerpo"><p class="hint">Cargando…</p></div></div>`;
-    $('inc-c-emp').addEventListener('change', e => { S.cfg.empresaId = e.target.value; S.cfg.editando = null; cargarConfig(); });
+    $('inc-c-emp').addEventListener('change', e => { S.cfg.empresaId = e.target.value; S.cfg.editando = null; S.cfg.editPrm = false; cargarConfig(); });
     cargarConfig();
   }
   async function cargarConfig() {
@@ -453,8 +473,31 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const resp = (uid) => !uid ? 'Sin designar' : (uid === S.usuarioId ? 'Tú' : 'Otro usuario');
     const ed = S.cfg.editando || {};
     const soloLectura = rolActual !== 'administrador';
+    // El formulario de concepto solo se muestra al pulsar «Nuevo concepto», una plantilla o «Editar».
+    const formCon = !soloLectura && S.cfg.editando != null;
+    const BASES = [['mixto', 'Mixto (todos los esquemas)'], ['bruto', 'Solo bruto'], ['neto', 'Solo neto']];
+    const nf = v => (v == null || v === '') ? '—' : String(Number(v));
+    // Consulta: todos ven los valores. Edición: solo el Administrador, con «Editar parámetros»
+    // (abierta de entrada si la empresa todavía no tiene parámetros guardados).
+    const editPrm = !soloLectura && (!!S.cfg.editPrm || !S.cfg.prm);
+    const consultaPrm = [
+      ['Base de cálculo', (BASES.find(x => x[0] === p.base_calculo) || [, p.base_calculo])[1]],
+      ['Horas de la jornada', nf(p.jornada_horas) + ' h'],
+      ['Horas dobles por semana antes de triples', p.umbral_triples_semana == null ? 'Sin triples' : nf(p.umbral_triples_semana) + ' h'],
+      ['Factor de horas dobles', '× ' + nf(p.factor_doble ?? 2)],
+      ['Factor de horas triples', '× ' + nf(p.factor_triple)],
+      ['Aviso: horas extra por día', nf(p.aviso_horas_dia) + ' h'],
+      ['Aviso: días con horas extra por semana', nf(p.aviso_dias_semana)],
+      ['Prima dominical', nf(p.prima_dominical_pct) + ' %']
+    ];
     $('inc-c-cuerpo').innerHTML = `
-      <h3 style="margin:18px 0 4px">Parámetros de cálculo</h3>
+      <div class="inc-sec-cab"><h3 class="inc-sec-t">Parámetros de cálculo</h3>
+        ${!soloLectura && S.cfg.prm && !editPrm ? '<div class="inc-acciones"><button type="button" class="inc-sec" id="inc-c-editar-prm">Editar parámetros</button></div>' : ''}</div>
+      ${S.cfg.prm || soloLectura ? `<div class="inc-consulta" id="inc-c-prm-consulta" ${editPrm ? 'hidden' : ''}>${consultaPrm.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
+      ${S.cfg.prm ? '' : '<p class="inc-nota" id="inc-c-prm-pred">Valores predeterminados: el Administrador todavía no guarda los parámetros de esta empresa.</p>'}` : ''}
+      <span class="inc-nota">Historial de asignaciones desde: ${p.inicio_historial ? esc(fechaLarga(p.inicio_historial)) : 'se fija al crear el primer periodo'}</span>
+      ${soloLectura ? '' : `<div class="inc-form-caja" id="inc-c-prm-form" ${editPrm ? '' : 'hidden'}>
+      <h3>${S.cfg.prm ? 'Editar parámetros' : 'Definir parámetros'}</h3>
       <div class="inc-fila">
         <div><label for="inc-c-base">Base de cálculo</label><select id="inc-c-base">${opciones([['mixto', 'Mixto (todos los esquemas)'], ['bruto', 'Solo bruto'], ['neto', 'Solo neto']], p.base_calculo)}</select></div>
         <div><label for="inc-c-jor">Horas de la jornada</label><input id="inc-c-jor" type="number" step="0.5" min="1" value="${esc(p.jornada_horas)}"></div>
@@ -467,19 +510,21 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       </div>
       <p class="inc-nota">Valor por hora = tarifa del concepto, o sueldo diario del esquema ÷ horas de la jornada. Horas extra: × factor de dobles hasta el umbral de la semana (lunes a domingo, sumando todos los días); después × factor de triples. Umbral vacío: todas dobles.</p>
       <div class="inc-acciones"><button type="button" class="primary" id="inc-c-guardar-prm">Guardar parámetros</button>
-        <span class="inc-nota">Historial de asignaciones desde: ${p.inicio_historial ? esc(fechaLarga(p.inicio_historial)) : 'se fija al crear el primer periodo'}</span></div>
+        ${S.cfg.prm ? '<button type="button" class="inc-sec" id="inc-c-cancelar-prm">Cancelar</button>' : ''}</div>
+      </div>`}
       <div class="inc-msg" id="inc-c-msg-prm"></div>
 
-      <h3 style="margin:18px 0 4px">Responsables que firman</h3>
+      <div class="inc-sec-cab"><h3 class="inc-sec-t">Responsables que firman</h3></div>
       <p class="hint">Nómina: <b>${resp(p.responsable_nomina_user)}</b> · RH: <b>${resp(p.responsable_rh_user)}</b></p>
-      <div class="inc-acciones"><button type="button" class="inc-sec" data-inc-resp="responsable_nomina_user">Designarme responsable de Nómina</button>
+      ${soloLectura ? '' : `<div class="inc-acciones"><button type="button" class="inc-sec" data-inc-resp="responsable_nomina_user">Designarme responsable de Nómina</button>
         <button type="button" class="inc-sec" data-inc-resp="responsable_rh_user">Designarme responsable de RH</button></div>
-      <p class="inc-nota">Para designar a otra persona, BeeHuman necesita una función que liste los usuarios de Nómina y Administrador; hoy la base no permite listarlos. Queda como pendiente con su propia autorización.</p>
+      <p class="inc-nota">Para designar a otra persona, BeeHuman necesita una función que liste los usuarios de Nómina y Administrador; hoy la base no permite listarlos. Queda como pendiente con su propia autorización.</p>`}
       <div class="inc-msg" id="inc-c-msg-resp"></div>
 
-      <h3 style="margin:18px 0 4px">Conceptos (columnas de la hoja)</h3>
-      <div class="inc-acciones"><span class="inc-nota">Rellenar el formulario con una plantilla:</span>
-        ${Object.entries(PLANTILLAS).map(([k, t]) => `<button type="button" class="inc-sec" data-inc-plantilla="${k}">${esc(t.nombre)}</button>`).join('')}</div>
+      <div class="inc-sec-cab"><h3 class="inc-sec-t">Conceptos (columnas de la hoja)</h3>
+        ${soloLectura || formCon ? '' : '<div class="inc-acciones"><button type="button" class="primary" id="inc-c-nuevo">Nuevo concepto</button></div>'}</div>
+      ${soloLectura ? '' : `<div class="inc-acciones"><span class="inc-nota">Rellenar el formulario con una plantilla:</span>
+        ${Object.entries(PLANTILLAS).map(([k, t]) => `<button type="button" class="inc-sec" data-inc-plantilla="${k}">${esc(t.nombre)}</button>`).join('')}</div>`}
       ${S.cfg.conceptos.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista"><thead><tr><th>Columna</th><th>Concepto</th><th>Unidad</th><th>Cálculo</th><th>Valor</th><th>Esquema preferido</th><th>Estado</th><th></th></tr></thead><tbody>
         ${S.cfg.conceptos.map(c => `<tr><td><b>${esc(c.abreviatura)}</b></td><td>${esc(c.nombre)}</td><td>${esc((UNIDADES.find(u => u[0] === c.unidad) || [, c.unidad])[1])}</td>
           <td>${esc((MODOS.find(m => m[0] === c.modo) || [, c.modo])[1])}</td>
@@ -487,9 +532,9 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
           <td>${c.modo === 'tarifa' && c.tipo !== 'descuento' ? esc(c.clasificacion_pago_id ? nombreClasif(c.clasificacion_pago_id) : 'Sin preferido') : '—'}</td>
           <td>${c.activo ? '<span class="inc-estado enviada">Activo</span>' : '<span class="inc-estado borrador">Inactivo</span>'}</td>
           <td>${soloLectura ? '' : `<button type="button" class="inc-sec" data-inc-editar="${esc(c.id)}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="hint">Sin conceptos todavía. Elige una plantilla para rellenar el formulario, o llénalo tú, y pulsa «Agregar concepto».</p>'}
-      <div id="inc-c-form" ${soloLectura ? 'hidden' : ''}>
-      <h3 style="margin:18px 0 4px" id="inc-c-form-titulo">${ed.id ? 'Editar concepto' : 'Nuevo concepto'}</h3>
+        : `<p class="hint">${soloLectura ? 'Sin conceptos todavía. Los da de alta el Administrador.' : 'Sin conceptos todavía. Pulsa «Nuevo concepto» o elige una plantilla para rellenar el formulario, y después «Agregar concepto».'}</p>`}
+      ${soloLectura ? '' : `<div id="inc-c-form" class="inc-form-caja" ${formCon ? '' : 'hidden'}>
+      <h3 id="inc-c-form-titulo">${ed.id ? 'Editar concepto: ' + esc(ed.nombre || '') : 'Nuevo concepto'}</h3>
       <div class="inc-fila">
         <div><label for="inc-k-nom">Nombre</label><input id="inc-k-nom" maxlength="60" value="${esc(ed.nombre || '')}"></div>
         <div><label for="inc-k-abr">Abreviatura (columna)</label><input id="inc-k-abr" maxlength="6" value="${esc(ed.abreviatura || '')}"></div>
@@ -503,8 +548,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       </div>
       <p class="inc-nota" id="inc-k-ayuda"></p>
       <div class="inc-acciones"><button type="button" class="primary" id="inc-k-guardar">${ed.id ? 'Guardar cambios' : 'Agregar concepto'}</button>
-        ${ed.id ? `<button type="button" class="inc-sec" id="inc-k-activo">${ed.activo ? 'Desactivar' : 'Activar'}</button><button type="button" class="inc-sec" id="inc-k-cancelar">Cancelar</button>` : ''}</div>
-      <div class="inc-msg" id="inc-c-msg-con"></div>
+        ${ed.id ? `<button type="button" class="inc-sec" id="inc-k-activo">${ed.activo ? 'Desactivar' : 'Activar'}</button>` : ''}<button type="button" class="inc-sec" id="inc-k-cancelar">Cancelar</button></div>
       ${ed.id && (ed.modo === 'tarifa' || ed.tipo === 'domingo') && ed.tipo !== 'descuento' ? `
         <h3 style="margin:18px 0 4px">Tarifa por área para ${esc(ed.nombre)}</h3>
         <p class="hint">Sustituye la tarifa general para las personas de esa área.</p>
@@ -513,13 +557,15 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
           <div><label for="inc-t-monto">Tarifa</label><input id="inc-t-monto" type="number" step="0.01" min="0"></div>
           <div><button type="button" class="inc-sec" id="inc-t-agregar">Agregar tarifa por área</button></div></div>
         <div class="inc-msg" id="inc-c-msg-tar"></div>` : ''}
-      </div>`;
+      </div>`}
+      <div class="inc-msg" id="inc-c-msg-con"></div>`;
     if (soloLectura) {
-      $('inc-c-cuerpo').querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = true; });
-      $('inc-c-cuerpo').querySelectorAll('#inc-c-guardar-prm, [data-inc-resp], [data-inc-plantilla]').forEach(el => { el.hidden = true; });
-      $('inc-c-cuerpo').insertAdjacentHTML('afterbegin', '<div class="inc-msg info" style="display:block" id="inc-c-solo-lectura">Solo lectura: la configuración de cálculo la cambia el Administrador.</div>');
+      $('inc-c-cuerpo').insertAdjacentHTML('afterbegin', '<div class="inc-msg info" style="display:block" id="inc-c-solo-lectura">Consulta: la configuración de cálculo la cambia el Administrador.</div>');
       return;
     }
+    if ($('inc-c-editar-prm')) $('inc-c-editar-prm').addEventListener('click', () => { S.cfg.editPrm = true; pintarConfig(); const f = $('inc-c-prm-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if ($('inc-c-cancelar-prm')) $('inc-c-cancelar-prm').addEventListener('click', () => { S.cfg.editPrm = false; pintarConfig(); });
+    if ($('inc-c-nuevo')) $('inc-c-nuevo').addEventListener('click', () => { S.cfg.editando = {}; pintarConfig(); const f = $('inc-c-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('inc-k-nom').focus({ preventScroll: true }); });
     const ayuda = () => {
       const t = $('inc-k-tipo').value, m = $('inc-k-modo').value;
       const textos = {
@@ -543,7 +589,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       msg('inc-c-msg-con', 'info', `Formulario rellenado con «${PLANTILLAS[b.dataset.incPlantilla].nombre}». Todavía no se guarda: revisa los datos y pulsa «Agregar concepto».`);
       const f = $('inc-c-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('inc-k-nom').focus({ preventScroll: true });
     }));
-    document.querySelectorAll('[data-inc-editar]').forEach(b => b.addEventListener('click', () => { S.cfg.editando = Object.assign({}, S.cfg.conceptos.find(c => c.id === b.dataset.incEditar)); pintarConfig(); }));
+    document.querySelectorAll('[data-inc-editar]').forEach(b => b.addEventListener('click', () => { S.cfg.editando = Object.assign({}, S.cfg.conceptos.find(c => c.id === b.dataset.incEditar)); pintarConfig(); const f = $('inc-c-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
     $('inc-k-guardar').addEventListener('click', guardarConcepto);
     if ($('inc-k-cancelar')) $('inc-k-cancelar').addEventListener('click', () => { S.cfg.editando = null; pintarConfig(); });
     if ($('inc-k-activo')) $('inc-k-activo').addEventListener('click', async () => {
@@ -576,7 +622,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const r = S.cfg.prm ? await sb.from('inc_parametros').update(v).eq('empresa_id', S.cfg.empresaId)
       : await sb.from('inc_parametros').insert(Object.assign({ empresa_id: S.cfg.empresaId, tenant_id: S.tenantId }, v));
     if (r.error) return msg('inc-c-msg-prm', 'err', limpiarError(r.error));
-    await cargarConfig(); msg('inc-c-msg-prm', 'ok', 'Parámetros guardados. Aplican a las hojas que se envíen desde ahora.');
+    S.cfg.editPrm = false; await cargarConfig(); msg('inc-c-msg-prm', 'ok', 'Parámetros guardados. Aplican a las hojas que se envíen desde ahora.');
   }
   async function designar(campo) {
     const r = S.cfg.prm ? await sb.from('inc_parametros').update({ [campo]: S.usuarioId }).eq('empresa_id', S.cfg.empresaId)

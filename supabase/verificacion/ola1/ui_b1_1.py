@@ -177,8 +177,11 @@ with sync_playwright() as p:
     ok(not pg.errores, 'Nómina (revisión): sin errores de JavaScript', str(pg.errores[:2]))
     # E2 configuración en solo lectura
     pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
-    dis = pg.eval_on_selector_all('#inc-c-cuerpo input, #inc-c-cuerpo select', 'els => els.every(e => e.disabled)')
-    ok(pg.is_visible('#inc-c-solo-lectura') and dis and not pg.is_visible('#inc-c-guardar-prm') and not pg.is_visible('#inc-k-guardar'), 'E2 Nómina ve la configuración en solo lectura (sin guardar ni editar)')
+    # Reorganización de Configuración: Nómina ve valores de consulta, sin campos ni botones de edición.
+    dis = pg.eval_on_selector_all('#inc-c-cuerpo input, #inc-c-cuerpo select, #inc-c-cuerpo textarea', 'els => els.length === 0')
+    ok(pg.is_visible('#inc-c-solo-lectura') and dis and pg.is_visible('#inc-c-prm-consulta') and not pg.is_visible('#inc-c-guardar-prm') and not pg.is_visible('#inc-k-guardar')
+       and not pg.is_visible('#inc-c-editar-prm') and not pg.is_visible('#inc-c-nuevo') and not pg.is_visible('[data-inc-plantilla]') and not pg.is_visible('[data-inc-resp]'),
+       'E2 Nómina ve la configuración en consulta (valores, sin campos, guardar ni editar)', texto(pg, '#inc-c-prm-consulta')[:90] if pg.is_visible('#inc-c-prm-consulta') else '')
     pg.screenshot(path=f'{OUT}/b11_03_config_nomina.png', full_page=True)
     ctx.close()
     # celular
@@ -189,9 +192,11 @@ with sync_playwright() as p:
 
     # ============ E1: Administrador configura ============
     ctx, pg = abrir(b, 'admin'); incidencias(pg); pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
+    if pg.is_visible('#inc-c-editar-prm'): pg.click('#inc-c-editar-prm'); espera(pg, 400)
     ok(pg.is_visible('#inc-c-fdo') and pg.input_value('#inc-c-fdo') in ('2', '2.000'), 'E1 Campo «Factor de horas dobles» (2)', pg.input_value('#inc-c-fdo'))
     pg.fill('#inc-c-umb', ''); pg.fill('#inc-c-fdo', '2.5'); pg.click('#inc-c-guardar-prm'); espera(pg, 1200)
     ok(sql(f"select coalesce(umbral_triples_semana::text,'vacío')||' '||factor_doble from public.inc_parametros where empresa_id='{E1}'") == 'vacío 2.500', 'E1 Umbral vacío (sin triples) y factor doble 2.5 guardados', texto(pg, '#inc-c-msg-prm'))
+    pg.click('#inc-c-nuevo'); espera(pg, 400)
     pg.fill('#inc-k-nom', 'Horas sencillas'); pg.fill('#inc-k-abr', 'HS'); pg.select_option('#inc-k-tipo', 'horas'); pg.select_option('#inc-k-modo', 'tarifa')
     pg.dispatch_event('#inc-k-modo', 'change'); pg.fill('#inc-k-tar', '50')
     ok(pg.is_visible('#inc-k-cls') and 'Nómina lo asigna' in texto(pg, '#inc-k-ayuda'), 'E1 Con tarifa aparece «Esquema preferido» y la ayuda explica la asignación', texto(pg, '#inc-k-ayuda')[:90])
@@ -200,7 +205,31 @@ with sync_playwright() as p:
     fila = pg.eval_on_selector_all('#inc-c-cuerpo table.inc-lista tbody tr', "els => els.map(e => e.innerText.replace(/\\s+/g,' ').trim()).filter(t => t.startsWith('HS '))")
     ok(fila and '$50.00 por hora' in fila[0] and 'EFECTIVO' in fila[0], 'E1 La lista muestra valor y esquema preferido', fila[0] if fila else '')
     pg.screenshot(path=f'{OUT}/b11_05_config_admin.png', full_page=True)
+    # ===== Reorganización de Configuración: consulta separada de la edición (Administrador) =====
+    cons = texto(pg, '#inc-c-prm-consulta')
+    ok(pg.is_visible('#inc-c-prm-consulta') and not pg.is_visible('#inc-c-prm-form') and 'Sin triples' in cons and '× 2.5' in cons and pg.is_visible('#inc-c-editar-prm'),
+       'K1 Tras guardar, los parámetros quedan en consulta con los valores guardados y «Editar parámetros»', cons[:120])
+    ok(not pg.is_visible('#inc-c-form') and pg.is_visible('#inc-c-nuevo') and 'Concepto guardado' in texto(pg, '#inc-c-msg-con'),
+       'K2 Tras guardar un concepto el formulario se cierra, el mensaje sigue visible y queda «Nuevo concepto»', texto(pg, '#inc-c-msg-con'))
+    pg.click('#inc-c-editar-prm'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-prm-form') and not pg.is_visible('#inc-c-prm-consulta') and float(pg.input_value('#inc-c-fdo') or 0) == 2.5, 'K3 «Editar parámetros» abre el formulario con los valores actuales', pg.input_value('#inc-c-fdo'))
+    pg.fill('#inc-c-fdo', '9'); pg.click('#inc-c-cancelar-prm'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-prm-consulta') and sql(f"select factor_doble from public.inc_parametros where empresa_id='{E1}'") == '2.500', 'K4 «Cancelar» vuelve a la consulta sin guardar')
+    pg.click('#inc-c-nuevo'); espera(pg, 400)
+    ok(pg.is_visible('#inc-c-form') and texto(pg, '#inc-c-form-titulo').lower() == 'nuevo concepto' and pg.input_value('#inc-k-nom') == '', 'K5 «Nuevo concepto» abre el formulario vacío')
+    pg.click('#inc-k-cancelar'); espera(pg, 400)
+    ok(not pg.is_visible('#inc-c-form'), 'K6 «Cancelar» cierra el formulario de concepto')
+    hs = sql(f"select id from public.inc_conceptos where abreviatura='HS' and empresa_id='{E1}'")
+    pg.click(f'[data-inc-editar="{hs}"]'); espera(pg, 500)
+    ok(pg.is_visible('#inc-c-form') and 'editar concepto' in texto(pg, '#inc-c-form-titulo').lower() and pg.input_value('#inc-k-abr') == 'HS' and pg.is_visible('#inc-t-agregar'),
+       'K7 «Editar» abre el formulario del concepto con su tarifa por área', texto(pg, '#inc-c-form-titulo'))
+    pg.screenshot(path=f'{OUT}/b11_06_config_admin_editar.png', full_page=True)
     ok(not pg.errores, 'Administrador: sin errores de JavaScript', str(pg.errores[:2])); ctx.close()
+    for quien in ('admin', 'nomina'):
+        ctx, pg = abrir(b, quien, 390, 844); incidencias(pg); pg.click('[data-inc-vista="config"]'); espera(pg, 1300)
+        anch = pg.evaluate("() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]")
+        ok(anch[1] <= anch[0] + 1 and pg.is_visible('#inc-c-prm-consulta'), f'K8 Celular ({quien}): Configuración en consulta sin desplazamiento horizontal', str(anch))
+        pg.screenshot(path=f'{OUT}/b11_07_config_celular_{quien}.png', full_page=True); ctx.close()
     b.close()
 
 malas = [x for x in peticiones['coord'] if any(k in x for k in ('inc_importes', 'inc_esquemas_asignables', 'inc_asignar', 'inc_decidir'))]

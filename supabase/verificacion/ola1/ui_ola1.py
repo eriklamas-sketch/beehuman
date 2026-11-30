@@ -76,6 +76,7 @@ with sync_playwright() as p:
         pg.click('#inc-k-guardar'); pg.wait_for_timeout(700)
     ok(sql("select string_agg(abreviatura||'/'||modo, ',' order by orden) from inc_conceptos") == 'HE/beehuman,DOM/beehuman,T/tarifa,DESC/tarifa',
        'Administrador agrega 4 conceptos con «Agregar rápido»', sql("select string_agg(abreviatura, ',') from inc_conceptos"))
+    if pg.is_visible('#inc-c-editar-prm'): pg.click('#inc-c-editar-prm'); pg.wait_for_timeout(300)
     pg.select_option('#inc-c-base', 'bruto'); pg.click('#inc-c-guardar-prm'); pg.wait_for_timeout(700)
     ok(sql("select base_calculo from inc_parametros where empresa_id='0c000000-0000-4000-8000-000000000001'") == 'bruto', 'Parámetros guardados (base: solo bruto)')
     pg.click('[data-inc-resp="responsable_rh_user"]'); pg.wait_for_timeout(700)

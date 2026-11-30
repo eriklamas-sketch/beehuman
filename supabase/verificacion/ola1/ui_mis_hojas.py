@@ -163,6 +163,7 @@ with sync_playwright() as p:
     chips = texto(pg, '#inc-r-resumen')
     ok('enviadas' not in chips and '1 hoja sin personal: no requiere envío' in chips, 'M4 Sin «0 de 1 hojas enviadas»; indica la hoja que no requiere envío', chips)
     pg.screenshot(path=f'{OUT}/mh_03_tablero_nomina.png', full_page=True)
+    pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); espera(pg, 800)  # frente visual: procesar está en «Concentrado»
     pg.click('#inc-r-proc'); espera(pg, 1500)
     ok(sql(f"select procesado_en is not null from public.inc_periodos where id='{PER3}'") == 't', 'M4 El periodo se procesa')
     ok(sql(f"select estado||' v'||version_actual from public.inc_hojas where id='{HV}'") == 'borrador v0', 'M4 La hoja vacía se conserva sin cambios')

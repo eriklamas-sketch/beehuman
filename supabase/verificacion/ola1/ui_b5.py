@@ -167,7 +167,9 @@ with sync_playwright() as p:
        'P1 Préstamo ($1,500, saldo $10,000) y FONACOT ($350) por decidir', ' | '.join(x['txt'][:70] for x in filas))
     info = texto(pg, '#cred-p-info')
     ok('1234567890' in info and 'Cuota fija' in info and not any('1234567890' in x['txt'] for x in filas), 'P1 INFONAVIT aparece como informativo (datos para NOI), sin línea de descuento')
-    ok('descuento por decidir' in texto(pg, '#inc-r-faltantes') and pg.is_disabled('#inc-r-proc'), 'P1 Faltantes incluyen los descuentos por decidir; procesar bloqueado')
+    falta_p1 = texto(pg, '#inc-r-faltantes'); pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); pg.wait_for_timeout(800)  # frente visual: procesar está en «Concentrado»
+    ok('descuento por decidir' in falta_p1 and pg.is_disabled('#inc-r-proc'), 'P1 Faltantes incluyen los descuentos por decidir; procesar bloqueado')
+    pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_selector('#inc-r-tablero', timeout=15000); pg.wait_for_timeout(800)
     pg.fill(f'[data-final="{lp["id"]}"]', '1200'); pg.click(f'[data-guardar="{lp["id"]}"]'); espera(pg, 700)
     ok('motivo' in texto(pg, '#cred-p-msg').lower(), 'P2 Modificar sin motivo: se rechaza', texto(pg, '#cred-p-msg'))
     pg.fill(f'[data-final="{lp["id"]}"]', '1200'); pg.fill(f'[data-motivo="{lp["id"]}"]', 'Acuerdo con el trabajador'); pg.click(f'[data-guardar="{lp["id"]}"]'); espera(pg, 1500)

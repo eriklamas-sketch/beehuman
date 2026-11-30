@@ -128,7 +128,8 @@ with sync_playwright() as p:
     # ============ Nómina: revisión ============
     ctx, pg = abrir(b, 'nomina'); abrir_hoja_revision(pg)
     cab = pg.eval_on_selector_all('#inc-r-importes thead th', 'els => els.map(e => e.textContent.trim())')
-    ok(all(x in cab for x in ('Concepto', 'Cantidad', 'Valor por hora', 'Cálculo', 'Esquema de pago', 'Sugerido', 'Final')), 'C1 Columnas de la revisión', ' | '.join(cab))
+    # Frente visual (29-nov): el cálculo pasa a una segunda línea bajo el concepto (sigue en [data-calculo]).
+    ok(all(x in cab for x in ('Concepto', 'Cantidad', 'Valor por hora', 'Esquema de pago', 'Sugerido', 'Final', 'Estado')), 'C1 Columnas de la revisión (cálculo bajo el concepto)', ' | '.join(cab))
     celda = lambda lid, attr: pg.eval_on_selector(f'#inc-r-importes tr[data-linea="{lid}"] [{attr}]', 'e => e.innerText.replace(/\\s+/g," ").trim()')
     lb = linea(pg, 'BENITO')[0]
     ok(celda(lb['id'], 'data-calculo') == '9 h × $50.00 × 2 + 5 h × $50.00 × 3' and '1,650.00' in lb['txt'],
@@ -148,12 +149,16 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{OUT}/b11_01_revision.png', full_page=True)
     pg.click('#inc-r-volver'); espera(pg, 1200)
     falta = texto(pg, '#inc-r-faltantes')
+    # Frente visual (29-nov): «Marcar como procesado» está en el cierre de «Concentrado».
+    pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); pg.wait_for_timeout(800)
     ok('ADELA PALACIOS GALVAN · Horas extra tarifa: esquema de pago por asignar' in falta and pg.is_disabled('#inc-r-proc'), 'C3 El tablero lo lista entre lo que falta y no deja procesar', falta[:160])
+    pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_selector('#inc-r-tablero', timeout=15000); pg.wait_for_timeout(800)
     pg.click('#inc-r-tablero [data-rev-hoja]'); espera(pg, 1200)
     efe = pg.eval_on_selector(f'[data-esq="{la["id"]}"]', "s => [...s.options].find(o => o.textContent.includes('EFECTIVO')).value")
     pg.select_option(f'[data-esq="{la["id"]}"]', efe); pg.click(f'[data-asignar="{la["id"]}"]'); espera(pg, 1300)
     la2 = linea(pg, 'ADELA')[0]
     ok(la2['cat'] == 'neto' and la2['origen'] == 'pendiente' and 'asignado por Nómina' in la2['txt'], 'C3 Nómina asigna EFECTIVO: neto, por decidir, «asignado por Nómina»', la2['txt'][:110])
+    pg.click('#inc-r-ajustes-sec summary'); pg.wait_for_timeout(200)  # frente visual: la bitácora es plegable
     ok(pg.query_selector('#inc-r-ajustes tr[data-ajuste="esquema"]') is not None and 'por asignar → EFECTIVO' in texto(pg, '#inc-r-ajustes'), 'C3 La asignación aparece en la bitácora', texto(pg, '#inc-r-ajustes')[:120])
     # C4 / C5
     lb = linea(pg, 'BENITO')[0]

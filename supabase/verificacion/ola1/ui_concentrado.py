@@ -355,8 +355,10 @@ with sync_playwright() as p:
 
     print('== K18 · Pestaña Hojas ==')
     pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_timeout(1800)
-    ok(pg.query_selector('#inc-r-tablero') is not None and pg.query_selector('#inc-r-firma-per [data-firma-estado="vigente"]') is not None and not pg.is_disabled('#inc-r-proc'),
-       'K18 La pestaña «Hojas» muestra el tablero con la misma firma vigente y permite procesar')
+    ok(pg.query_selector('#inc-r-tablero') is not None and pg.query_selector('#inc-r-firma-per [data-firma-estado="vigente"]') is not None and pg.query_selector('#inc-r-ir-cierre') is not None,
+       'K18 La pestaña «Hojas» muestra el tablero con la misma firma vigente y lleva al cierre')
+    pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); pg.wait_for_timeout(800)  # frente visual: procesar está en el cierre de «Concentrado»
+    ok(not pg.is_disabled('#inc-r-proc'), 'K18 El cierre del concentrado permite procesar')
     proc_antes = None
     pg.click('#inc-r-proc'); pg.wait_for_timeout(2000)
     proc_antes = sql(f"select procesado_en from public.inc_periodos where id='{P1}'")

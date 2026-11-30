@@ -152,10 +152,52 @@
 #panel-incidencias .inc-e-acc button{margin:0;white-space:nowrap}
 #panel-incidencias .inc-e-form{display:flex;flex-direction:column;gap:6px;margin-top:6px;text-align:left}
 #panel-incidencias .inc-e-form textarea{width:100%;min-height:54px;box-sizing:border-box;font:13px Inter,sans-serif;margin:0}
+#panel-incidencias .inc-franja{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+#panel-incidencias .inc-franja-celda{border:1px solid var(--v21-borde,#E5E9F1);border-radius:10px;padding:9px 12px;background:#fff;display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:#45506A}
+#panel-incidencias .inc-franja-celda>small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8690A6}
+#panel-incidencias .inc-franja-celda>b{font-size:14px;color:var(--v21-texto,#1C2840)}
+#panel-incidencias .inc-franja-celda .inc-chips{margin:2px 0 0;gap:6px}
+#panel-incidencias .inc-franja-celda.ok{border-color:#BFE0BC;background:#F5FBF4}
+#panel-incidencias .inc-franja-celda.alerta{border-color:#F2C6C0;background:#FFF6F5}
+#panel-incidencias .inc-franja-celda.alerta>b{color:#B42318}
+#panel-incidencias button.inc-franja-ir{background:none;border:0;padding:0;margin:0;color:var(--v21-navy,#16264A);font:600 12px Inter,sans-serif;text-decoration:underline;cursor:pointer;text-align:left}
+#panel-incidencias .inc-cierre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+#panel-incidencias .inc-paso{border:1px solid var(--v21-borde,#E5E9F1);border-radius:10px;padding:10px 12px;background:#fff;min-width:0}
+#panel-incidencias .inc-paso>.inc-paso-t{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8690A6;margin-bottom:6px}
+#panel-incidencias .inc-paso .inc-panel{border:0;padding:0;margin:0;background:none}
+#panel-incidencias .inc-paso .inc-panel>b:first-child{display:none}
+#panel-incidencias .inc-paso.hecho{border-color:#BFE0BC;background:#F5FBF4}
+#panel-incidencias .inc-paso .inc-chips{margin:4px 0}
+#panel-incidencias .inc-paso .inc-acciones{margin:8px 0 4px}
+#panel-incidencias .inc-razon{display:block;font-size:12px;color:#8A5A00;margin-top:4px}
+#panel-incidencias .inc-imp td.inc-imp-concepto{min-width:170px}
+#panel-incidencias .inc-imp td.inc-imp-concepto>b{margin-right:2px}
+#panel-incidencias .inc-imp td.inc-imp-concepto small.inc-calc-l{display:block;font-size:11px;color:#6B7385;font-weight:400;margin-top:2px;white-space:normal}
+#panel-incidencias .inc-imp tbody tr:not(.inc-persona) td{height:40px;box-sizing:border-box}
+#panel-incidencias .inc-imp tr.inc-persona .inc-pers-badges{display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:8px;vertical-align:middle;font-weight:600}
+#panel-incidencias .inc-dec-nota{display:block;font-size:11px;color:#6B7385;font-weight:400;margin-top:2px}
+#panel-incidencias details.inc-plegable{margin:16px 0 0;border-top:1px solid #EDF0F6;padding-top:10px}
+#panel-incidencias details.inc-plegable>summary{cursor:pointer;font:700 15px Inter,sans-serif;color:var(--v21-texto,#1C2840)}
+#panel-incidencias details.inc-plegable>summary span{font-weight:500;font-size:12px;color:#8690A6;margin-left:6px}
+#panel-incidencias .inc-peligro-zona{border:1px solid #F2C6C0;border-radius:12px;padding:12px 14px;margin:18px 0 0;background:#FFFBFA}
+#panel-incidencias .inc-peligro-zona>small{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#B42318;margin-bottom:6px}
+#panel-incidencias .inc-tabla th.inc-th-total,#panel-incidencias .inc-tabla td.inc-total{background:#F3F5FA;color:#45506A;font-style:normal;border-left:1px solid #E5E9F1}
+#panel-incidencias .inc-tabla th.inc-th-total{cursor:pointer}
+#panel-incidencias .inc-tabla th.inc-th-total span{display:block;font-size:10px;font-weight:600;color:#8690A6;letter-spacing:.03em}
+#panel-incidencias .inc-leyenda .inc-ley-total{color:#45506A}
+@media (max-width:700px){
+  #panel-incidencias .inc-franja,#panel-incidencias .inc-cierre{grid-template-columns:1fr}
+}
 #panel-incidencias .inc-sub .inc-cuenta{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:#B42318;color:#fff;font-size:11px;line-height:18px;text-align:center}
 nav.tabs button[data-tab="incidencias"] .inc-aviso{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:#B42318;color:#fff;font:700 11px/18px Inter,sans-serif;text-align:center;vertical-align:middle}
 nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  // Hallazgo 3 del piloto (un bono de 150 se guardó como 149.99): con el cursor encima, la rueda del mouse cambiaba
+  // la casilla numérica enfocada. En Incidencias la rueda solo desplaza la página; el valor no cambia.
+  document.addEventListener('wheel', ev => {
+    const el = ev.target;
+    if (el && el.matches && el.matches('#panel-incidencias input[type="number"]') && document.activeElement === el) el.blur();
+  }, { capture: true, passive: true });
 
   // ---------- utilidades ----------
   const $ = id => document.getElementById(id);
@@ -436,7 +478,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       <div class="inc-msg" id="inc-c-msg-resp"></div>
 
       <h3 style="margin:18px 0 4px">Conceptos (columnas de la hoja)</h3>
-      <div class="inc-acciones"><span class="inc-nota">Agregar rápido:</span>
+      <div class="inc-acciones"><span class="inc-nota">Rellenar el formulario con una plantilla:</span>
         ${Object.entries(PLANTILLAS).map(([k, t]) => `<button type="button" class="inc-sec" data-inc-plantilla="${k}">${esc(t.nombre)}</button>`).join('')}</div>
       ${S.cfg.conceptos.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista"><thead><tr><th>Columna</th><th>Concepto</th><th>Unidad</th><th>Cálculo</th><th>Valor</th><th>Esquema preferido</th><th>Estado</th><th></th></tr></thead><tbody>
         ${S.cfg.conceptos.map(c => `<tr><td><b>${esc(c.abreviatura)}</b></td><td>${esc(c.nombre)}</td><td>${esc((UNIDADES.find(u => u[0] === c.unidad) || [, c.unidad])[1])}</td>
@@ -445,7 +487,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
           <td>${c.modo === 'tarifa' && c.tipo !== 'descuento' ? esc(c.clasificacion_pago_id ? nombreClasif(c.clasificacion_pago_id) : 'Sin preferido') : '—'}</td>
           <td>${c.activo ? '<span class="inc-estado enviada">Activo</span>' : '<span class="inc-estado borrador">Inactivo</span>'}</td>
           <td>${soloLectura ? '' : `<button type="button" class="inc-sec" data-inc-editar="${esc(c.id)}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="hint">Sin conceptos todavía. Usa «Agregar rápido» o el formulario.</p>'}
+        : '<p class="hint">Sin conceptos todavía. Elige una plantilla para rellenar el formulario, o llénalo tú, y pulsa «Agregar concepto».</p>'}
       <div id="inc-c-form" ${soloLectura ? 'hidden' : ''}>
       <h3 style="margin:18px 0 4px" id="inc-c-form-titulo">${ed.id ? 'Editar concepto' : 'Nuevo concepto'}</h3>
       <div class="inc-fila">
@@ -495,7 +537,12 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     ['inc-k-tipo', 'inc-k-modo'].forEach(id => $(id).addEventListener('change', ayuda)); ayuda();
     $('inc-c-guardar-prm').addEventListener('click', guardarParametros);
     document.querySelectorAll('[data-inc-resp]').forEach(b => b.addEventListener('click', () => designar(b.dataset.incResp)));
-    document.querySelectorAll('[data-inc-plantilla]').forEach(b => b.addEventListener('click', () => { S.cfg.editando = Object.assign({}, PLANTILLAS[b.dataset.incPlantilla]); pintarConfig(); $('inc-k-nom').focus(); }));
+    document.querySelectorAll('[data-inc-plantilla]').forEach(b => b.addEventListener('click', () => {
+      S.cfg.editando = Object.assign({}, PLANTILLAS[b.dataset.incPlantilla]); pintarConfig();
+      // La plantilla solo rellena: el concepto no existe hasta pulsar «Agregar concepto» (hallazgo 1 del piloto).
+      msg('inc-c-msg-con', 'info', `Formulario rellenado con «${PLANTILLAS[b.dataset.incPlantilla].nombre}». Todavía no se guarda: revisa los datos y pulsa «Agregar concepto».`);
+      const f = $('inc-c-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('inc-k-nom').focus({ preventScroll: true });
+    }));
     document.querySelectorAll('[data-inc-editar]').forEach(b => b.addEventListener('click', () => { S.cfg.editando = Object.assign({}, S.cfg.conceptos.find(c => c.id === b.dataset.incEditar)); pintarConfig(); }));
     $('inc-k-guardar').addEventListener('click', guardarConcepto);
     if ($('inc-k-cancelar')) $('inc-k-cancelar').addEventListener('click', () => { S.cfg.editando = null; pintarConfig(); });
@@ -731,11 +778,11 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         : !H.personas.length ? `<div class="inc-msg info" style="display:block" id="inc-sin-personas">No tienes personas asignadas en <b>${esc(empresaTxt)}</b> durante este periodo.</div>` : ''}
       ${!H.proyectos.length && ed ? '<p class="inc-nota" id="inc-nota-proyecto">Proyecto por día: pendiente. Tu usuario no tiene acceso al catálogo de proyectos; habilitarlo requiere una función nueva en la base. Mientras tanto, anótalo en la observación de la persona.</p>' : ''}
       <div class="inc-seg" role="tablist">${vistas.map(([k, n]) => `<button type="button" data-inc-v="${esc(k)}" class="${k === H.vista ? 'activo' : ''}">${esc(n)}</button>`).join('')}</div>
-      <div class="inc-leyenda">${H.vista === 'asistencia' ? '<span><b>·</b> Asistió</span><span><b>F</b> Falta</span><span><b>I</b> Incapacidad</span><span><b>D</b> Descanso</span><span><b>V</b> Vacaciones</span><span><b>P</b> Permiso</span><span><b>—</b> Sin asignación contigo ese día</span>'
+      <div class="inc-leyenda">${H.vista === 'asistencia' ? '<span><b>·</b> Asistió</span><span><b>F</b> Falta</span><span><b>I</b> Incapacidad</span><span><b>D</b> Descanso</span><span><b>V</b> Vacaciones</span><span><b>P</b> Permiso</span><span><b>—</b> Sin asignación contigo ese día</span>' + (H.conceptos.length ? '<span class="inc-ley-total">Las columnas «Total» de la derecha solo suman la semana: para capturar, elige el concepto en los botones de arriba.</span>' : '')
         : H.vista === 'proyecto' ? '<span>Cambia el proyecto solo los días que la persona trabajó en otro; la ficha no se modifica.</span>'
         : conc ? `<span>Captura ${esc(conc.unidad === 'importe' ? 'el importe' : 'la cantidad de ' + conc.unidad)} por día.${(conc.modo === 'beehuman' && !(conc.tipo === 'domingo' && conc.tarifa != null)) || (conc.tipo === 'horas_extra' && conc.modo !== 'sin_importe') ? ' El importe lo calcula Nómina.' : ''}</span>` : ''}</div>
       <div class="inc-tabla-wrap"><table class="inc-tabla"><thead><tr><th class="inc-col-persona">Colaborador</th>${H.dias.map(f => `<th>${esc(dia(f))}</th>`).join('')}
-        ${H.conceptos.map(c => `<th title="${esc(c.nombre)}">${esc(c.abreviatura)}</th>`).join('')}<th>Avisos</th>${H.vista === 'asistencia' ? '<th>Observación</th>' : cDesc ? '<th>Motivo</th><th>Conformidad</th>' : ''}</tr></thead>
+        ${H.conceptos.map(c => `<th class="inc-th-total" data-ir-concepto="${esc(c.id)}" title="Total de la semana de ${esc(c.nombre)} (solo lectura). Se captura por día en la pestaña «${esc(c.abreviatura)}»."><span>Total</span>${esc(c.abreviatura)}</th>`).join('')}<th>Avisos</th>${H.vista === 'asistencia' ? '<th>Observación</th>' : cDesc ? '<th>Motivo</th><th>Conformidad</th>' : ''}</tr></thead>
         <tbody>${H.personas.map(p => { return `<tr data-pid="${esc(p.id)}"><td class="inc-col-persona"><b>${esc(p.nombre)}</b><small>${esc(p.empleado || '')}</small></td>${H.dias.map(f => celda(p, f)).join('')}${totales(p)}<td data-av="${esc(p.id)}">${avisosHtml(p)}</td>${extra(p)}</tr>`; }).join('')}
         ${conc ? `<tr class="inc-sum"><td class="inc-col-persona">Total del día</td>${H.dias.map(sumaCol).join('')}${H.conceptos.map(() => '<td></td>').join('')}<td></td>${cDesc ? '<td></td><td></td>' : ''}</tr>` : ''}</tbody></table></div>
       ${vacia ? '' : `<div style="margin-top:14px"><label for="inc-obs-gral" class="inc-nota">Observación general de la hoja (por ejemplo, por qué subieron las horas extra)</label>
@@ -751,6 +798,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     </div>`;
     $('inc-volver').addEventListener('click', ev => { ev.preventDefault(); salirHoja(); });
     cont.querySelectorAll('[data-inc-v]').forEach(b => b.addEventListener('click', () => { H.vista = b.dataset.incV; H.confirmarEnvio = false; pintarHoja(); }));
+    cont.querySelectorAll('[data-ir-concepto]').forEach(th => th.addEventListener('click', () => { H.vista = th.dataset.irConcepto; H.confirmarEnvio = false; pintarHoja(); }));
     cont.querySelectorAll('select[data-k], input[data-k]').forEach(el => el.addEventListener('change', () => cambiarCelda(el)));
     cont.querySelectorAll('[data-obs]').forEach(el => el.addEventListener('change', () => {
       const o = H.obs.get(el.dataset.obs) || { personal_id: el.dataset.obs }; o.texto = el.value.trim(); H.obs.set(el.dataset.obs, o); marcar();
@@ -955,6 +1003,58 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     }));
   }
 
+  // ---------- Encabezado del periodo (propuesta visual 28-nov, decisión 1) ----------
+  // Solo reorganiza datos que cada vista ya cargó (tablero, faltantes y estado de firma): no hay consultas nuevas.
+  // Resumen de hojas: misma regla que el tablero (D2: borrador sin personas ni capturas no bloquea).
+  function resumenHojas(filas, faltan, procesado, flError) {
+    const noBloquea = f => !procesado && !flError && f.estado === 'borrador' && !f.version_actual && Number(f.personas) === 0
+      && !faltan.some(x => x.tipo === 'hoja' && String(x.detalle).startsWith(f.coordinador + ':'));
+    const env = filas.filter(f => ['enviada', 'procesada'].includes(f.estado)).length;
+    const sinEnviar = filas.filter(f => ['sin_abrir', 'borrador'].includes(f.estado) && !noBloquea(f));
+    const noRequieren = filas.filter(noBloquea).length;
+    const dev = filas.filter(f => f.estado === 'devuelta');
+    return { noBloquea, env, sinEnviar, noRequieren, requeridas: filas.length - noRequieren, dev };
+  }
+  const chipsHojas = R => `<div class="inc-chips" id="inc-r-resumen">
+        ${R.noRequieren ? `<span class="inc-chip" id="inc-r-no-requieren">${plural(R.noRequieren, 'hoja')} sin personal: no requiere${R.noRequieren === 1 ? '' : 'n'} envío</span>` : ''}
+        ${R.sinEnviar.length ? `<span class="inc-chip alerta" id="inc-r-faltan">Falta${R.sinEnviar.length === 1 ? '' : 'n'} por enviar: ${esc(R.sinEnviar.map(f => f.coordinador).join(', '))}</span>` : ''}
+        ${R.dev.length ? `<span class="inc-chip alerta">${plural(R.dev.length, 'devuelta')} sin reenviar</span>` : ''}
+      </div>`;
+  function textoFirmaCorta(firmaEst, procesado) {
+    if (!firmaEst) return ['No disponible', '', ''];
+    const f = firmaEst.firma, est = firmaEst.estado, quien = f ? `${f.nombre || ''} · ${fechaHora(f.creado_en)}` : '';
+    const sec = (firmaEst.secciones_cambiadas || []).map(x => SECCION_HUELLA[x] || x).join(', ');
+    if (est === 'vigente') return ['Vigente', quien, 'ok'];
+    if (est === 'invalidada' && procesado) return ['Cambió después de procesar', quien + (sec ? ' · cambió: ' + sec : ''), 'alerta'];
+    if (est === 'invalidada') return ['Invalidada', 'Cambió: ' + sec, 'alerta'];
+    if (est === 'definicion_anterior') return ['Definición anterior', 'Hay que volver a firmar', 'alerta'];
+    if (procesado) return ['Regla anterior', 'Procesado con firma por hoja', ''];
+    return ['Falta la firma', 'Se firma en «Concentrado»', ''];
+  }
+  // o: { R, firmaEst, procesado, bloquean, soloProcesar, flError, listaId }
+  function htmlFranja(o) {
+    const [fT, fD, fC] = textoFirmaCorta(o.firmaEst, o.procesado);
+    const nB = o.bloquean.length, nP = o.soloProcesar.length;
+    const pend = o.procesado ? ['Periodo procesado', '', 'ok']
+      : o.flError ? ['No se pudo leer', o.flError, 'alerta']
+      : !nB && !nP ? ['Sin pendientes', 'Listo para cerrar', 'ok']
+      : [`${nB} impide${nB === 1 ? '' : 'n'} firmar · ${nP} impide${nP === 1 ? '' : 'n'} solo procesar`, '', nB ? 'alerta' : ''];
+    const R = o.R;
+    return `<div class="inc-franja" id="inc-franja">
+      <div class="inc-franja-celda ${R.requeridas && R.env === R.requeridas && !R.dev.length ? 'ok' : (R.sinEnviar.length || R.dev.length ? 'alerta' : '')}" data-franja="hojas"><small>Hojas</small>
+        <b>${R.requeridas ? `${R.env} de ${plural(R.requeridas, 'hoja')} enviadas` : 'Sin hojas requeridas'}</b>${chipsHojas(R)}</div>
+      <div class="inc-franja-celda ${fC}" data-franja="firma"><small>Firma de Nómina del periodo</small><b>${esc(fT)}</b>${fD ? `<span class="inc-nota">${esc(fD)}</span>` : ''}</div>
+      <div class="inc-franja-celda ${pend[2]}" data-franja="pendientes"><small>Pendientes</small><b>${esc(pend[0])}</b>${pend[1] ? `<span class="inc-nota">${esc(pend[1])}</span>` : ''}
+        ${!o.procesado && (nB || nP) && o.listaId ? `<button type="button" class="inc-franja-ir" data-ir-lista="${esc(o.listaId)}">Ver la lista</button>` : ''}</div>
+    </div>`;
+  }
+  function conectarFranja() {
+    document.querySelectorAll('#inc-franja [data-ir-lista]').forEach(b => b.addEventListener('click', () => {
+      const el = $(b.dataset.irLista); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
+  const ORDEN_TABLERO = { devuelta: 0, sin_abrir: 1, borrador: 1, enviada: 2, procesada: 2 };
+
   // ---------- 2. Tablero del periodo ----------
   async function revPeriodo() {
     const cont = $('inc-vista');
@@ -982,28 +1082,21 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const faltan = p.procesado_en ? [] : (fl.error ? [{ tipo: 'error', detalle: limpiarError(fl.error) }] : (fl.data || []));
     // D2: una hoja en borrador sin personas que la base no cuenta como faltante
     // (sin capturas ni observaciones) se muestra, pero no bloquea.
-    const noBloquea = f => !p.procesado_en && !fl.error && f.estado === 'borrador' && !f.version_actual && Number(f.personas) === 0
-      && !faltan.some(x => x.tipo === 'hoja' && String(x.detalle).startsWith(f.coordinador + ':'));
-    const env = filas.filter(f => ['enviada', 'procesada'].includes(f.estado)).length;
-    const sinEnviar = filas.filter(f => ['sin_abrir', 'borrador'].includes(f.estado) && !noBloquea(f));
-    const noRequieren = filas.filter(noBloquea).length, requeridas = filas.length - noRequieren;
-    const dev = filas.filter(f => f.estado === 'devuelta');
+    const R = resumenHojas(filas, faltan, !!p.procesado_en, !!fl.error), noBloquea = R.noBloquea;
     // Pendientes que bloquean la firma de Nómina: hojas, importes, descuentos y la falta de responsable (las firmas de RH no).
-    const bloqueanFirma = faltan.filter(f => f.tipo !== 'firma' || String(f.detalle).startsWith('Designa al responsable de Nómina'));
+    const bloqueanFirma = faltan.filter(bloqueaFirma), soloProcesar = faltan.filter(f => !bloqueaFirma(f));
     const bloqueFirmaPeriodo = () => htmlFirmaPeriodo({ firmaEst, error: fEst.error, hist: firmasHist, procesado: !!p.procesado_en, resp: respNomina, bloquean: bloqueanFirma.length, soloEstado: true });
+    // Tablero ordenado por bloqueo: devueltas, sin enviar, enviadas y, al final, las que no requieren envío (orden estable).
+    const ordenFila = f => noBloquea(f) ? 3 : (ORDEN_TABLERO[f.estado] ?? 2);
+    const filasOrd = filas.map((f, i) => [f, i]).sort((a, b) => ordenFila(a[0]) - ordenFila(b[0]) || a[1] - b[1]).map(x => x[0]);
     cont.innerHTML = `<div class="card">
       <button type="button" class="inc-volver" id="inc-r-volver">← Periodos</button>
       <div class="inc-cab"><div><h2>${esc(nombreEmpresa(p.empresa_id))} · ${esc(fechaLarga(p.inicio))} – ${esc(fechaLarga(p.fin))}</h2>
         <p class="hint">Una fila por coordinador con personal de esta empresa (relación laboral vigente) en el periodo.</p></div>
         <div>${p.procesado_en ? '<span class="inc-estado procesada">Procesado</span>' : '<span class="inc-estado borrador">Abierto</span>'}</div></div>
+      ${htmlFranja({ R, firmaEst, procesado: !!p.procesado_en, bloquean: bloqueanFirma, soloProcesar, flError: fl.error ? limpiarError(fl.error) : '', listaId: 'inc-r-faltantes' })}
       ${pestanasPeriodo('hojas')}
-      <div class="inc-chips" id="inc-r-resumen">
-        ${requeridas ? `<span class="inc-chip ${env === requeridas ? 'ok' : ''}">${env} de ${plural(requeridas, 'hoja')} enviadas</span>` : ''}
-        ${noRequieren ? `<span class="inc-chip" id="inc-r-no-requieren">${plural(noRequieren, 'hoja')} sin personal: no requiere${noRequieren === 1 ? '' : 'n'} envío</span>` : ''}
-        ${sinEnviar.length ? `<span class="inc-chip alerta" id="inc-r-faltan">Falta${sinEnviar.length === 1 ? '' : 'n'} por enviar: ${esc(sinEnviar.map(f => f.coordinador).join(', '))}</span>` : ''}
-        ${dev.length ? `<span class="inc-chip alerta">${plural(dev.length, 'devuelta')} sin reenviar</span>` : ''}
-      </div>
-      ${filas.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista" id="inc-r-tablero"><thead><tr><th>Coordinador</th><th>Personas</th><th>Hoja</th><th>Firma RH (versión vigente)</th><th>Complementos</th><th></th></tr></thead><tbody>${filas.map(f => `<tr data-coord="${esc(f.coordinador_id)}" data-estado="${esc(f.estado)}">
+      ${filas.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista" id="inc-r-tablero"><thead><tr><th>Coordinador</th><th>Personas</th><th>Hoja</th><th>Firma RH (versión vigente)</th><th>Complementos</th><th></th></tr></thead><tbody>${filasOrd.map(f => `<tr data-coord="${esc(f.coordinador_id)}" data-estado="${esc(f.estado)}">
         <td><b>${esc(f.coordinador)}</b>${f.estado === 'devuelta' && f.ultimo_motivo ? `<span class="inc-motivo">Devuelta: ${esc(f.ultimo_motivo)}</span>` : ''}</td>
         <td>${f.personas}</td>
         <td><span class="inc-estado ${esc(f.estado)}">${esc(ESTADO_TAB[f.estado] || f.estado)}</span>${noBloquea(f) ? ' <span class="inc-nota" data-no-bloquea>sin personas · no bloquea</span>' : ''}${f.version_actual ? ` <span class="inc-nota">v${f.version_actual}${f.enviada_en ? ' · ' + esc(fechaHora(f.enviada_en)) : ''}</span>` : ''}</td>
@@ -1013,28 +1106,22 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         : '<p class="hint">Ningún coordinador tiene personal con relación laboral en esta empresa durante el periodo.</p>'}
       <div id="inc-r-cred">${cred && cred.error ? `<div class="inc-msg err" style="display:block">Descuentos de créditos: ${esc(limpiarError(cred.error))}</div>` : ''}</div>
       <div class="inc-msg" id="inc-r-msg"></div>
-      ${p.procesado_en ? `<p class="inc-nota">Procesado el ${esc(fechaHora(p.procesado_en))}. Lo que llegue después entra como complemento.</p>${bloqueFirmaPeriodo()}`
-        : `<div class="inc-panel" id="inc-r-proc-panel"><b>Marcar el periodo como procesado</b>
-        <p class="hint">Solo se procesa una prenómina completa: todas las hojas enviadas, todos los importes y descuentos aceptados o modificados y las firmas requeridas.</p>
-        ${bloqueFirmaPeriodo()}
+      ${p.procesado_en ? `<p class="inc-nota">Procesado el ${esc(fechaHora(p.procesado_en))} · Lo que llegue después entra como complemento.</p>${bloqueFirmaPeriodo()}`
+        : `<div class="inc-panel" id="inc-r-pend-panel"><b>Pendientes del periodo</b>
         ${faltan.length ? `<div class="inc-msg err" style="display:block" id="inc-r-faltantes"><b>Falta${faltan.length === 1 ? '' : 'n'} ${faltan.length} pendiente${faltan.length === 1 ? '' : 's'} para procesar:</b><ul style="margin:6px 0 0 18px;padding:0">${faltan.map(f => `<li data-tipo="${esc(f.tipo)}">${esc(f.detalle)}</li>`).join('')}</ul></div>`
-          : noRequieren ? '<div class="inc-msg ok" style="display:block" id="inc-r-faltantes">No hay pendientes que bloqueen el procesamiento. Las hojas sin personal asignado y sin capturas no requieren envío.</div>'
+          : R.noRequieren ? '<div class="inc-msg ok" style="display:block" id="inc-r-faltantes">No hay pendientes que bloqueen el procesamiento. Las hojas sin personal asignado y sin capturas no requieren envío.</div>'
           : '<div class="inc-msg ok" style="display:block" id="inc-r-faltantes">Todo está completo: hojas enviadas, importes decididos y firmas registradas.</div>'}
-        <div class="inc-acciones"><button type="button" class="primary" id="inc-r-proc" ${faltan.length ? 'disabled' : ''}>Marcar como procesado</button></div></div>`}
+        ${bloqueFirmaPeriodo()}
+        <div class="inc-acciones"><button type="button" class="primary" id="inc-r-ir-cierre">Ir al cierre en «Concentrado»</button>
+          <span class="inc-nota">Firmar, exportar el Excel oficial y marcar como procesado se hacen en «Concentrado».</span></div></div>`}
     </div>`;
     $('inc-r-volver').addEventListener('click', () => { S.rev = {}; vistaRevision(); });
     conectarPestanas(p.id);
+    conectarFranja();
     if (cred && cred.data && window.credPanelPeriodo) window.credPanelPeriodo($('inc-r-cred'), Object.assign({ periodo_id: p.id }, cred.data), revPeriodo);
     cont.querySelectorAll('[data-rev-hoja]').forEach(b => b.addEventListener('click', () => { S.rev = { periodoId: p.id, hojaId: b.dataset.revHoja }; vistaRevision(); }));
-    // Desde «Hojas» no se firma: el botón lleva al concentrado.
-    if ($('inc-r-ir-conc')) $('inc-r-ir-conc').addEventListener('click', () => { S.rev = { periodoId: p.id, vista: 'concentrado' }; vistaRevision(); });
-    const bp = $('inc-r-proc');
-    if (bp) bp.addEventListener('click', async () => {
-      bp.disabled = true;
-      const { data, error } = await sb.rpc('inc_marcar_procesado', { p_periodo: p.id });
-      if (error) { await revPeriodo(); return msg('inc-r-msg', 'err', limpiarError(error)); }
-      await revPeriodo(); msg('inc-r-msg', 'ok', data || 'Periodo marcado como procesado.');
-    });
+    // Desde «Hojas» no se firma ni se procesa: los botones llevan al cierre en el concentrado.
+    ['inc-r-ir-conc', 'inc-r-ir-cierre'].forEach(id => { if ($(id)) $(id).addEventListener('click', () => { S.rev = { periodoId: p.id, vista: 'concentrado' }; vistaRevision(); }); });
   }
 
   // ---------- 2b. Concentrado del periodo (B-b) ----------
@@ -1236,7 +1323,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const htmlPendientes = procesado ? '' : `<div class="inc-panel" id="inc-c-pendientes"><b>Pendientes</b>
       ${bloquean.length ? `<div class="inc-c-grupo alerta" id="inc-c-bloquean"><b>Impiden firmar y procesar (${bloquean.length})</b><p class="inc-nota">Nómina no puede firmar el periodo mientras existan.</p>${lista(bloquean, 'data-bloquea="firma"')}</div>` : ''}
       ${soloProcesar.length ? `<div class="inc-c-grupo" id="inc-c-solo-procesar"><b>Impiden solo procesar (${soloProcesar.length})</b><p class="inc-nota">Se resuelven con las firmas: RH firma cada hoja y Nómina firma el periodo.</p>${lista(soloProcesar, 'data-bloquea="procesar"')}</div>` : ''}
-      ${!faltan.length ? '<div class="inc-msg ok" style="display:block" id="inc-c-sin-pendientes">Sin pendientes: el periodo se puede marcar como procesado en la pestaña «Hojas».</div>' : ''}
+      ${!faltan.length ? '<div class="inc-msg ok" style="display:block" id="inc-c-sin-pendientes">Sin pendientes: el periodo se puede marcar como procesado en «Cierre del periodo», paso 3.</div>' : ''}
       ${avisos.length ? `<div class="inc-c-grupo info" id="inc-c-avisos"><b>Avisos que no bloquean</b><ul>${avisos.join('')}</ul></div>` : ''}</div>`;
 
     // --- Aviso de cambios después de procesar: informa, no reabre ---
@@ -1328,24 +1415,40 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         <tbody>${filas.map(filaPersona).join('')}</tbody></table></div>` : '<p class="hint" id="inc-c-vacio">Ninguna persona coincide con los filtros.</p>';
       el.querySelectorAll('[data-c-det]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.cDet; F.abiertas.has(id) ? F.abiertas.delete(id) : F.abiertas.add(id); pintarTabla(); }));
     };
+    // --- Cierre del periodo (decisión 3): firmar, exportar y procesar, en orden, con el motivo de cada bloqueo ---
+    const fEstado = firma ? firma.estado : 'sin_firma';
+    const respN = prm.data ? prm.data.responsable_nomina_user : null;
+    const htmlCierre = `<div class="inc-panel" id="inc-c-cierre"><b>Cierre del periodo</b>
+      <div class="inc-cierre">
+        <div class="inc-paso${fEstado === 'vigente' || procesado ? ' hecho' : ''}" data-paso="firmar"><span class="inc-paso-t">Paso 1 · Firmar</span>
+          <div id="inc-c-firma">${htmlFirmaPeriodo({ firmaEst: firma, hist: hist.data || [], procesado, resp: respN, bloquean: bloquean.length })}
+          ${hist.error ? `<p class="inc-nota">No se pudo leer el historial de firmas: ${esc(limpiarError(hist.error))}</p>` : ''}</div></div>
+        <div class="inc-paso" data-paso="exportar"><span class="inc-paso-t">Paso 2 · Exportar</span>
+          ${htmlExportar(C, (prel && prel.data && prel.data[0]) || null) || '<p class="inc-nota">Sin exportación disponible para este estado.</p>'}
+          ${!procesado ? '<span class="inc-nota">Exportar no es requisito para procesar.</span>' : ''}</div>
+        <div class="inc-paso${procesado ? ' hecho' : ''}" data-paso="procesar"><span class="inc-paso-t">Paso 3 · Marcar como procesado</span>
+          ${procesado ? `<span class="inc-chip ok" id="inc-c-procesado">✓ Periodo procesado${pe.procesado_en ? ' el ' + esc(fechaHora(pe.procesado_en)) : ''}</span><p class="inc-nota">Lo que llegue después entra como complemento.</p>`
+            : `<div id="inc-r-proc-panel"><p class="inc-nota">Solo se procesa una prenómina completa: todas las hojas enviadas, todos los importes y descuentos decididos y las firmas requeridas.</p>
+              <div class="inc-acciones"><button type="button" class="primary" id="inc-r-proc" ${faltan.length ? 'disabled' : ''}>Marcar como procesado</button></div>
+              ${faltan.length ? `<span class="inc-razon" id="inc-r-proc-razon">Primero resuelve ${faltan.length === 1 ? 'el pendiente' : `los ${faltan.length} pendientes`} de la lista.</span>` : ''}</div>`}</div>
+      </div></div>`;
     const est = ESTADO_CONC[C.estado] || [C.estado, '', ''];
+    const R = resumenHojas((tb && tb.data) || [], faltan, procesado, !!(tb && tb.error));
     cont.innerHTML = `<div class="card" id="inc-c">
       <button type="button" class="inc-volver" id="inc-r-volver">← Periodos</button>
       <div class="inc-cab"><div><h2>${esc(pe.empresa || nombreEmpresa(pe.empresa_id))} · ${esc(fechaLarga(pe.inicio))} – ${esc(fechaLarga(pe.fin))}</h2>
         <p class="hint">Concentrado por persona: solo cuentan las hojas enviadas, en su versión vigente.${est[2] ? ' ' + esc(est[2]) : ''}</p></div>
         <div><span class="inc-estado ${est[1]}" id="inc-c-estado" data-estado="${esc(C.estado)}">${esc(est[0])}</span></div></div>
+      ${htmlFranja({ R, firmaEst: firma, procesado, bloquean, soloProcesar, flError: '', listaId: 'inc-c-pendientes' })}
       ${pestanasPeriodo('concentrado')}
       ${cred && cred.error ? `<div class="inc-msg err" style="display:block">Descuentos de créditos: ${esc(limpiarError(cred.error))}</div>` : ''}
       ${htmlPost}
       ${htmlNoIncl}
       <div class="inc-msg" id="inc-r-msg"></div>
-      <div class="inc-panel" id="inc-c-firma"><b>Firma de Nómina del periodo</b>
-        ${htmlFirmaPeriodo({ firmaEst: firma, hist: hist.data || [], procesado, resp: prm.data ? prm.data.responsable_nomina_user : null, bloquean: bloquean.length })}
-        ${hist.error ? `<p class="inc-nota">No se pudo leer el historial de firmas: ${esc(limpiarError(hist.error))}</p>` : ''}</div>
-      ${htmlExportar(C, (prel && prel.data && prel.data[0]) || null)}
       ${htmlPendientes}
-      ${htmlSecciones}
+      ${htmlCierre}
       ${htmlTotales}
+      ${htmlSecciones}
       ${htmlHojas}
       <div class="inc-c-filtros" id="inc-c-filtros">
         <input type="search" id="inc-c-q" placeholder="Buscar por nombre o número" value="${esc(F.q)}" aria-label="Buscar persona">
@@ -1358,8 +1461,17 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     </div>`;
     $('inc-r-volver').addEventListener('click', () => { S.rev = {}; vistaRevision(); });
     conectarPestanas(pe.id);
+    conectarFranja();
     conectarFirmaPeriodo(pe.id, C.huella && C.huella.total, revConcentrado);
     conectarExportar(pe.id);
+    // Misma RPC y misma condición que antes en «Hojas» (inc_marcar_procesado; la base exige cero faltantes).
+    const bp = $('inc-r-proc');
+    if (bp) bp.addEventListener('click', async () => {
+      bp.disabled = true;
+      const { data, error } = await sb.rpc('inc_marcar_procesado', { p_periodo: pe.id });
+      if (error) { await revConcentrado(); return msg('inc-r-msg', 'err', limpiarError(error)); }
+      await revConcentrado(); msg('inc-r-msg', 'ok', data || 'Periodo marcado como procesado.');
+    });
     $('inc-c-q').addEventListener('input', e => { F.q = e.target.value; pintarTabla(); });
     if ($('inc-c-coord')) $('inc-c-coord').addEventListener('change', e => { F.coord = e.target.value; pintarTabla(); });
     [['inc-c-f-inc', 'inc'], ['inc-c-f-pend', 'pend'], ['inc-c-f-mov', 'mov']].forEach(([id, k]) => $(id).addEventListener('change', e => { F[k] = e.target.checked; pintarTabla(); }));
@@ -1417,7 +1529,8 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       ajustes, opciones: (asg.data || []).reduce((m, o) => { (m[o.linea_id] = m[o.linea_id] || []).push(o); return m; }, {}),
       prm: prm.data || {}, manuales: new Map((man.data || []).map(m => [m.personal_id, m.sueldo_diario])),
       rps: porId(rps.data), rels: porId(rels.data), personas: porId(pers.data), cls: porId(cls.data), pats: porId(pats.data),
-      conceptos: porId(datos.conceptos), verDescartadas: S.rev.H && S.rev.H.h.id === h.id ? S.rev.H.verDescartadas : false, devolviendo: false
+      conceptos: porId(datos.conceptos), verDescartadas: S.rev.H && S.rev.H.h.id === h.id ? S.rev.H.verDescartadas : false, devolviendo: false,
+      bitacoraAbierta: !!(S.rev.H && S.rev.H.h.id === h.id && S.rev.H.bitacoraAbierta), capturaCerrada: !!(S.rev.H && S.rev.H.h.id === h.id && S.rev.H.capturaCerrada)
     };
     pintarRevHoja();
   }
@@ -1534,22 +1647,31 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       const decide = editable && !['descartado', 'sin_importe', 'por_asignar'].includes(l.origen);
       const motivo = l.origen === 'sin_sueldo' ? `<span class="inc-motivo">${esc((l.detalle && l.detalle.motivo) || 'Sin sueldo para calcular este importe.')}</span>` : '';
       const nAj = H.ajustes.filter(a => a.importe_id === l.id && a.tipo === 'importe').length;
+      const calc = calculoTxt(l);
       return `<tr data-linea="${esc(l.id)}" data-origen="${esc(l.origen)}" data-cat="${esc(categoria(l, H) || '')}" class="${l.origen === 'sin_sueldo' ? 'inc-sin-sueldo' : ''} ${l.origen === 'descartado' ? 'inc-descartada' : ''} ${l.origen === 'por_asignar' ? 'inc-por-asignar' : ''}">
-        <td><b>${esc(c.abreviatura || '')}</b><br><small class="inc-nota">${esc(c.nombre || '')}</small></td>
+        <td class="inc-imp-concepto"><b>${esc(c.abreviatura || '')}</b> <span class="inc-nota">${esc(c.nombre || '')}</span>${calc && calc !== '—' ? `<small class="inc-calc-l" data-calculo>${esc(calc)}</small>` : '<small class="inc-calc-l" data-calculo hidden>—</small>'}</td>
+        <td>${badgeModalidad(l, H)} ${etiquetaEsquema(l, H)}</td>
         <td class="n">${esc(String(Number(l.cantidad)))} <small class="inc-nota">${esc(c.unidad || '')}</small></td>
         <td class="n" data-valor-hora>${valorHoraHtml(l)}</td>
-        <td class="inc-calc" data-calculo>${esc(calculoTxt(l))}</td>
-        <td>${badgeModalidad(l, H)} ${etiquetaEsquema(l, H)}</td>
         <td class="n">${l.sugerido != null ? esc(dinero(l.sugerido)) : '—'}</td>
         <td class="n">${decide ? `<input type="number" min="0" step="0.01" class="inc-final" data-final="${esc(l.id)}" value="${l.final != null ? esc(Number(l.final)) : ''}" placeholder="${l.sugerido != null ? esc(Number(l.sugerido)) : 'Importe'}" aria-label="Importe final"><br><input type="text" maxlength="200" class="inc-motivo-aj" data-motivo="${esc(l.id)}" placeholder="Motivo si cambias el importe" aria-label="Motivo del ajuste">` : (l.final != null ? esc(dinero(l.final)) : '—')}</td>
-        <td><span class="inc-dec ${esc(l.origen)}">${esc(DECISION[l.origen] || l.origen)}</span>${nAj ? `<span class="inc-nota" style="display:block">${plural(nAj, 'ajuste')}</span>` : ''}${motivo}</td>
+        <td><span class="inc-dec ${esc(l.origen)}">${esc(DECISION[l.origen] || l.origen)}</span>${l.origen === 'modificado' ? '<span class="inc-dec-nota">Motivo en la bitácora</span>' : ''}${nAj ? `<span class="inc-nota" style="display:block">${plural(nAj, 'ajuste')}</span>` : ''}${motivo}</td>
         <td>${decide ? `${l.origen === 'pendiente' && l.sugerido != null ? `<button type="button" class="inc-sec" data-aceptar="${esc(l.id)}">Aceptar</button>` : ''}<button type="button" class="inc-sec" data-guardar="${esc(l.id)}">Guardar</button>` : ''}</td></tr>`;
     };
-    const tablaImportes = idsImp.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-imp" id="inc-r-importes"><thead><tr><th>Concepto</th><th class="n">Cantidad</th><th class="n">Valor por hora</th><th>Cálculo</th><th>Esquema de pago</th><th class="n">Sugerido</th><th class="n">Final</th><th>Estado</th><th></th></tr></thead><tbody>${idsImp.map(pid => {
-      const ls = porPersona.get(pid).slice().sort((a, b) => (String((H.conceptos.get(a.concepto_id) || {}).orden || 0) + (ordenCat[categoria(a, H)] || 9)).localeCompare(String((H.conceptos.get(b.concepto_id) || {}).orden || 0) + (ordenCat[categoria(b, H)] || 9)));
+    // Dentro de cada persona: primero lo que bloquea (sin sueldo, por asignar, por decidir) y después lo decidido.
+    const rangoBloqueo = l => ['sin_sueldo', 'por_asignar'].includes(l.origen) ? 0 : l.origen === 'pendiente' ? 1 : 2;
+    const insigniasPersona = ls => {
+      const n = o => ls.filter(l => l.origen === o).length, b = [];
+      if (n('sin_sueldo')) b.push(`<span class="inc-dec sin_sueldo">${plural(n('sin_sueldo'), 'sin sueldo', 'sin sueldo')}</span>`);
+      if (n('por_asignar')) b.push(`<span class="inc-dec por_asignar">${n('por_asignar')} por asignar</span>`);
+      if (n('pendiente')) b.push(`<span class="inc-dec pendiente">${n('pendiente')} por decidir</span>`);
+      return b.length ? `<span class="inc-pers-badges">${b.join('')}</span>` : '';
+    };
+    const tablaImportes = idsImp.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-imp" id="inc-r-importes"><thead><tr><th>Concepto</th><th>Esquema de pago</th><th class="n">Cantidad</th><th class="n">Valor por hora</th><th class="n">Sugerido</th><th class="n">Final</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${idsImp.map(pid => {
+      const ls = porPersona.get(pid).slice().sort((a, b) => rangoBloqueo(a) - rangoBloqueo(b) || (String((H.conceptos.get(a.concepto_id) || {}).orden || 0) + (ordenCat[categoria(a, H)] || 9)).localeCompare(String((H.conceptos.get(b.concepto_id) || {}).orden || 0) + (ordenCat[categoria(b, H)] || 9)));
       const sinS = ls.some(l => l.origen === 'sin_sueldo');
       const man = H.manuales.get(pid);
-      return `<tr class="inc-persona" data-persona="${esc(pid)}"><td colspan="9">${esc(nombreP(pid))} ${resumenTotales(sumarPorCategoria(ls.filter(l => l.origen !== 'descartado'), H))}
+      return `<tr class="inc-persona" data-persona="${esc(pid)}"><td colspan="8">${esc(nombreP(pid))}${insigniasPersona(ls)} ${resumenTotales(sumarPorCategoria(ls.filter(l => l.origen !== 'descartado'), H))}
           ${editable && (sinS || man != null) ? `<div style="margin-top:6px;font-weight:400">${sinS ? '<span class="inc-motivo" style="display:inline">Sin sueldo en esta empresa: </span>' : ''}<input type="number" min="0.01" step="0.01" class="inc-manual" data-manual="${esc(pid)}" value="${man != null ? esc(Number(man)) : ''}" placeholder="Sueldo diario" aria-label="Sueldo diario manual de ${esc(nombreP(pid))}"><button type="button" class="inc-sec" data-manual-btn="${esc(pid)}">${man != null ? 'Actualizar sueldo manual' : 'Usar sueldo diario manual'}</button></div>` : (man != null ? `<div class="inc-nota" style="font-weight:400">Sueldo diario manual del periodo: ${esc(dinero(man))}</div>` : '')}
         </td></tr>${ls.map(filaLinea).join('')}`;
     }).join('')}</tbody></table></div>` : '<p class="hint">Esta versión no generó importes.</p>';
@@ -1561,18 +1683,14 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         <p class="hint">${esc(nombreEmpresa(H.periodo.empresa_id))} · versión ${H.version.numero}${envio ? ' enviada el ' + esc(fechaHora(envio.creado_en)) + (envio.nombre ? ' por ' + esc(envio.nombre) : '') : ''}</p></div>
         <div><span class="inc-estado ${esc(h.estado)}" id="inc-r-estado" data-hoja="${esc(h.id)}" data-version="${esc(H.version.numero)}">${esc(ESTADO_TAB[h.estado] || h.estado)}</span></div></div>
       ${otrasHojas}
+      <div class="inc-chips" id="inc-r-firmas">${bloqueFirma('rh', 'responsable_rh_user', 'RH')}${firma('firma_nomina') ? `<span class="inc-chip" data-firma-hoja-antigua>Firma anterior de Nómina por hoja: ${esc(firma('firma_nomina').nombre || '')} · ${esc(fechaHora(firma('firma_nomina').creado_en))} (ya no autoriza el periodo)</span>` : ''}<span class="inc-nota">Nómina firma el periodo completo en la pestaña «Concentrado» del periodo.</span></div>
       ${H.datos.observacion_general ? `<div class="inc-panel"><b>Observación del coordinador</b><p style="margin:4px 0 0">${esc(H.datos.observacion_general)}</p></div>` : ''}
       ${h.estado === 'devuelta' && devs[0] ? `<div class="inc-msg err" style="display:block">Devuelta por ${esc(devs[0].nombre || '')}: ${esc(devs[0].motivo || '')}. El coordinador la corrige y la reenvía.</div>` : ''}
       ${h.estado === 'procesada' ? '<div class="inc-msg info" style="display:block">El periodo ya se procesó: esta hoja es de solo lectura. Las correcciones llegan como complemento.</div>' : ''}
       <div class="inc-msg" id="inc-r-msg"></div>
-      <div class="inc-chips" id="inc-r-firmas">${bloqueFirma('rh', 'responsable_rh_user', 'RH')}${firma('firma_nomina') ? `<span class="inc-chip" data-firma-hoja-antigua>Firma anterior de Nómina por hoja: ${esc(firma('firma_nomina').nombre || '')} · ${esc(fechaHora(firma('firma_nomina').creado_en))} (ya no autoriza el periodo)</span>` : ''}<span class="inc-nota">Nómina firma el periodo completo en la pestaña «Concentrado» del periodo.</span></div>
-
-      <h3 style="margin:18px 0 6px">Captura enviada</h3>
-      <p class="inc-nota">Solo lectura: es la versión ${H.version.numero} tal como la envió el coordinador.</p>
-      ${captura}
 
       <h3 style="margin:18px 0 6px">Importes</h3>
-      <p class="inc-nota">Una línea por esquema de pago. Bruto y neto se muestran por separado y nunca se suman entre sí. Base de la empresa al enviar: ${esc(((H.datos.parametros || {}).base_calculo) || '—')}.</p>
+      <p class="inc-nota">Agrupados por persona; en cada una, primero lo que falta decidir. Una línea por esquema de pago: bruto y neto se muestran por separado y nunca se suman entre sí. Base de la empresa al enviar: ${esc(((H.datos.parametros || {}).base_calculo) || '—')}.</p>
       <div class="inc-chips" id="inc-r-totales">${CATEGORIAS.filter(([k]) => k === 'bruto' || k === 'neto' || totHoja[k]).map(([k, n]) =>`<span class="inc-chip" data-total="${k}">${esc(n)}: ${esc(dinero(totHoja[k]))}</span>`).join('')}
         ${nSin ? `<span class="inc-chip alerta" id="inc-r-sinsueldo">${plural(nSin, 'línea')} sin sueldo</span>` : ''}
         ${nAsig ? `<span class="inc-chip alerta" id="inc-r-porasignar">${plural(nAsig, 'línea')} con esquema por asignar</span>` : ''}
@@ -1582,17 +1700,19 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         ${nDesc ? `<button type="button" class="inc-sec" id="inc-r-descartadas">${H.verDescartadas ? 'Ocultar' : 'Mostrar'} ${plural(nDesc, 'línea descartada', 'líneas descartadas')}</button>` : ''}
       </div>
       ${tablaImportes}
-      ${H.ajustes.length ? `<h3 style="margin:18px 0 6px">Bitácora de ajustes</h3>
+
+      <details class="inc-plegable" id="inc-r-captura-sec"${H.capturaCerrada ? '' : ' open'}><summary>Captura enviada <span>Solo lectura: versión ${H.version.numero} tal como la envió el coordinador</span></summary>
+      ${captura}</details>
+      ${H.ajustes.length ? `<details class="inc-plegable" id="inc-r-ajustes-sec"${H.bitacoraAbierta ? ' open' : ''}><summary>Bitácora de ajustes <span>${plural(H.ajustes.length, 'cambio')} · no se editan ni se borran</span></summary>
       <p class="inc-nota">Cada cambio de importe o de esquema queda registrado y no se puede editar ni borrar. El sugerido original se conserva.</p>
       <div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-imp" id="inc-r-ajustes"><thead><tr><th>Fecha</th><th>Persona</th><th>Concepto</th><th>Cambio</th><th>Motivo</th><th>Quién</th></tr></thead><tbody>${H.ajustes.slice().reverse().map(a => {
         const l = H.lineas.find(x => x.id === a.importe_id) || {}, c = H.conceptos.get(l.concepto_id) || {};
         const cambio = a.tipo === 'importe' ? `${dinero(a.anterior)} → ${dinero(a.nuevo)}` : `Esquema: ${nombreEsquema(a.esquema_anterior, H)} → ${nombreEsquema(a.esquema_nuevo, H)}`;
         return `<tr data-ajuste="${esc(a.tipo)}"><td>${esc(fechaHora(a.creado_en))}</td><td>${esc(nombreP(l.personal_id))}</td><td>${esc(c.abreviatura || '')}</td><td>${esc(cambio)}</td><td>${esc(a.motivo || '—')}</td><td>${esc(a.nombre || '')}</td></tr>`;
-      }).join('')}</tbody></table></div>` : ''}
+      }).join('')}</tbody></table></div></details>` : ''}
 
-      ${editable ? `<div class="inc-panel" id="inc-r-devolver-panel">
-        ${H.devolviendo ? `<b>Devolver al coordinador</b>
-          <div class="inc-fila"><div><label for="inc-r-area">Quién devuelve</label><select id="inc-r-area"><option value="nomina">Nómina</option><option value="rh">RH</option></select></div></div>
+      ${editable ? `<div class="inc-peligro-zona" id="inc-r-devolver-panel"><small>Devolver al coordinador</small>
+        ${H.devolviendo ? `<div class="inc-fila"><div><label for="inc-r-area">Quién devuelve</label><select id="inc-r-area"><option value="nomina">Nómina</option><option value="rh">RH</option></select></div></div>
           <label for="inc-r-motivo" class="inc-nota">Motivo (lo verá el coordinador)</label><textarea id="inc-r-motivo" placeholder="Qué debe corregir"></textarea>
           <div class="inc-acciones"><button type="button" class="inc-peligro" id="inc-r-devolver-ok">Devolver hoja</button><button type="button" class="inc-sec" id="inc-r-devolver-no">Cancelar</button></div>`
           : '<button type="button" class="inc-peligro" id="inc-r-devolver">Devolver al coordinador</button> <span class="inc-nota">La versión enviada se conserva; el coordinador corrige y al reenviar nace una versión nueva.</span>'}
@@ -1600,6 +1720,9 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     </div>`;
 
     $('inc-r-volver').addEventListener('click', () => { S.rev = { periodoId: H.periodo.id }; vistaRevision(); });
+    // Los plegables conservan su estado entre repintados de la misma hoja.
+    if ($('inc-r-ajustes-sec')) $('inc-r-ajustes-sec').addEventListener('toggle', e => { H.bitacoraAbierta = e.target.open; });
+    if ($('inc-r-captura-sec')) $('inc-r-captura-sec').addEventListener('toggle', e => { H.capturaCerrada = !e.target.open; });
     cont.querySelectorAll('[data-rev-hoja]').forEach(b => b.addEventListener('click', () => { S.rev = { periodoId: H.periodo.id, hojaId: b.dataset.revHoja }; vistaRevision(); }));
     const accion = async (fn, okTxt) => {
       const { data, error } = await fn();

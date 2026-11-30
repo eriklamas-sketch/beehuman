@@ -106,6 +106,12 @@ def abrir(b, quien, ancho=1440, alto=950):
     pg.wait_for_selector('#app-content', state='visible', timeout=20000); pg.wait_for_timeout(1500)
     return ctx, pg
 
+# Frente visual (29-nov): «Marcar como procesado» vive en el cierre de «Concentrado»; «Hojas» conserva los pendientes.
+def ir_concentrado(pg):
+    pg.click('#inc-r-pestanas [data-r-pest="concentrado"]'); pg.wait_for_selector('#inc-c', timeout=15000); pg.wait_for_timeout(800)
+def ir_hojas(pg):
+    pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_selector('#inc-r-tablero', timeout=15000); pg.wait_for_timeout(800)
+
 def incidencias(pg):
     pg.click('nav.tabs button[data-tab="incidencias"]'); pg.wait_for_timeout(900)
 def subvistas(pg):
@@ -222,7 +228,8 @@ with sync_playwright() as p:
     pg.click('#inc-r-volver'); espera(pg)
     fila = texto(pg, '#inc-r-tablero tbody tr[data-estado="devuelta"]')
     ok('Devuelta' in fila and 'CESAR' in fila, 'R10 El tablero muestra la devolución y su motivo', fila[:100])
-    ok('devuelta' in texto(pg, '#inc-r-faltantes').lower() and pg.is_disabled('#inc-r-proc'), 'R10 Con una hoja devuelta no se puede procesar (lo dice y el botón está deshabilitado)', texto(pg, '#inc-r-faltantes')[:140])
+    falta_dev = texto(pg, '#inc-r-faltantes'); ir_concentrado(pg)
+    ok('devuelta' in falta_dev.lower() and pg.is_disabled('#inc-r-proc'), 'R10 Con una hoja devuelta no se puede procesar (lo dice y el botón está deshabilitado)', falta_dev[:140])
     ctx.close()
     # R11 reenvío, versión 2 y procesado
     sql(f"insert into public.inc_cantidades (hoja_id, personal_id, fecha, concepto_id, cantidad) values ('{H}','{P['CESAR']}','2026-11-06','{HE}',1)", 'coord')
@@ -236,10 +243,11 @@ with sync_playwright() as p:
     ok(all(l['origen'] != 'modificado' for per in ('BENITO',) for l in linea(pg, per)), 'R11 La versión 2 se decide de nuevo (las decisiones eran de la versión 1)')
     ok(len(lc) == 2 and all(l['cat'] == 'bruto' for l in lc), 'R11 La versión 2 trae su propio cálculo (HE de CESAR por esquema + turno por tarifa ligado a IMSS, B1.1)', ' | '.join(l['txt'][:50] for l in lc))
     pg.click('#inc-r-volver'); espera(pg)
-    falta = texto(pg, '#inc-r-faltantes')
+    falta = texto(pg, '#inc-r-faltantes'); ir_concentrado(pg)
     ok('EDER LOPEZ RUIZ: no ha abierto su hoja' in falta and 'importe por decidir' in falta and 'Falta la firma de Nómina del periodo' in falta and 'falta la firma de RH' in falta
        and pg.is_disabled('#inc-r-proc'), 'R11 Antes de procesar dice exactamente qué falta (hoja sin abrir, importes, firmas) y no deja procesar', falta[:160])
     botones = pg.eval_on_selector_all('#inc-r-proc-panel button', 'els => els.map(e => e.textContent.trim() + (e.disabled ? " (deshabilitado)" : ""))')
+    ir_hojas(pg)
     # Opción B: el único otro botón permitido es el acceso al concentrado (solo navega; no firma ni procesa).
     ok([x for x in botones if x != 'Revisar y firmar en «Concentrado»'] == ['Marcar como procesado (deshabilitado)'],
        'R11 No existe confirmación ni otro botón que permita saltarse la regla (solo el acceso al concentrado)', str(botones))
@@ -254,9 +262,11 @@ with sync_playwright() as p:
     pg.click('#inc-c-firma #inc-r-firmar-per'); espera(pg, 1500)
     ok(pg.query_selector('#inc-c-firma [data-firma-estado="vigente"]') is not None, 'R11 Nómina firma el periodo en «Concentrado» (PostgREST real)', texto(pg, '#inc-c-firma')[:100])
     pg.click('#inc-r-pestanas [data-r-pest="hojas"]'); pg.wait_for_selector('#inc-r-tablero', timeout=15000); espera(pg, 800)
-    ok('Todo está completo' in texto(pg, '#inc-r-faltantes') and not pg.is_disabled('#inc-r-proc'), 'R11 Con todo completo, el botón se habilita', texto(pg, '#inc-r-faltantes')[:80])
+    falta_ok = texto(pg, '#inc-r-faltantes'); ir_concentrado(pg)
+    ok('Todo está completo' in falta_ok and not pg.is_disabled('#inc-r-proc'), 'R11 Con todo completo, el botón se habilita', falta_ok[:80])
     pg.click('#inc-r-proc'); espera(pg, 1500)
     ok('procesado' in texto(pg, '#inc-r-msg').lower() and pg.query_selector('#inc-r-proc') is None, 'R11 Periodo marcado como procesado', texto(pg, '#inc-r-msg'))
+    ir_hojas(pg)
     pg.click('#inc-r-tablero tr[data-coord$="000000000001"] [data-rev-hoja]'); espera(pg, 1200)
     ok(texto(pg, '#inc-r-estado') == 'Procesada' and pg.query_selector('[data-final], [data-aceptar], #inc-r-devolver, #inc-r-aceptar-todos') is None,
        'R11 Hoja procesada: solo lectura')

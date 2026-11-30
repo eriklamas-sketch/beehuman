@@ -145,6 +145,52 @@
   #panel-incidencias .inc-c-resp td.inc-e-sit{display:block;text-align:left}
   #panel-incidencias .inc-c-resp td.inc-e-sit::before{display:block;margin-bottom:4px}
 }
+#panel-incidencias .inc-dias-movil{display:none}
+@media (max-width:700px){
+  /* Hoja del coordinador en celular: selector de día y una tarjeta por persona con el día elegido (solo presentación). */
+  #panel-incidencias .inc-dias-movil{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+  #panel-incidencias .inc-dias-movil button{margin:0;padding:6px 10px;border:1px solid var(--v21-borde,#E5E9F1);border-radius:999px;background:#fff;color:#45506A;font:600 13px Inter,sans-serif;position:relative}
+  #panel-incidencias .inc-dias-movil button.activo{background:var(--v21-navy,#16264A);border-color:var(--v21-navy,#16264A);color:#fff}
+  #panel-incidencias .inc-dias-movil button.con-datos::after{content:'';position:absolute;top:2px;right:4px;width:6px;height:6px;border-radius:50%;background:#E0A100}
+  #panel-incidencias .inc-tabla-wrap:has(> table.inc-hoja){border:0;overflow:visible}
+  #panel-incidencias table.inc-hoja thead{display:none}
+  #panel-incidencias table.inc-hoja,#panel-incidencias table.inc-hoja tbody{display:block;width:100%}
+  #panel-incidencias table.inc-hoja tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--v21-borde,#E5E9F1);border-radius:12px;background:#fff}
+  #panel-incidencias table.inc-hoja td{display:block;border:0;padding:0;background:none;text-align:left}
+  #panel-incidencias table.inc-hoja td.inc-col-persona{position:static;flex:1 1 100%;min-width:0;max-width:none;box-shadow:none;order:0}
+  #panel-incidencias table.inc-hoja td.inc-col-persona b{display:inline;font-size:14px}
+  #panel-incidencias table.inc-hoja td.inc-col-persona small{margin-left:6px}
+  #panel-incidencias table.inc-hoja td.inc-total{order:1;flex:0 0 auto;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #E5E9F1;background:#F3F5FA}
+  #panel-incidencias table.inc-hoja td.inc-total::before{content:attr(data-l) ': ';font-weight:600;color:#8690A6}
+  #panel-incidencias table.inc-hoja td.inc-total br{display:none}
+  #panel-incidencias table.inc-hoja td.inc-total small{margin-left:4px}
+  #panel-incidencias table.inc-hoja td[data-di]{order:2;flex:1 1 100%;display:flex;align-items:center;gap:10px}
+  #panel-incidencias table.inc-hoja td[data-di]::before{content:attr(data-l);flex:0 0 64px;font-size:12px;font-weight:600;color:#8690A6}
+  #panel-incidencias table.inc-hoja td[data-di] select,#panel-incidencias table.inc-hoja td[data-di] input{flex:1 1 auto;width:100%;min-height:40px;font-size:16px}
+  #panel-incidencias table.inc-hoja td.inc-fuera{color:#A0A7B6;font-size:13px}
+  /* El color del código de asistencia va en el campo, no en la franja de la etiqueta */
+  #panel-incidencias table.inc-hoja td[data-di][class*="inc-cod-"]{background:none!important}
+  #panel-incidencias table.inc-hoja td.inc-cod-F select{background:#FDECEA;color:#B42318;border-color:#F2C6C0}
+  #panel-incidencias table.inc-hoja td.inc-cod-I select{background:#FFF4D6;color:#8A5A00;border-color:#F3D9A4}
+  #panel-incidencias table.inc-hoja td.inc-cod-D select,#panel-incidencias table.inc-hoja td.inc-cod-V select,#panel-incidencias table.inc-hoja td.inc-cod-P select{background:#EAF0FC;color:#22489E;border-color:#C9D6F2}
+  /* La leyenda de «Total» a la derecha es de escritorio; en celular los totales van bajo el nombre */
+  #panel-incidencias .inc-leyenda .inc-ley-total{display:none}
+  #panel-incidencias table.inc-hoja td[data-av]{order:3;flex:1 1 100%}
+  #panel-incidencias table.inc-hoja td[data-av]:empty{display:none}
+  #panel-incidencias table.inc-hoja td.inc-m-ancho{order:4;flex:1 1 100%}
+  #panel-incidencias table.inc-hoja td.inc-m-ancho::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:#8690A6;margin-bottom:3px}
+  #panel-incidencias table.inc-hoja td.inc-m-ancho input.inc-texto{width:100%;min-height:40px;font-size:16px}
+  #panel-incidencias table.inc-hoja tr.inc-sum{background:#F3F5FA}
+  #panel-incidencias table.inc-hoja tr.inc-sum td:not(.inc-col-persona):not([data-di]){display:none}
+  ${Array.from({ length: 31 }, (_, i) => `#panel-incidencias table.inc-hoja[data-dia-movil="${i}"] [data-di]:not([data-di="${i}"]){display:none}`).join('\n  ')}
+  /* Configuración: tabla de conceptos en tarjetas */
+  #panel-incidencias table.inc-k-lista td.inc-c-nombre b{font-size:14px}
+}
+#panel-incidencias .inc-m-solo{display:none}
+@media (max-width:700px){
+  #panel-incidencias .inc-m-solo{display:inline;font-weight:500;color:var(--v21-texto,#1C2840)}
+  #panel-incidencias .inc-c-resp td.inc-m-oculto{display:none}
+}
 #panel-incidencias td.inc-e-sit .inc-chip{display:inline-block;margin:2px 4px 2px 0;max-width:100%;white-space:normal;box-sizing:border-box}
 #panel-incidencias .inc-e-grupo{margin:18px 0 6px;font-size:15px;color:var(--v21-texto,#1C2840)}
 #panel-incidencias .inc-e-grupo span{font-weight:500;color:#8690A6;font-size:13px}
@@ -532,13 +578,13 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
         ${soloLectura || formCon ? '' : '<div class="inc-acciones"><button type="button" class="primary" id="inc-c-nuevo">Nuevo concepto</button></div>'}</div>
       ${soloLectura ? '' : `<div class="inc-acciones"><span class="inc-nota">Rellenar el formulario con una plantilla:</span>
         ${Object.entries(PLANTILLAS).map(([k, t]) => `<button type="button" class="inc-sec" data-inc-plantilla="${k}">${esc(t.nombre)}</button>`).join('')}</div>`}
-      ${S.cfg.conceptos.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista"><thead><tr><th>Columna</th><th>Concepto</th><th>Unidad</th><th>Cálculo</th><th>Valor</th><th>Esquema preferido</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${S.cfg.conceptos.map(c => `<tr><td><b>${esc(c.abreviatura)}</b></td><td>${esc(c.nombre)}</td><td>${esc((UNIDADES.find(u => u[0] === c.unidad) || [, c.unidad])[1])}</td>
-          <td>${esc((MODOS.find(m => m[0] === c.modo) || [, c.modo])[1])}</td>
-          <td>${esc(valorConcepto(c))}</td>
-          <td>${c.modo === 'tarifa' && c.tipo !== 'descuento' ? esc(c.clasificacion_pago_id ? nombreClasif(c.clasificacion_pago_id) : 'Sin preferido') : '—'}</td>
-          <td>${c.activo ? '<span class="inc-estado enviada">Activo</span>' : '<span class="inc-estado borrador">Inactivo</span>'}</td>
-          <td>${soloLectura ? '' : `<button type="button" class="inc-sec" data-inc-editar="${esc(c.id)}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>`
+      ${S.cfg.conceptos.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-c-resp inc-k-lista" id="inc-c-conceptos"><thead><tr><th>Columna</th><th>Concepto</th><th>Unidad</th><th>Cálculo</th><th>Valor</th><th>Esquema preferido</th><th>Estado</th><th></th></tr></thead><tbody>
+        ${S.cfg.conceptos.map(c => `<tr><td class="inc-c-nombre"><b>${esc(c.abreviatura)}</b> <span class="inc-m-solo">· ${esc(c.nombre)}</span></td><td data-l="Concepto" class="inc-m-oculto">${esc(c.nombre)}</td><td data-l="Unidad">${esc((UNIDADES.find(u => u[0] === c.unidad) || [, c.unidad])[1])}</td>
+          <td data-l="Cálculo">${esc((MODOS.find(m => m[0] === c.modo) || [, c.modo])[1])}</td>
+          <td data-l="Valor">${esc(valorConcepto(c))}</td>
+          <td data-l="Esquema preferido">${c.modo === 'tarifa' && c.tipo !== 'descuento' ? esc(c.clasificacion_pago_id ? nombreClasif(c.clasificacion_pago_id) : 'Sin preferido') : '—'}</td>
+          <td data-l="Estado">${c.activo ? '<span class="inc-estado enviada">Activo</span>' : '<span class="inc-estado borrador">Inactivo</span>'}</td>
+          <td class="inc-c-acc${soloLectura ? ' inc-c-vacia' : ''}">${soloLectura ? '' : `<button type="button" class="inc-sec" data-inc-editar="${esc(c.id)}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>`
         : `<p class="hint">${soloLectura ? 'Sin conceptos todavía. Los da de alta el Administrador.' : 'Sin conceptos todavía. Pulsa «Nuevo concepto» o elige una plantilla para rellenar el formulario, y después «Agregar concepto».'}</p>`}
       ${soloLectura ? '' : `<div id="inc-c-form" class="inc-form-caja" ${formCon ? '' : 'hidden'}>
       <h3 id="inc-c-form-titulo">${ed.id ? 'Editar concepto: ' + esc(ed.nombre || '') : 'Nuevo concepto'}</h3>
@@ -795,7 +841,11 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const cDesc = H.conceptos.find(c => c.id === H.vista && c.tipo === 'descuento');
     const conc = H.conceptos.find(c => c.id === H.vista);
     const enRaiz = (pid, f, cid) => H.raiz.find(q => q.personal_id === pid && q.fecha === f && q.concepto_id === cid);
-    const celda = (p, f) => {
+    // Móvil: cada celda de día lleva su índice (data-di) y su etiqueta (data-l). Se usan atributos y no clases
+    // porque cambiarCelda reescribe la clase de la celda de asistencia.
+    const di = f => ` data-di="${H.dias.indexOf(f)}" data-l="${esc(dia(f))}"`;
+    const celda = (p, f) => celda0(p, f).replace(/^<td/, '<td' + di(f));
+    const celda0 = (p, f) => {
       if (!p.dias.has(f)) return '<td class="inc-fuera" title="Sin asignación contigo este día">—</td>';
       const k = p.id + '|' + f;
       if (H.vista === 'asistencia') {
@@ -810,16 +860,20 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       if (r) return `<td title="Ya enviado en la hoja original">${esc(Number(r.cantidad))}</td>`;
       return `<td><input type="number" min="0" step="${conc && conc.unidad === 'importe' ? '0.01' : '0.5'}" inputmode="decimal" data-k="${k}|${H.vista}" data-campo="cantidad" value="${q ? esc(Number(q.cantidad)) : ''}" aria-label="${esc(conc ? conc.abreviatura : '')} ${esc(p.nombre)} ${dia(f)}" ${dis}></td>`;
     };
-    const totales = p => H.conceptos.map(c => `<td class="inc-total" data-tot="${esc(p.id)}|${esc(c.id)}">${totalHtml(p, c)}</td>`).join('');
+    const totales = p => H.conceptos.map(c => `<td class="inc-total" data-tot="${esc(p.id)}|${esc(c.id)}" data-l="Total ${esc(c.abreviatura)}">${totalHtml(p, c)}</td>`).join('');
     const extra = p => {
-      if (H.vista === 'asistencia') { const o = H.obs.get(p.id); return `<td><input class="inc-texto" data-obs="${esc(p.id)}" value="${esc(o ? o.texto : '')}" placeholder="Observación" aria-label="Observación ${esc(p.nombre)}" ${dis}></td>`; }
+      if (H.vista === 'asistencia') { const o = H.obs.get(p.id); return `<td class="inc-m-ancho" data-l="Observación"><input class="inc-texto" data-obs="${esc(p.id)}" value="${esc(o ? o.texto : '')}" placeholder="Observación" aria-label="Observación ${esc(p.nombre)}" ${dis}></td>`; }
       if (cDesc) {
         const q = H.dias.map(f => H.cant.get(p.id + '|' + f + '|' + cDesc.id)).find(Boolean) || {};
-        return `<td><input class="inc-texto" data-desc-motivo="${esc(p.id)}" value="${esc(q.motivo || '')}" placeholder="Motivo (obligatorio)" ${dis}></td><td><label style="font-size:12px;white-space:nowrap"><input type="checkbox" data-desc-conf="${esc(p.id)}" ${q.conformidad_declarada ? 'checked' : ''} ${dis} style="width:auto"> El trabajador está de acuerdo</label></td>`;
+        return `<td class="inc-m-ancho" data-l="Motivo"><input class="inc-texto" data-desc-motivo="${esc(p.id)}" value="${esc(q.motivo || '')}" placeholder="Motivo (obligatorio)" ${dis}></td><td class="inc-m-ancho" data-l="Conformidad"><label style="font-size:12px;white-space:nowrap"><input type="checkbox" data-desc-conf="${esc(p.id)}" ${q.conformidad_declarada ? 'checked' : ''} ${dis} style="width:auto"> El trabajador está de acuerdo</label></td>`;
       }
       return '';
     };
-    const sumaCol = f => `<td data-sum="${f}">${conc ? sumaHtml(f, conc) : ''}</td>`;
+    const sumaCol = f => `<td data-sum="${f}"${di(f)}>${conc ? sumaHtml(f, conc) : ''}</td>`;
+    // Móvil: día visible (se conserva al cambiar de pestaña; por omisión, hoy si cae en el periodo).
+    if (H.diaMovil == null || H.diaMovil >= H.dias.length) { const hoy = new Date().toISOString().slice(0, 10); H.diaMovil = Math.max(0, H.dias.indexOf(hoy)); }
+    const selDias = !vacia && H.personas.length ? `<div class="inc-dias-movil" id="inc-dias-movil" role="tablist" aria-label="Día que se muestra">${H.dias.map((f, i) =>
+      `<button type="button" data-dia-i="${i}" class="${i === H.diaMovil ? 'activo' : ''}${diaConDatos(f) ? ' con-datos' : ''}" aria-pressed="${i === H.diaMovil}">${esc(dia(f))}</button>`).join('')}</div>` : '';
     const titulo = H.h.tipo === 'complemento' ? `Complemento · ${H.h.posterior_procesamiento ? 'posterior al procesamiento' : 'antes del procesamiento'}` : 'Hoja de incidencias';
     cont.innerHTML = `<div class="card">
       <div class="inc-cab"><div><p class="inc-nota" style="margin:0"><a href="#" id="inc-volver">‹ Mis hojas</a></p><h2>${titulo}</h2>
@@ -834,9 +888,10 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       <div class="inc-leyenda">${H.vista === 'asistencia' ? '<span><b>·</b> Asistió</span><span><b>F</b> Falta</span><span><b>I</b> Incapacidad</span><span><b>D</b> Descanso</span><span><b>V</b> Vacaciones</span><span><b>P</b> Permiso</span><span><b>—</b> Sin asignación contigo ese día</span>' + (H.conceptos.length ? '<span class="inc-ley-total">Las columnas «Total» de la derecha solo suman la semana: para capturar, elige el concepto en los botones de arriba.</span>' : '')
         : H.vista === 'proyecto' ? '<span>Cambia el proyecto solo los días que la persona trabajó en otro; la ficha no se modifica.</span>'
         : conc ? `<span>Captura ${esc(conc.unidad === 'importe' ? 'el importe' : 'la cantidad de ' + conc.unidad)} por día.${(conc.modo === 'beehuman' && !(conc.tipo === 'domingo' && conc.tarifa != null)) || (conc.tipo === 'horas_extra' && conc.modo !== 'sin_importe') ? ' El importe lo calcula Nómina.' : ''}</span>` : ''}</div>
-      <div class="inc-tabla-wrap"><table class="inc-tabla"><thead><tr><th class="inc-col-persona">Colaborador</th>${H.dias.map(f => `<th>${esc(dia(f))}</th>`).join('')}
+      ${selDias}
+      <div class="inc-tabla-wrap"><table class="inc-tabla inc-hoja" id="inc-hoja-tabla" data-dia-movil="${H.diaMovil}"><thead><tr><th class="inc-col-persona">Colaborador</th>${H.dias.map((f, i) => `<th data-di="${i}">${esc(dia(f))}</th>`).join('')}
         ${H.conceptos.map(c => `<th class="inc-th-total" data-ir-concepto="${esc(c.id)}" title="Total de la semana de ${esc(c.nombre)} (solo lectura). Se captura por día en la pestaña «${esc(c.abreviatura)}»."><span>Total</span>${esc(c.abreviatura)}</th>`).join('')}<th>Avisos</th>${H.vista === 'asistencia' ? '<th>Observación</th>' : cDesc ? '<th>Motivo</th><th>Conformidad</th>' : ''}</tr></thead>
-        <tbody>${H.personas.map(p => { return `<tr data-pid="${esc(p.id)}"><td class="inc-col-persona"><b>${esc(p.nombre)}</b><small>${esc(p.empleado || '')}</small></td>${H.dias.map(f => celda(p, f)).join('')}${totales(p)}<td data-av="${esc(p.id)}">${avisosHtml(p)}</td>${extra(p)}</tr>`; }).join('')}
+        <tbody>${H.personas.map(p => { return `<tr data-pid="${esc(p.id)}"><td class="inc-col-persona"><b>${esc(p.nombre)}</b><small>${esc(p.empleado || '')}</small></td>${H.dias.map(f => celda(p, f)).join('')}${totales(p)}<td data-av="${esc(p.id)}" data-l="Avisos">${avisosHtml(p)}</td>${extra(p)}</tr>`; }).join('')}
         ${conc ? `<tr class="inc-sum"><td class="inc-col-persona">Total del día</td>${H.dias.map(sumaCol).join('')}${H.conceptos.map(() => '<td></td>').join('')}<td></td>${cDesc ? '<td></td><td></td>' : ''}</tr>` : ''}</tbody></table></div>
       ${vacia ? '' : `<div style="margin-top:14px"><label for="inc-obs-gral" class="inc-nota">Observación general de la hoja (por ejemplo, por qué subieron las horas extra)</label>
         <textarea id="inc-obs-gral" ${dis}>${esc(H.h.observacion_general || '')}</textarea></div>`}
@@ -853,6 +908,11 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     cont.querySelectorAll('[data-inc-v]').forEach(b => b.addEventListener('click', () => { H.vista = b.dataset.incV; H.confirmarEnvio = false; pintarHoja(); }));
     cont.querySelectorAll('[data-ir-concepto]').forEach(th => th.addEventListener('click', () => { H.vista = th.dataset.irConcepto; H.confirmarEnvio = false; pintarHoja(); }));
     cont.querySelectorAll('select[data-k], input[data-k]').forEach(el => el.addEventListener('change', () => cambiarCelda(el)));
+    // Móvil: cambiar de día solo cambia qué columna se ve; los campos de todos los días siguen en la página.
+    cont.querySelectorAll('[data-dia-i]').forEach(b => b.addEventListener('click', () => {
+      H.diaMovil = Number(b.dataset.diaI); const t = $('inc-hoja-tabla'); if (t) t.dataset.diaMovil = H.diaMovil;
+      cont.querySelectorAll('[data-dia-i]').forEach(x => { const a = x === b; x.classList.toggle('activo', a); x.setAttribute('aria-pressed', a); });
+    }));
     cont.querySelectorAll('[data-obs]').forEach(el => el.addEventListener('change', () => {
       const o = H.obs.get(el.dataset.obs) || { personal_id: el.dataset.obs }; o.texto = el.value.trim(); H.obs.set(el.dataset.obs, o); marcar();
     }));
@@ -881,6 +941,18 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const av = document.querySelector(`td[data-av="${pid}"]`); if (av) av.innerHTML = avisosHtml(p);
     const conc = H.conceptos.find(c => c.id === H.vista);
     const sm = document.querySelector(`td[data-sum="${fecha}"]`); if (sm && conc) sm.textContent = sumaHtml(fecha, conc);
+    marcarDiaMovil(fecha);
+  }
+  // Móvil: punto en el día que ya tiene captura en la pestaña actual (solo presentación).
+  function diaConDatos(f) {
+    const H = S.hoja;
+    if (H.vista === 'asistencia') return H.personas.some(p => { const c = H.celdas.get(p.id + '|' + f); return c && c.codigo; });
+    if (H.vista === 'proyecto') return H.personas.some(p => { const c = H.celdas.get(p.id + '|' + f); return c && c.proyecto_id; });
+    return H.personas.some(p => { const q = H.cant.get(p.id + '|' + f + '|' + H.vista); return q && num(q.cantidad); });
+  }
+  function marcarDiaMovil(f) {
+    const i = S.hoja.dias.indexOf(f), b = document.querySelector(`#inc-dias-movil [data-dia-i="${i}"]`);
+    if (b) b.classList.toggle('con-datos', !!diaConDatos(f));
   }
   function nombreProyecto(id) { const p = (S.hoja.proyectos || []).find(x => x.id === id); return p ? p.nombre : ''; }
   function marcar() { S.hoja.sucio = true; S.hoja.confirmarEnvio = false; const s = $('inc-sucio'); if (s) s.textContent = 'Cambios sin guardar'; }
@@ -897,7 +969,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     const c = H.celdas.get(k) || { personal_id: pid, fecha: f };
     c[campo] = el.value || null; H.celdas.set(k, c);
     if (campo === 'codigo') el.parentElement.className = el.value ? 'inc-cod-' + el.value : '';
-    marcar();
+    marcar(); marcarDiaMovil(f);
   }
   function aplicarDesc(pid, cambios) {
     const H = S.hoja, cid = H.vista;
@@ -1219,13 +1291,13 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       ${htmlFranja({ R, firmaEst, procesado: !!p.procesado_en, bloquean: bloqueanFirma, soloProcesar, flError: fl.error ? limpiarError(fl.error) : '', listaId: 'inc-r-faltantes' })}
       ${htmlSinCoord(cobCoord, !!p.procesado_en)}
       ${pestanasPeriodo('hojas')}
-      ${filas.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista" id="inc-r-tablero"><thead><tr><th>Coordinador</th><th>Personas</th><th>Hoja</th><th>Firma RH (versión vigente)</th><th>Complementos</th><th></th></tr></thead><tbody>${filasOrd.map(f => `<tr data-coord="${esc(f.coordinador_id)}" data-estado="${esc(f.estado)}">
-        <td><b>${esc(f.coordinador)}</b>${f.estado === 'devuelta' && f.ultimo_motivo ? `<span class="inc-motivo">Devuelta: ${esc(f.ultimo_motivo)}</span>` : ''}</td>
-        <td>${f.personas}</td>
-        <td><span class="inc-estado ${esc(f.estado)}">${esc(ESTADO_TAB[f.estado] || f.estado)}</span>${noBloquea(f) ? ' <span class="inc-nota" data-no-bloquea>sin personas · no bloquea</span>' : ''}${f.version_actual ? ` <span class="inc-nota">v${f.version_actual}${f.enviada_en ? ' · ' + esc(fechaHora(f.enviada_en)) : ''}</span>` : ''}</td>
-        <td>${f.version_actual ? `${f.firma_rh ? '✓' : '—'} RH` : '—'}</td>
-        <td>${f.complementos || '—'}</td>
-        <td>${f.version_actual ? `<button type="button" class="inc-sec" data-rev-hoja="${esc(f.hoja_id)}">Revisar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      ${filas.length ? `<div class="inc-tabla-wrap" style="max-height:none"><table class="inc-lista inc-c-resp" id="inc-r-tablero"><thead><tr><th>Coordinador</th><th>Personas</th><th>Hoja</th><th>Firma RH (versión vigente)</th><th>Complementos</th><th></th></tr></thead><tbody>${filasOrd.map(f => `<tr data-coord="${esc(f.coordinador_id)}" data-estado="${esc(f.estado)}">
+        <td class="inc-c-nombre"><b>${esc(f.coordinador)}</b>${f.estado === 'devuelta' && f.ultimo_motivo ? `<span class="inc-motivo">Devuelta: ${esc(f.ultimo_motivo)}</span>` : ''}</td>
+        <td data-l="Personas">${f.personas}</td>
+        <td data-l="Hoja"><span class="inc-estado ${esc(f.estado)}">${esc(ESTADO_TAB[f.estado] || f.estado)}</span>${noBloquea(f) ? ' <span class="inc-nota" data-no-bloquea>sin personas · no bloquea</span>' : ''}${f.version_actual ? ` <span class="inc-nota">v${f.version_actual}${f.enviada_en ? ' · ' + esc(fechaHora(f.enviada_en)) : ''}</span>` : ''}</td>
+        <td data-l="Firma RH">${f.version_actual ? `${f.firma_rh ? '✓' : '—'} RH` : '—'}</td>
+        <td data-l="Complementos">${f.complementos || '—'}</td>
+        <td class="inc-c-acc${f.version_actual ? '' : ' inc-c-vacia'}">${f.version_actual ? `<button type="button" class="inc-sec" data-rev-hoja="${esc(f.hoja_id)}">Revisar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
         : '<p class="hint">Ningún coordinador tiene personal con relación laboral en esta empresa durante el periodo.</p>'}
       <div id="inc-r-cred">${cred && cred.error ? `<div class="inc-msg err" style="display:block">Descuentos de créditos: ${esc(limpiarError(cred.error))}</div>` : ''}</div>
       <div class="inc-msg" id="inc-r-msg"></div>

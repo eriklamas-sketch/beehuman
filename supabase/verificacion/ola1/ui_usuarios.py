@@ -75,8 +75,15 @@ def ruta_para(quien_id):
         if u.netloc == f'{REF}.supabase.co':
             if req.method == 'OPTIONS': return route.fulfill(status=200, headers=CORS)
             if u.path.startswith('/auth/v1/user'):
+                # Igual que Supabase Auth real: un usuario bloqueado recibe 403 user_banned aun con sesión abierta.
+                if sql(f"select coalesce(banned_until > now(), false) from auth.users where id = '{quien_id}'") == 't':
+                    return route.fulfill(status=403, json={'code': 403, 'error_code': 'user_banned', 'msg': 'User is banned'}, headers=CORS)
                 em = sql(f"select email from auth.users where id = '{quien_id}'")
                 return route.fulfill(json={'id': quien_id, 'aud': 'authenticated', 'role': 'authenticated', 'email': em}, headers=CORS)
+            if u.path.startswith('/auth/v1/token'):
+                if sql(f"select coalesce(banned_until > now(), false) from auth.users where id = '{quien_id}'") == 't':
+                    return route.fulfill(status=400, json={'code': 400, 'error_code': 'user_banned', 'msg': 'User is banned'}, headers=CORS)
+                return route.fulfill(json={}, headers=CORS)
             if u.path.startswith('/functions/v1/admin-usuarios'):
                 llamadas_fn.append(req.post_data)
                 r = route.fetch(url='http://127.0.0.1:3020/', method='POST', post_data=req.post_data,
@@ -163,6 +170,10 @@ try:
     ok('type=invite' in enlace and LAURA, 'U3 invitación creada: enlace de invitación visible para copiar', enlace[:60])
     pg.click('#usr-enlace-copiar'); espera(pg, 300)
     ok(pg.evaluate('() => navigator.clipboard.readText()') == enlace, 'U3 «Copiar enlace» lo deja en el portapapeles')
+    ok(texto(pg, '#usr-enlace-copiar') == '✓ Enlace copiado', 'U3 el botón confirma «✓ Enlace copiado»', texto(pg, '#usr-enlace-copiar'))
+    pg.screenshot(path=f'{OUT}/2b-enlace-copiado.png', full_page=False)
+    espera(pg, 3300)
+    ok(texto(pg, '#usr-enlace-copiar') == 'Copiar enlace', 'U3 a los 3 segundos el botón vuelve a «Copiar enlace»', texto(pg, '#usr-enlace-copiar'))
     ok(sql(f"select rol||'|'||nombre||'|'||activo from public.usuarios_tenant where user_id='{LAURA}'") == 'nomina|Laura Nueva|true'
        and sql(f"select count(*) from public.usuarios_eventos where user_id='{LAURA}' and accion='invitar' and actor_id='{U['admin']}'") == '1',
        'U3 la base registra el vínculo (Nómina, nombre visible) y el evento con autor')
@@ -229,6 +240,7 @@ try:
     fila(pg, 'laura.nueva@demo.invalid').query_selector('[data-usr-reenviar]').click(); pg.wait_for_selector('#usr-enlace', timeout=10000)
     ok('type=recovery' in pg.input_value('#usr-enlace-texto') and sql(f"select count(*) from public.usuarios_eventos where user_id='{LAURA}' and accion='reenviar'") == '1',
        'U10 reenviar: enlace nuevo y evento registrado')
+    ok('bienvenida=1' in (llamadas_fn[-1] or ''), 'U10 reenviar una invitación pendiente marca el regreso con «bienvenida»', (llamadas_fn[-1] or '')[:160])
     pg.click('#usr-enlace-cerrar'); espera(pg, 200)
     fila(pg, 'admin@demo.invalid').query_selector('[data-usr-editar]').click(); espera(pg, 300)
     ok(pg.is_disabled('#usr-f-rol') and 'propio rol' in texto(pg, '#usr-form'), 'U10 el Administrador no puede cambiar su propio rol (campo bloqueado y aviso)')
@@ -258,13 +270,26 @@ try:
     ok('Era responsable' in fila(pg, 'laura.nueva@demo.invalid').inner_text(), 'U8 la lista avisa que era responsable y que hay que designar a otra persona')
     ok(not pg.errores, 'U8 sin diálogos del navegador ni errores de JavaScript (Administrador)', str(pg.errores[:2]))
     ctx.close()
-    sql(f"update auth.users set banned_until = null where id='{LAURA}'")   # simula sesión ya abierta (el bloqueo de Auth impide iniciar sesión)
+    # Sesión ya abierta: Auth sigue bloqueado (403 user_banned en /user), como en Supabase real.
     ctx, pg = abrir(b, LAURA)
     ok(pg.is_visible('#aviso-rol') and 'Acceso desactivado' in texto(pg, '#aviso-rol') and not pg.is_visible('nav.tabs button[data-tab="lista"]'),
-       'U8 el usuario desactivado ve «Acceso desactivado» y ningún módulo', texto(pg, '#aviso-rol'))
-    ok(json.loads(pg.evaluate("async () => JSON.stringify((await sb.from('personal').select('id')).data)")) == [], 'U8 la base no le entrega datos (0 personas)')
+       'U8 con la sesión abierta y Auth bloqueado, ve «Acceso desactivado» y ningún módulo', texto(pg, '#aviso-rol'))
+    ok(texto(pg, '#usuario-rol') == 'Acceso desactivado', 'U8 el encabezado dice «Acceso desactivado»', texto(pg, '#usuario-rol'))
     pg.screenshot(path=f'{OUT}/7-acceso-desactivado.png', full_page=True); ctx.close()
+    # Sin el bloqueo de Auth (defensa en profundidad), la base sola tampoco entrega datos.
+    sql(f"update auth.users set banned_until = null where id='{LAURA}'")
+    ctx, pg = abrir(b, LAURA)
+    ok(pg.is_visible('#aviso-rol') and 'Acceso desactivado' in texto(pg, '#aviso-rol'), 'U8 sin bloqueo de Auth, el vínculo inactivo basta para mostrar «Acceso desactivado»', texto(pg, '#aviso-rol'))
+    ok(json.loads(pg.evaluate("async () => JSON.stringify((await sb.from('personal').select('id')).data)")) == [], 'U8 la base no le entrega datos (0 personas)')
+    ctx.close()
     sql(f"update auth.users set banned_until = now() + interval '100 years' where id='{LAURA}'")
+    # Intento de iniciar sesión: mensaje en español, sin el texto técnico de Auth.
+    ctx, pg = abrir(b, LAURA, con_sesion=False)
+    pg.wait_for_selector('#login-email'); pg.fill('#login-email', 'laura.nueva@demo.invalid'); pg.fill('#login-password', 'x-prueba-x')
+    pg.click('#btn-login'); pg.wait_for_selector('#toast-login', state='visible'); espera(pg, 300)
+    ok('acceso a BeeHuman está desactivado' in texto(pg, '#toast-login') and 'banned' not in texto(pg, '#toast-login'),
+       'U8 al intentar entrar, el mensaje dice que el acceso está desactivado (en español)', texto(pg, '#toast-login'))
+    pg.screenshot(path=f'{OUT}/7b-login-desactivado.png', full_page=True); ctx.close()
 
     # ================= U9 · reactivar =================
     print('== U9 · reactivar ==')
@@ -304,6 +329,16 @@ try:
        'U13 el enlace de invitación pide crear la contraseña (sin tokens en la barra)', texto(pg, '#login-titulo'))
     pg.screenshot(path=f'{OUT}/8-invitacion-contrasena.png', full_page=True)
     ok(not pg.errores, 'U13 sin errores de JavaScript', str(pg.errores[:2])); ctx.close()
+    # Invitación reenviada: enlace de tipo recovery con la marca «?bienvenida=1».
+    ctx, pg = abrir(b, LAURA, hash_url=f'?bienvenida=1#access_token={tok}&expires_in=3600&refresh_token=x&token_type=bearer&type=recovery', con_sesion=False)
+    ok(pg.is_visible('#form-nueva-pass') and texto(pg, '#login-titulo') == 'Bienvenido a BeeHuman' and 'bienvenida' not in pg.url and '#' not in pg.url,
+       'U13 la invitación reenviada también muestra «Bienvenido a BeeHuman» y limpia la dirección', texto(pg, '#login-titulo') + ' ' + pg.url[-40:])
+    ctx.close()
+    # Enlace de contraseña normal (sin marca): sigue diciendo «Nueva contraseña».
+    ctx, pg = abrir(b, LAURA, hash_url=f'#access_token={tok}&expires_in=3600&refresh_token=x&token_type=bearer&type=recovery', con_sesion=False)
+    ok(pg.is_visible('#form-nueva-pass') and texto(pg, '#login-titulo') != 'Bienvenido a BeeHuman',
+       'U13 el enlace de contraseña normal no muestra la bienvenida', texto(pg, '#login-titulo'))
+    ctx.close()
 
     # ================= U14 · celular =================
     print('== U14 · celular ==')

@@ -47,6 +47,7 @@
 #panel-usuarios .usr-alc{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;margin:6px 0}
 #panel-usuarios .usr-nota{font-size:12px;color:#5B6680}
 #panel-usuarios .usr-enlace{display:flex;gap:8px;align-items:center}
+#panel-usuarios .usr-enlace button.usr-copiado{background:#1f7a3d;border-color:#1f7a3d;color:#fff}
 #panel-usuarios .usr-enlace input{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12px}
 #panel-usuarios .usr-hist li{margin:0 0 8px;font-size:13px}#panel-usuarios .usr-hist small{color:#6B7280}
 #panel-usuarios [hidden]{display:none!important}
@@ -255,7 +256,13 @@
       <div class="usr-acc"><button type="button" class="usr-sec" id="usr-enlace-cerrar">Listo</button></div></div>`;
     $('usr-enlace-copiar').addEventListener('click', async () => {
       const t = $('usr-enlace-texto');
-      try { await navigator.clipboard.writeText(t.value); msg('ok', 'Enlace copiado.'); }
+      const boton = $('usr-enlace-copiar');
+      try {
+        await navigator.clipboard.writeText(t.value); msg('ok', 'Enlace copiado.');
+        // Confirmación en el mismo botón: el aviso general puede quedar fuera de la vista.
+        boton.textContent = '✓ Enlace copiado'; boton.classList.add('usr-copiado');
+        clearTimeout(boton._t); boton._t = setTimeout(() => { boton.textContent = 'Copiar enlace'; boton.classList.remove('usr-copiado'); }, 3000);
+      }
       catch (e) { t.select(); msg('info', 'Selecciona el enlace y cópialo con Ctrl+C (o mantén presionado en el celular).'); }
     });
     $('usr-enlace-cerrar').addEventListener('click', () => { cerrarPanel(); msg('', ''); });
@@ -264,7 +271,10 @@
 
   async function reenviar(u) {
     msg('info', 'Generando enlace…');
-    const r = await llamar('reenviar', { user_id: u.user_id });
+    // Invitación pendiente: el enlace nuevo es de tipo «recovery»; la marca «bienvenida» hace que la app
+    // muestre «Bienvenido a BeeHuman» en vez de «Nueva contraseña».
+    const extra = u.estado === 'pendiente' ? { redirect_to: location.origin + location.pathname + '?bienvenida=1' } : null;
+    const r = await llamar('reenviar', { user_id: u.user_id }, extra);
     if (r.error) return msg('err', r.error);
     mostrarEnlace(r.data, u.email, u.estado === 'pendiente' ? 'invitacion' : 'contrasena');
   }

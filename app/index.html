@@ -2577,7 +2577,12 @@ const USUARIOS_ACTIVO = true;
 const RETORNO_RECUPERACION = (function(){
   try {
     const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-    if (h.get('type') === 'recovery' && h.get('access_token')) return 'recuperar';
+    if (h.get('type') === 'recovery' && h.get('access_token')) {
+      // B1: «Reenviar invitación» genera un enlace de tipo recovery con la marca «?bienvenida=1».
+      const bienvenida = new URLSearchParams(location.search || '').get('bienvenida') === '1';
+      if (bienvenida) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
+      return bienvenida ? 'invitacion' : 'recuperar';
+    }
     if (h.get('type') === 'invite' && h.get('access_token')) return 'invitacion';   // B1: enlace de invitación
     if (h.get('error_code') || h.get('error')) return 'enlace_invalido';
   } catch (e) {}
@@ -2595,9 +2600,12 @@ const ETIQUETA_ROL = { administrador: 'Administrador', nomina: 'Nómina', consul
 function esConsulta(){ return rolActual === 'consulta'; }
 function puedeEscribirPersonal(){ return rolActual === 'administrador' || rolActual === 'nomina'; }
 let accesoDesactivado = false; // B1: el Administrador desactivó este acceso
+// B1: Supabase Auth responde «User is banned» (código user_banned) a un acceso desactivado.
+function esAccesoBloqueado(err){ return !!err && (err.code === 'user_banned' || /banned/i.test(err.message || '')); }
 async function cargarRolActual(){
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return null;
+  const { data: { user }, error: errUsuario } = await sb.auth.getUser();
+  // Con la sesión ya abierta, Auth rechaza al usuario bloqueado antes de leer su vínculo.
+  if (!user) { accesoDesactivado = esAccesoBloqueado(errUsuario); rolPersonalId = null; return null; }
   let r = await sb.from('usuarios_tenant').select('rol, personal_id, activo, nombre').eq('user_id', user.id).maybeSingle();
   // Base sin B1 (columnas activo/nombre inexistentes): se lee como antes.
   if (r.error && (r.error.code === '42703' || /activo|nombre/.test(r.error.message || ''))) r = await sb.from('usuarios_tenant').select('rol, personal_id').eq('user_id', user.id).maybeSingle();
@@ -7714,7 +7722,9 @@ document.getElementById('form-login').addEventListener('submit', async function(
   const { error } = await sb.auth.signInWithPassword({ email, password });
   btn.disabled = false;
   if (error) {
-    toast.textContent = 'No se pudo iniciar sesión: ' + error.message;
+    toast.textContent = esAccesoBloqueado(error)
+      ? 'Tu acceso a BeeHuman está desactivado. Pide a un Administrador de tu cuenta que lo reactive.'
+      : 'No se pudo iniciar sesión: ' + error.message;
     toast.className = 'toast err'; toast.style.display = 'block';
     return;
   }

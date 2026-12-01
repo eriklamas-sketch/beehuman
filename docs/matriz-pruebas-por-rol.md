@@ -1,4 +1,4 @@
-# Matriz de pruebas por rol y aislamiento (consolidada al 30-nov-2026; actualizada con B1 · Usuarios y accesos)
+# Matriz de pruebas por rol y aislamiento (consolidada al 30-nov-2026; actualizada con B1 · Usuarios y accesos y B2 · Fecha efectiva)
 
 Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a dónde está la evidencia, con su fecha y su entorno.
 
@@ -17,6 +17,7 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 | **Núcleo**: 29 tablas de Personal, Empresas, Historia laboral, IDSE, catálogos, usuarios, historial de accesos (`usuarios_eventos`, B1) y tenants | ✔ 137 PASA con B1 (30-nov; antes 132 + 8 controles negativos) | ✔ **137 PASA con B1 (30-nov)**; sin residuos | Solo estática (30-nov): RLS activo en las 48 tablas, `anon` sin lectura y `authenticated` sin DELETE salvo 7 tablas `inc_` que lo requieren. **Dinámica: no ejecutada; requiere autorización** | `supabase/verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql` y `resultados_20261130.md` |
 | V2.0 (15 tablas de entonces, 2 administradores de tenants distintos) | ✔ `PRUEBA_COMPLETA_OK` en base aislada (19-oct) | ✖ B1 nunca se ejecutó; la sustituye la fila anterior | Estática (20-oct) | `docs/V2.0-cierre.md` §6-bis y §7 |
 | **B1 Usuarios y accesos**: reglas, desactivación, revocación, historial y controles negativos | ✔ 43 PASA (30-nov) | ✔ **43 PASA (30-nov)** con B1 aplicada | No aplicada | `supabase/verificacion/usuarios/pruebas_b1_usuarios.sql`, `evidencia_pruebas_b1_usuarios_pruebas.txt`, `aislamiento/resultados_b1_20261130.md` |
+| **B2 Fecha efectiva**: reglas de fecha, protección de ficha y bitácora, permisos, aislamiento de `movimientos` y controles negativos | ✔ 27 PASA (1-dic) | ✔ **27 PASA (1-dic)**, migración aplicada dentro de la transacción y revertida | No aplicada | `supabase/verificacion/movimientos/pruebas_b2_fecha_efectiva.sql` y `evidencia_pruebas_b2_*.txt` |
 | Historia laboral e IDSE (OT no ve, no da de baja ni registra) | ✔ 134/134 (9-nov) | — | Estática | `supabase/verificacion/eventos/evidencia_pruebas_eventos.txt` |
 
 ## 2. Permisos por rol y módulo
@@ -37,7 +38,10 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 | Usuarios: escritura directa en `usuarios_tenant` / `usuario_alcances` | ✖ | ✖ | ✖ | ✖ | ✖ | L y P: A2 (I/U/D sin privilegio); solo la Edge Function `admin-usuarios` (service_role) vía `admin_usuarios_operar` |
 | Historial de accesos (`usuarios_eventos`) | Lee el de su cliente | ✖ | ✖ | ✖ | ✖ | L y P: A5 y VIS del núcleo; nadie escribe desde la app |
 | Responsables que firman (lista y designación) | Ve y designa (solo ADM/NOM activos) | Ve la lista | ✖ | ✖ | ✖ | L y P: A4, I1; `ui_usuarios` U11 |
-| Usuario desactivado (sesión abierta) | — | — | — | — | — | L y P: D1 (0 filas en todas las tablas), N1 (control negativo detectado); Auth bloqueado (U8 local; real: pendiente recorrido de Erik) |
+| Usuario desactivado (sesión abierta) | — | — | — | — | — | L y P: D1 (0 filas en todas las tablas), N1 (control negativo detectado); Auth bloqueado (U8 local; recorrido real de Erik 1-dic) |
+| **Cambio de puesto, proyecto, área, departamento, centro de costo, localidad, jefe y coordinador con fecha efectiva** (B2) | ✔ dentro de su cliente | ✔ dentro de su alcance | ✖ (42501) | ✖ (42501) | ✖ | L y P 1-dic: F1–F11, P1–P4; `ui_fecha_efectiva` E1–E12 |
+| Cambio directo de esos campos o movimientos con fecha inventada | ✖ | ✖ | ✖ | ✖ | ✖ | L y P: D1, D3, D4; controles N1 y N2 detectados |
+| Línea de tiempo de movimientos (`movimientos`) | Lee su cliente | Lee su cliente | ✖ | ✖ | ✖ | L y P: A1, A2; nadie edita ni borra (D6) |
 
 ## 3. Lo que sigue sin evidencia (y cuándo importa)
 
@@ -46,4 +50,5 @@ Reúne la evidencia que ya existe. **No repite pruebas:** cada celda apunta a d�
 | Aislamiento **dinámico** del núcleo en producción | Bajo hoy: hay evidencia estática en PR y dinámica en L y P con el mismo esquema. Las políticas de P son idénticas a las de PR (`d99176c7…`) | Antes de dar de alta al primer cliente real, con autorización. Decidir antes qué hacer con el consumo de folios de la prueba I de `personal` |
 | Respaldo de plataforma y restauración real | Alto en cuanto haya datos reales | Requisito obligatorio antes de cargar datos reales de clientes (plan Pro y ensayo) |
 | Interfaz de Personal, IDSE e Importación por rol de punta a punta en P | Bajo | Integración de enero (recorridos completos, §6 del plan) |
-| B1: recorrido real de invitación, desactivación, reactivación y revocación con Auth real | Medio hasta comprobarlo | Vista previa `integracion/app` contra P, con Erik (30-nov) |
+| B1: recorrido real de invitación, desactivación, reactivación y revocación con Auth real | Cerrado (1-dic) | — |
+| B2: migración aplicada de forma persistente en P y recorrido en la vista previa | Bajo (probada en P dentro de transacción revertida) | Al integrar B2 en `integracion/app`, con autorización |

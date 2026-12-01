@@ -203,7 +203,8 @@ with sync_playwright() as p:
     lecturas = sorted({x.split(' ')[1] for x in peticiones['nomina'] if x.startswith('GET ')})
     ok('/rest/v1/inc_asignaciones' in lecturas and '/rest/v1/relaciones_laborales' in lecturas, 'S4 El aviso usa lecturas de tablas existentes (asignaciones y relaciones)', ', '.join(lecturas))
     # ---------- S8: asignar hoy (después del periodo) no corrige días anteriores ----------
-    sql(f"update public.personal set coordinador_id = '0a100000-0000-4000-8000-000000000002' where id = '{PAOLA}'", 'admin')
+    # B2: el guardado de la ficha cambia el coordinador con personal_cambiar_organizacion (fecha efectiva = hoy).
+    sql(f"""select public.personal_cambiar_organizacion('{PAOLA}', '{{"coordinador_id": "0a100000-0000-4000-8000-000000000002"}}'::jsonb, public.hoy_mx(), null)""", 'admin')
     desde = sql(f"select desde from public.inc_asignaciones where personal_id = '{PAOLA}'")
     ctx, pg = abrir(b, 'nomina'); periodo_rev(pg); pg.click('#inc-sin-coord-det summary'); espera(pg, 300)
     pa = {f['id']: f for f in filas_aviso(pg)}.get(PAOLA, {})

@@ -1,0 +1,29 @@
+B2 · Regresión local (1-dic-2026) · rama b2/fecha-efectiva · base bhui con todas las migraciones pendientes + B2
+Runner: correr_ui_visual.sh (copia de prueba apuntando a pruebas; PostgREST local)
+
+== ui_b1: 46 OK / 0 FALLA 0 TB
+== ui_b1_1: 35 OK / 0 FALLA 0 TB
+== ui_b1_2: 25 OK / 0 FALLA 0 TB
+== ui_concentrado: 64 OK / 0 FALLA 0 TB
+== ui_concentrado_volumen: 5 OK / 0 FALLA 0 TB
+== ui_excel_canonico: 37 OK / 0 FALLA 0 TB
+== ui_bandeja_envios: 34 OK / 0 FALLA 0 TB
+== ui_mis_hojas: 22 OK / 0 FALLA 0 TB
+== ui_periodos_navegacion: 37 OK / 0 FALLA 0 TB
+== ui_ola1: 33 OK / 0 FALLA 0 TB
+== ui_b5: 31 OK / 0 FALLA 0 TB
+== ui_b5_grupos: 43 OK / 0 FALLA 0 TB
+== ui_b5_tarjetas: 40 OK / 0 FALLA 0 TB
+== ui_b5_fonacot_salud: 10 OK / 0 FALLA 0 TB
+== ui_visual_incidencias: 31 OK / 0 FALLA 0 TB
+== ui_sin_coordinador: 27 OK / 0 FALLA 0 TB
+== ui_movil: 22 OK / 0 FALLA 0 TB
+== ui_usuarios: 59 OK / 0 FALLA 0 TB
+== ui_fecha_efectiva: 19 OK / 0 FALLA 0 TB
+
+ui_sin_coordinador: la primera corrida dio 24 OK + 1 TB porque S8 simulaba el guardado de la ficha con un UPDATE directo del coordinador, que B2 ahora rechaza (comportamiento esperado). S8 se adaptó para usar personal_cambiar_organizacion (fecha de hoy): 27/27.
+ui_sesion (inicio de sesión): 25/25
+Reglas SQL locales: B2 27/27 · B1 43/43 · aislamiento del núcleo 137/137/0 NC
+Reversión: esquema public idéntico al previo a B2 (pg_dump -s comparado); la migración se detiene si ya está aplicada.
+
+TOTAL: 19 suites, 620 OK / 0 FALLA / 0 TB

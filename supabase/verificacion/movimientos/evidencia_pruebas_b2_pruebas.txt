@@ -1,0 +1,39 @@
+B2 · Fecha efectiva · pruebas_b2_fecha_efectiva.sql en beehuman-pruebas (sflvpgkmtaxzogpgetxn) · 1-dic-2026
+Modo: UNA transacción (begin; migración 20261202000000 sin begin/commit; pruebas; rollback). La prueba termina con
+raise exception, así que PostgreSQL deshace la migración y los datos sembrados. Se omitieron solo los «comment on» y la
+actualización de md5_aplicada del respaldo (sin efecto en el comportamiento).
+
+Antes:   movimientos 1342 · eventos_laborales 662 · personal 525 · inc_asignaciones 338 · tenants 3 · movimientos.fecha_efectiva: no existe
+         md5(laboral_evento_por_ficha) b792b19061162f144ead8294f5b66e44 · texto esperado por la migración: sí
+Después: movimientos 1342 · eventos_laborales 662 · personal 525 · inc_asignaciones 338 · tenants 3 · columna, función y respaldo de B2: no existen
+         md5(laboral_evento_por_ficha) b792b19061162f144ead8294f5b66e44 (sin cambios)
+
+BEEHUMAN_B2
+B2|F1 hoy: ficha, movimiento (fecha, motivo, autor, antes y después)|PASA|
+B2|F1b Historia laboral registra el evento con la fecha efectiva y el motivo|PASA|
+B2|F2 fecha pasada: movimiento y evento con esa fecha|PASA|
+B2|F3 fecha futura rechazada y sin cambios|PASA|
+B2|F4 fecha anterior al ingreso rechazada|PASA|
+B2|F5 coordinador con fecha pasada rechazado|PASA|
+B2|F6 coordinador hoy: ficha, movimiento y asignación de Incidencias desde hoy|PASA|
+B2|F7 sin fecha efectiva rechazada|PASA|
+B2|F8 datos fuera de la lista rechazados|PASA|
+B2|F9 sin cambios reales: 0 movimientos|PASA|
+B2|F10 motivo demasiado largo rechazado|PASA|
+B2|F11 varios campos: un movimiento por campo, en una sola operación|PASA|
+B2|D1 cambio directo de proyecto rechazado|PASA|
+B2|D2 los datos generales se siguen guardando como antes|PASA|
+B2|D3 la app no puede inventar fechas efectivas en la bitácora|PASA|
+B2|D4 la app no puede registrar cambios de organización sueltos|PASA|
+B2|D5 la bitácora general sigue funcionando|PASA|
+B2|D6 nadie edita ni borra movimientos (ni el Administrador)|PASA|
+B2|P1 Consulta no cambia la organización|PASA|42501
+B2|P2 Coordinador no cambia la organización|PASA|42501
+B2|P3 el Administrador de otro cliente no puede|PASA|42501
+B2|P4 anon no ejecuta la función; las auxiliares no están expuestas|PASA|
+B2|A1 el Administrador de otro cliente no ve los movimientos|PASA|0
+B2|A2 Consulta no ve la bitácora|PASA|0
+B2|N1 control: sin la protección, el cambio directo pasaría → D1 lo detecta|PASA|
+B2|N2 control: sin la validación, se inventaría una fecha → D3 lo detecta|PASA|
+B2|N3 control: política con fuga → el Administrador T2 vería 8 movimientos; A1 lo detecta|PASA|
+RESUMEN|PASA 27|FALLA 0

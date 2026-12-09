@@ -1,0 +1,25 @@
+B3 · Pantalla del expediente · regresión DESPUÉS de integrar en integracion/app (9-dic-2026)
+Base: 9ec774b (vista previa, apunta a beehuman-pruebas) + B3. Base local bhui con todas las migraciones pendientes + B3 (shim de storage local); PostgREST local.
+
+== ui_b1: 46 OK / 0 FALLA 0 TB
+== ui_b1_1: 35 OK / 0 FALLA 0 TB
+== ui_b1_2: 25 OK / 0 FALLA 0 TB
+== ui_concentrado: 64 OK / 0 FALLA 0 TB
+== ui_concentrado_volumen: 5 OK / 0 FALLA 0 TB
+== ui_excel_canonico: 37 OK / 0 FALLA 0 TB
+== ui_bandeja_envios: 34 OK / 0 FALLA 0 TB
+== ui_mis_hojas: 22 OK / 0 FALLA 0 TB
+== ui_periodos_navegacion: 37 OK / 0 FALLA 0 TB
+== ui_ola1: 33 OK / 0 FALLA 0 TB
+== ui_b5: 31 OK / 0 FALLA 0 TB
+== ui_b5_grupos: 43 OK / 0 FALLA 0 TB
+== ui_b5_tarjetas: 40 OK / 0 FALLA 0 TB
+== ui_b5_fonacot_salud: 10 OK / 0 FALLA 0 TB
+== ui_visual_incidencias: 31 OK / 0 FALLA 0 TB
+== ui_sin_coordinador: 27 OK / 0 FALLA 0 TB
+== ui_movil: 22 OK / 0 FALLA 0 TB
+== ui_usuarios: 59 OK / 0 FALLA 0 TB
+== ui_fecha_efectiva: 19 OK / 0 FALLA 0 TB
+
+TOTAL: 19 suites, 620 OK / 0 FALLA / 0 TB (igual que la referencia de B2)
+Suite nueva ui_expediente sobre el index integrado: 58 de 58 OK (evidencia_ui_expediente.txt)

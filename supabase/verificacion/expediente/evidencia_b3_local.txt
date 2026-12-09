@@ -1,0 +1,102 @@
+== Archivos usados (md5)
+ea9b8e27d74dca3f131615d7f1c8cd46  pendiente/20261203000000_b3_expediente_storage.sql
+57513f1fd86197d64846de18ddb9fd6b  reversion/20261203000000_reversion_b3_expediente_storage.sql
+1484e3070659b7499c45e7eb628d58d2  verificacion/expediente/pruebas_b3_expediente.sql
+00a36b4836a188d361a80bb8bd814ca6  verificacion/expediente/shim_storage_local.sql
+f168a9fada61279aa0a18e99d26b3f72  verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql
+c1f24ec806fa2cce536c8f213fa7aae4  verificacion/usuarios/pruebas_b1_usuarios.sql
+57b66cd2f4ac900c09476f80c7c57010  verificacion/movimientos/pruebas_b2_fecha_efectiva.sql
+== Orden de migraciones en la rama
+20261201000000_b1_usuarios_accesos.sql
+20261202000000_b2_fecha_efectiva_movimientos.sql
+20261203000000_b3_expediente_storage.sql
+== Base nueva con B1 y B2 (sin B3)
+   huella del esquema antes de B3: 670ac4e9ab0d4d92b68c87f41c456034
+   aislamiento del núcleo con la sonda nueva, SIN B3 (26 tablas): RESUMEN|PASA 137|FALLA 0|NC 0
+== 1. Aplicar B3
+   código: 0
+   huella con B3: e6773f4f1040260feb57a56bb45fc593
+== 2. Aplicar B3 otra vez (debe detenerse sin cambios)
+   DETENIDO: B3 ya parece aplicada (existen tablas del expediente). No se aplicó nada.
+   huella sin cambios: SÍ
+== 3. Suites con B3 aplicada
+   pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+   pruebas_b1_usuarios.sql: RESUMEN|PASA 43|FALLA 0
+   pruebas_b2_fecha_efectiva.sql: RESUMEN|PASA 27|FALLA 0
+   aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 182|FALLA 0|NC 0
+   B3 detalle:
+     B3|M1 plantilla inicial: 15 tipos sugeridos; volver a cargar no duplica|PASA|
+     B3|M2 Nómina crea documentos personales y laborales; vigencia obligatoria; firma pendiente; sin archivo = falta|PASA|
+     B3|M3 ámbito: laboral exige relación propia; personal no lleva relación (también en el disparador)|PASA|
+     B3|M4 baja: relación terminada solo admite tipos de baja; el reingreso tiene sus propios documentos|PASA|
+     B3|M5 cambio de empresa: el documento conserva la suya y no se puede reasignar|PASA|
+     B3|P1 Consulta, Coordinador, Administrador de otro cliente y usuario inactivo: sin expediente, sin crear, 0 filas|PASA|42501
+     B3|P2 el Administrador de otro cliente no crea ni configura en este cliente|PASA|42501
+     B3|P3a privilegios efectivos (189 combinaciones: 3 roles × 9 tablas × 7 privilegios): solo SELECT de authenticated en 7 tablas; sin INSERT, UPDATE, DELETE ni TRUNCATE para nadie|PASA|
+     B3|P3b intentos reales de INSERT, UPDATE, DELETE y TRUNCATE de la app y de service_role en las 9 tablas: todos «sin privilegio» (42501), antes de llegar a disparadores; la app no ve claves de objeto|PASA|
+     B3|P4 sin borrado físico ni edición del historial mientras la protección está activa (rechazado incluso al dueño de las tablas): documentos, tipos y eventos|PASA|
+     B3|P5 operaciones de archivo solo para la Edge Function; funciones de la app solo para authenticated; internas no expuestas; anon sin acceso|PASA|
+     B3|F1 preparar: clave exacta tenant/persona/documento/versión sin datos personales; pendiente no cuenta como entregado|PASA|
+     B3|F2 preparar rechaza HEIC, >10 MB, Consulta, otro cliente, usuario inactivo y «optimizar» un PDF|PASA|
+     B3|F3 confirmar: tamaño y SHA-256 del servidor; vigente; entregado (por vencer en 20 días); evento con autor|PASA|
+     B3|F4 sin sustitución: no se confirma dos veces; huella y clave inmutables; ninguna clave fuera de la carpeta del cliente|PASA|
+     B3|F5 versión rechazada: la anterior sigue vigente y entregada; se indica eliminar SOLO esa clave; evento con motivo|PASA|
+     B3|F6 eliminación fallida → «huérfano conocido» en la conciliación|PASA|
+     B3|F7 nueva versión confirmada sustituye a la vigente; la v1 se conserva disponible|PASA|
+     B3|F8 sin confirmación válida no hay entrega: plazo vencido y archivo ausente se rechazan|PASA|
+     B3|F9 descarga: clave exacta, enlace de 60 s, evento con autor; rechazadas y otros roles o clientes no descargan|PASA|
+     B3|F10 verificación: huella distinta → modificado; sin objeto → no disponible; ninguno cuenta como entregado|PASA|
+     B3|C1 uso físico por cliente incluye versiones históricas y huérfanos (10,748 B de 11,000 → aviso crítico)|PASA|
+     B3|C2 aviso al 80 %; Nómina no ve la capacidad|PASA|
+     B3|C3 conciliación: faltante y huérfano detectados; el Administrador de otro cliente no ve los de este|PASA|
+     B3|A1 anulación: solo Administrador con motivo; lógica (versiones, archivos e historial intactos); Nómina registra la firma|PASA|
+     B3|K1 regla por empresa (obligatorio en una, opcional o no aplica en otra) con historial; Nómina no configura|PASA|
+     B3|S1 bucket privado y cerrado: 4 roles no listan, escriben, cambian ni borran; quedan los mismos 4 objetos (3 de T1, 1 de T2)|PASA|
+     B3|N1 control: política con fuga → el Administrador T2 vería 5 documentos; P1 lo detecta|PASA|
+     B3|N2 control: función de archivos expuesta → P5 lo detecta|PASA|
+     B3|N3 control: política abierta en storage → Consulta vería 4 archivos; S1 lo detecta|PASA|
+     B3|N4 control: un rol dueño puede desactivar la protección y borrar (alcance real documentado) → P4 detecta su ausencia|PASA|
+== 4. Reversión con falla inyectada (una vista que depende de documentos impide el DROP)
+   error: cannot drop table documentos because other objects depend on it
+   tablas B3 siguen: 3/3 · respaldo creado: 0 · huella (sin la vista) igual a «con B3»: SÍ
+== 4b. Reversión: condiciones que deben detenerla sin dejar cambios
+   bucket inexistente → DETENIDO: el bucket «expedientes» no existe; se esperaba conservarlo. Revísalo; se revirtió todo. · sin cambios: SÍ
+   bucket público → DETENIDO: el bucket «expedientes» no conserva su configuración (público=t, límite=10485760, tipos={application/pdf,image/jpeg,image/png}). Se revirtió todo. · sin cambios: SÍ
+   límite de tamaño cambiado → DETENIDO: el bucket «expedientes» no conserva su configuración (público=f, límite=52428800, tipos={application/pdf,image/jpeg,image/png}). Se revirtió todo. · sin cambios: SÍ
+   tipos permitidos cambiados → DETENIDO: el bucket «expedientes» no conserva su configuración (público=f, límite=10485760, tipos={application/pdf,image/jpeg,image/png,image/heic}). Se revirtió todo. · sin cambios: SÍ
+   política de storage que menciona el bucket → DETENIDO: hay políticas de storage que mencionan «expedientes» (zz_pol). Revísalas; se revirtió todo. · sin cambios: SÍ
+   esquema respaldo con USAGE para anon → DETENIDO: el esquema respaldo da permisos a anon:USAGE . Revísalo; se revirtió todo. · sin cambios: SÍ
+   esquema respaldo con CREATE para public → DETENIDO: el esquema respaldo da permisos a public:CREATE . Revísalo; se revirtió todo. · sin cambios: SÍ
+== 5. Reversión normal, con datos en las 9 tablas (cliente local ficticio: plantilla, regla, contrato confirmado y descargado) y archivos en el bucket
+   tipos cargados: 15 · almacén: true
+   filas sembradas por tabla: almacenamiento_limites=1 almacenes=1 config_eventos=1 doc_tipos=15 doc_tipos_empresa=1 documento_eventos=4 documento_ubicaciones=1 documento_versiones=1 documentos=1
+   B3 reversión: respaldo verificado tabla por tabla (26 filas en total).
+   B3 revertida. Bucket «expedientes» conservado (privado, 10 MB, PDF/JPG/PNG, sin políticas) con 2 archivo(s).
+   otra tabla de respaldo conserva su permiso (no se tocó): t
+   permisos en respaldo.b3_* para public/anon/authenticated/service_role: 0
+   registro por tabla (respaldo.b3_reversion):
+     almacenamiento_limites filas=1 md5=86660b55995131bc921ddfcce3c822cf
+     almacenes filas=1 md5=393029b5fcc28c1f56212357a4a95cff
+     config_eventos filas=1 md5=8a576b4fc55ab6c04002c34ffba57ebb
+     doc_tipos filas=15 md5=d0a623c2db5b1aa766e679f6cecf4fa1
+     doc_tipos_empresa filas=1 md5=da071bd60d44ccdc8379d5b45cad4563
+     documento_eventos filas=4 md5=1700687aa4670297d0693330487d3846
+     documento_ubicaciones filas=1 md5=daa106e78862667b336f19bebe848d70
+     documento_versiones filas=1 md5=d6c254894f15e7678d7797314cc5ecfd
+     documentos filas=1 md5=9a4875545cf5c41eee5647648f3fb3df
+   la copia conserva el contenido (contrato con su versión confirmada y SHA-256): 1
+   huella después de revertir: 670ac4e9ab0d4d92b68c87f41c456034 · igual a la de antes de B3: SÍ
+   bucket conservado: expedientes público=false archivos=2
+== 6. Reaplicar B3 sobre el bucket conservado (debe reutilizarlo) y volver a correr la suite
+   código: 0 · huella igual a «con B3»: SÍ
+   conciliación ve el archivo previo como huérfano: 2
+   pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+== 7. Control negativo de la verificación del respaldo (mismo bloque «verifica_respaldo» extraído del archivo de reversión)
+   fila alterada → DETENIDO: el respaldo de doc_tipos no es idéntico (filas 15 / 15
+   fila faltante → DETENIDO: el respaldo de doc_tipos no es idéntico (filas 15 / 14
+   fila de más → DETENIDO: el respaldo de doc_tipos no es idéntico (filas 15 / 16
+== 8. Controles de la sonda U/D del aislamiento (sobre la tabla «areas», dentro de una transacción que se deshace)
+   sin inyección → RESUMEN|PASA 182|FALLA 0|NC 0 · areas: U=PASA 8 usuarios, 2 tenants D=PASA 8 usuarios, 2 tenants 
+   disparador que rechaza TODA actualización y borrado (también de filas propias): no debe dar falso positivo → RESUMEN|PASA 182|FALLA 0|NC 0 · areas: U=PASA 8 usuarios, 2 tenants D=PASA 8 usuarios, 2 tenants 
+   política con fuga en UPDATE y DELETE de areas (más el privilegio DELETE, que la app hoy no tiene): debe dar FALLA en U y D → RESUMEN|PASA 180|FALLA 2|NC 0 · areas: U=FALLA T1 administrador alcanza 1 filas ajenas D=FALLA T1 administrador alcanza 1 filas ajenas; T1 administrador borró 1 ajenas 
+   fuga + disparador que rechaza filas propias: la sonda debe seguir detectando la fuga → RESUMEN|PASA 180|FALLA 2|NC 0 · areas: U=FALLA T1 administrador alcanza 1 filas ajenas; T1 nomina alcanza 1 filas ajenas; T1 consulta alcanza 1 filas ajenas; T1 coordinador alcanza 1 filas ajenas; T2 administrador alcanza 2 filas ajenas; T2 nomina alcanza 2 filas ajenas; T2 consulta alcanza 2 filas ajenas; T2 coordinador alcanza 2 filas ajenas D=FALLA T1 administrador alcanza 1 filas ajenas; T1 nomina alcanza 1 filas ajenas; T1 consulta alcanza 1 filas ajenas; T1 coordinador alcanza 1 filas ajenas; T2 administrador alcanza 2 filas ajenas; T2 nomina alcanza 2 filas ajenas; T2 consulta alcanza 2 filas ajenas; T2 coordinador alcanza 2 filas ajenas 

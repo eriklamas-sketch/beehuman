@@ -506,6 +506,11 @@ body:not(.ola1-activa) #panel-incidencias,
 body:not(.rol-administrador) nav.tabs button[data-tab="usuarios"],
 body:not(.rol-administrador) #panel-usuarios,
 body:not(.usuarios-activo) [data-tab="usuarios"],
+body:not(.expediente-activo) [data-detail-tab="expediente"],
+body:not(.expediente-activo) #card-documentos,
+body:not(.rol-administrador) #card-documentos,
+body:not(.expediente-activo) .catnav-item[data-catnav="documentos"],
+body:not(.rol-administrador) .catnav-item[data-catnav="documentos"],
 body.rol-coordinador .global-search,
 body.rol-coordinador .company-switch,
 body.rol-coordinador .sidebar-bottom > button:first-of-type { display:none !important; }
@@ -2152,7 +2157,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
   <section class="panel" id="panel-usuarios"><div id="usr-raiz"></div></section>
   <section class="panel" id="panel-catalogos">
     <!-- @@V21_NAV_INICIO -->
-    <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a></span></nav>
+    <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a><a href="#" class="catnav-item" data-catnav="documentos" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-documentos'), true);return false;">Documentos</a></span></nav>
     <!-- @@V21_NAV_FIN -->
     <div class="card" id="card-proyectos">
       <h2>Proyectos</h2>
@@ -2277,6 +2282,11 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       </div>
       <div class="empty catalogo-vacio" data-catalogo="centros_costo" style="display:none;">Sin valores capturados todavía.</div>
     </div>
+
+    <div class="card" id="card-documentos">
+      <h2>Documentos del expediente</h2>
+      <div id="exp-config-raiz"><p class="hint">Cargando…</p></div>
+    </div>
   </section>
 
   <div id="modal-empresa-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;overflow-y:auto;">
@@ -2381,6 +2391,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button type="button" data-detail-tab="contacto" onclick="cambiarSeccionDetalle('contacto')"><span>06</span>Contacto y emergencia</button>
         <button type="button" data-detail-tab="movimientos" onclick="cambiarSeccionDetalle('movimientos')"><span>07</span>Movimientos</button>
         <button type="button" data-detail-tab="historia" onclick="cambiarSeccionDetalle('historia')"><span>08</span>Historia laboral</button>
+        <button type="button" data-detail-tab="expediente" onclick="cambiarSeccionDetalle('expediente')"><span>09</span>Expediente</button>
       </nav>
 
       <section class="detail-section active" data-detail-section="personal"><h3>Datos personales</h3>
@@ -2535,6 +2546,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
 
 
       </section><section class="detail-section" data-detail-section="historia"><div id="hl-raiz"></div>
+      </section><section class="detail-section" data-detail-section="expediente"><div id="exp-raiz"></div>
       </section><section class="detail-section" data-detail-section="movimientos"><h3>Movimientos</h3>
       <p class="hint" id="d-historial-alcance" style="margin:0 0 10px;">Línea de tiempo de la ficha: cada cambio con su fecha efectiva (puesto, proyecto, área, departamento, centro de costo, localidad, jefe y coordinador) o su fecha de registro (los demás datos), quién lo hizo y el motivo. Los ingresos, bajas, salario, esquemas de pago y movimientos IMSS se consultan en <a href="#" onclick="cambiarSeccionDetalle('historia');return false;">Historia laboral</a>; los envíos al IMSS, en la bandeja IDSE.</p>
       <div id="d-historial">
@@ -2576,6 +2588,8 @@ const USUARIOS_ACTIVO = true;
 // B2 (Fecha efectiva): requiere la migración 20261202000000. Puesto, proyecto, área, departamento, centro de costo,
 // localidad, jefe y coordinador se guardan con fecha efectiva y motivo (personal_cambiar_organizacion).
 const FECHA_EFECTIVA_ACTIVA = true;
+// B3 (Expediente documental): requiere la migración 20261203000000, el bucket privado «expedientes» y la Edge Function «archivos».
+const EXPEDIENTE_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 const RETORNO_RECUPERACION = (function(){
@@ -4964,6 +4978,7 @@ async function abrirDetalle(id, seccionInicial = 'personal'){
   document.getElementById('modal-overlay').style.display = 'block';
   detalleEstadoBase = estadoCampos(camposDetalle()); // UX: punto de comparación para avisar de cambios sin guardar
   if (window.BH_laboral) BH_laboral.alAbrirDetalle(p); // Etapa 1: historia laboral y bloqueo de campos controlados
+  if (window.BH_expediente) BH_expediente.alAbrirDetalle(p); // B3: expediente documental (Administrador y Nómina)
   pintarAvisoNumeroInterno('d', null);
   revisarNumeroInterno('d'); // V2.0 M1: aviso informativo si el número se repite fuera de su RP
 
@@ -4992,7 +5007,7 @@ function cambiarSeccionDetalle(seccion){
   const savebar = document.getElementById('detail-savebar');
   // Con !important: una regla de estilo del modal fija display:flex!important y
   // anulaba el ocultado (el botón general se veía en Compensación e Historia laboral).
-  if (savebar) savebar.style.setProperty('display', ['compensacion','movimientos','historia'].includes(seccion) ? 'none' : 'flex', 'important');
+  if (savebar) savebar.style.setProperty('display', ['compensacion','movimientos','historia','expediente'].includes(seccion) ? 'none' : 'flex', 'important');
   document.querySelectorAll('[data-detail-tab]').forEach(btn=>{
     const activo=btn.dataset.detailTab===seccion;
     btn.classList.toggle('active',activo);
@@ -5060,7 +5075,8 @@ function camposDetalle(){
     // Fuera de la comparación general: el formulario de registro de pago y los de Historia
     // laboral, Relación laboral y Compensación (SDI/07), que se dibujan después de abrir la
     // ficha y se guardan con sus propios botones. Sus cambios pendientes se revisan aparte.
-    .filter(el => !el.closest('#rp-form') && !el.closest('#hl-raiz') && !el.closest('#rl-raiz') && !el.closest('#sbc-raiz'));
+    // B3: el Expediente también se dibuja después y guarda cada acción al momento.
+    .filter(el => !el.closest('#rp-form') && !el.closest('#hl-raiz') && !el.closest('#rl-raiz') && !el.closest('#sbc-raiz') && !el.closest('#exp-raiz'));
 }
 function camposRegistroPago(){ return [...document.querySelectorAll('#rp-form input, #rp-form select, #rp-form textarea')]; }
 function estadoCampos(lista){
@@ -7957,6 +7973,11 @@ if (LABORAL_ACTIVO) {
 // B2: fecha efectiva y línea de tiempo de movimientos.
 if (FECHA_EFECTIVA_ACTIVA) {
   const s5 = document.createElement('script'); s5.src = 'movimientos.js'; document.body.appendChild(s5);
+}
+// B3: expediente documental en la ficha y Configuración › Documentos.
+if (EXPEDIENTE_ACTIVO) {
+  document.body.classList.add('expediente-activo');
+  const s6 = document.createElement('script'); s6.src = 'expediente.js'; document.body.appendChild(s6);
 }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {

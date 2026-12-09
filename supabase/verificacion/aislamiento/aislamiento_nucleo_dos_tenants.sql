@@ -1,6 +1,7 @@
 -- =====================================================================================================
 -- BeeHuman · Prueba de aislamiento entre empresas cliente (tenants) en las 29 tablas del NÚCLEO
 -- (B1, 1-dic-2026: se agrega usuarios_eventos, historial de accesos; antes eran 28)
+-- (B3, 3-dic-2026: con el expediente aplicado se agregan sus 9 tablas → 35 + tenants + 2 catálogos)
 -- (todas las tablas de public que no son inc_* ni cred_*; esas 20 las cubre p67_dos_tenants.sql).
 --
 -- QUÉ HACE
@@ -10,17 +11,20 @@
 --     su ficha). Total: 8 usuarios ficticios.
 --  2. Como cada usuario (role authenticated + request.jwt.claims), en cada tabla con tenant_id:
 --       L  lectura ajena    : cuántas filas de OTRO tenant ve                → PASA si 0 (y existían filas ajenas)
---       U  actualizar ajena : UPDATE … SET tenant_id = propio WHERE true     → PASA si las filas ajenas no cambian y la
---                             sentencia no alcanza ninguna (sin error distinto de «sin privilegio»)
---       D  borrar ajena     : DELETE … WHERE true                            → PASA si el tenant ajeno no pierde filas
+--       U  actualizar ajena : UPDATE … SET tenant_id = propio WHERE true     → PASA si la sonda no registra ninguna fila
+--                             ajena alcanzada Y, con la sentencia real, el contenido de las filas ajenas no cambia
+--       D  borrar ajena     : DELETE … WHERE true                            → PASA si la sonda no registra ninguna fila
+--                             ajena alcanzada Y, con la sentencia real, el tenant ajeno no pierde filas
+--          Sonda (3-dic-2026): disparador temporal «__zz_sonda», el primero en ejecutarse, que anota el tenant de
+--          cada fila alcanzada y la omite. Separa «la política deja llegar a filas ajenas» de «un disparador
+--          rechazó una fila propia» (antes, cualquier error distinto de 42501 se contaba como fuga).
 --          (WHERE true a propósito: con WHERE tenant_id = … PostgreSQL exige también la política de LECTURA, que
 --           taparía una fuga en la política de escritura; comprobado con los controles negativos del 30-nov)
 --       I  insertar ajena   : INSERT de una fila con tenant_id = ajeno       → PASA si el tenant ajeno no gana filas
 --       M  mover a ajeno    : UPDATE propia SET tenant_id = ajeno            → PASA si el tenant ajeno no gana filas
 --     En tablas sin tenant_id: «tenants» (L: solo ve el suyo; U/D/I sobre el ajeno) y los catálogos compartidos
 --     «causas_baja» y «parametros_generales» (lectura permitida por diseño; I/U/D deben quedar sin efecto).
---     Cualquier error en U que no sea «sin privilegio» (42501) cuenta como FALLA: significa que la sentencia
---     alcanzó una fila ajena. Una FALLA nunca se oculta.
+--     El alcance de U y D lo determina la sonda, no el tipo de error. Una FALLA nunca se oculta.
 --  3. Informa, por rol, cuántas filas PROPIAS ve cada uno (informativo: documenta el alcance por rol).
 --  4. Termina SIEMPRE con raise exception 'BEEHUMAN_AISLAMIENTO…': PostgreSQL deshace todo (siembra, usuarios
 --     y cualquier escritura). No modifica esquema, políticas ni datos existentes.
@@ -40,6 +44,9 @@ declare
   cla uuid[] := array[null,null]::uuid[]; pdc uuid[] := array[null,null]::uuid[]; rel uuid[] := array[null,null]::uuid[];
   evt uuid[] := array[null,null]::uuid[]; mov uuid[] := array[null,null]::uuid[]; arc uuid[] := array[null,null]::uuid[];
   cmb uuid[] := array[null,null]::uuid[]; cpt uuid[] := array[null,null]::uuid[];
+  alm uuid[] := array[null,null]::uuid[]; tip uuid[] := array[null,null]::uuid[]; doc uuid[] := array[null,null]::uuid[];
+  ver uuid[] := array[null,null]::uuid[]; con_b3 boolean := to_regclass('public.documentos') is not null; esperadas int;
+  nu bigint; nd bigint;
   i int; j int; k int; u uuid; propio uuid; ajeno uuid; tb record; n bigint; antes bigint; despues bigint;
   res text := ''; pasa int := 0; falla int := 0; nc int := 0;
   fl text; vis text; vis_tmp text; c1 text; posibles bigint; plantilla jsonb; cols text;
@@ -55,8 +62,9 @@ begin
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
      and c.relname not like 'inc\_%' and c.relname not like 'cred\_%'
      and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name=c.relname and k.column_name='tenant_id');
-  if coalesce(array_length(tablas_tenant,1),0) <> 26 then
-    raise exception 'BEEHUMAN_AISLAMIENTO_ABORTADO: se esperaban 26 tablas del núcleo con tenant_id y hay %: %', array_length(tablas_tenant,1), tablas_tenant;
+  esperadas := case when con_b3 then 35 else 26 end;   -- B3 (expediente) agrega 9 tablas
+  if coalesce(array_length(tablas_tenant,1),0) <> esperadas then
+    raise exception 'BEEHUMAN_AISLAMIENTO_ABORTADO: se esperaban % tablas del núcleo con tenant_id y hay %: %', esperadas, array_length(tablas_tenant,1), tablas_tenant;
   end if;
 
   -- ---------------------------------------------------------------- 1. siembra (solo en esta transacción)
@@ -95,6 +103,18 @@ begin
     insert into public.idse_archivo_renglones (archivo_id, movimiento_id, tenant_id, linea, texto) values (arc[i], mov[i], ts[i], 1, repeat('Z', 168));
     insert into public.movimientos (tenant_id, personal_id, campo) values (ts[i], per[i], 'ZZ_AIS');
     insert into public.prima_riesgo_rp (tenant_id, empresa_id, registro_patronal_id, prima, vigente_desde) values (ts[i], emp[i], rp[i], 1, date '2026-01-01');
+    if con_b3 then   -- B3: una fila por tabla del expediente
+      alm[i] := gen_random_uuid(); tip[i] := gen_random_uuid(); doc[i] := gen_random_uuid(); ver[i] := gen_random_uuid();
+      execute format('insert into public.almacenes (id, tenant_id) values (%L, %L)', alm[i], ts[i]);
+      execute format('insert into public.almacenamiento_limites (tenant_id, limite_bytes) values (%L, 1000000)', ts[i]);
+      execute format('insert into public.doc_tipos (id, tenant_id, clave, nombre, categoria, ambito) values (%L, %L, ''zz_ais'', ''ZZ_AIS TIPO T%s'', ''otro'', ''persona'')', tip[i], ts[i], i);
+      execute format('insert into public.doc_tipos_empresa (tenant_id, tipo_id, empresa_id, regla) values (%L, %L, %L, ''obligatorio'')', ts[i], tip[i], emp[i]);
+      execute format('insert into public.documentos (id, tenant_id, personal_id, empresa_id, tipo_id) values (%L, %L, %L, %L, %L)', doc[i], ts[i], per[i], emp[i], tip[i]);
+      execute format('insert into public.documento_versiones (id, tenant_id, documento_id, numero, nombre_original, mime_declarado, tamano_declarado, subida_expira_en) values (%L, %L, %L, 1, ''zz.pdf'', ''application/pdf'', 1, now())', ver[i], ts[i], doc[i]);
+      execute format('insert into public.documento_ubicaciones (tenant_id, version_id, almacen_id, proveedor, clave) values (%L, %L, %L, ''beehuman'', %L)', ts[i], ver[i], alm[i], ts[i] || '/zz/ais/v1.pdf');
+      execute format('insert into public.documento_eventos (tenant_id, documento_id, personal_id, accion) values (%L, %L, %L, ''crear'')', ts[i], doc[i], per[i]);
+      execute format('insert into public.config_eventos (tenant_id, entidad, accion) values (%L, ''doc_tipo'', ''crear'')', ts[i]);
+    end if;
     for j in 1..4 loop
       u := us[(i-1)*4 + j];
       insert into auth.users (id, email) values (u, 'zz-ais-t' || i || '-' || roles[j] || '@beehuman.invalid');
@@ -104,6 +124,19 @@ begin
     insert into public.usuarios_eventos (tenant_id, user_id, actor_id, accion) values (ts[i], us[(i-1)*4 + 2], us[(i-1)*4 + 1], 'invitar');
   end loop;
   execute 'set local session_replication_role = origin';
+  -- Sonda U/D (solo dentro de esta transacción): un disparador BEFORE UPDATE OR DELETE llamado «__zz_sonda» se
+  -- ejecuta ANTES que cualquier otro disparador de la tabla (orden alfabético), anota el tenant de cada fila que
+  -- la sentencia del usuario alcanzó (es decir, que pasó RLS y privilegios) y devuelve NULL: la fila no se toca y
+  -- ningún otro disparador corre. Así se sabe qué filas alcanza la política de escritura sin que un disparador
+  -- que rechaza filas PROPIAS produzca un falso positivo, ni que un error en una fila propia oculte el alcance
+  -- de filas ajenas (falso negativo).
+  create temp table zz_sonda (op text, tenant_id uuid) on commit drop;
+  create function public.zz_sonda_aislamiento() returns trigger language plpgsql security definer set search_path = '' as
+    $f$ begin insert into pg_temp.zz_sonda values (tg_op, old.tenant_id); return null; end $f$;
+  foreach cols in array tablas_tenant loop
+    execute format('create trigger "__zz_sonda" before update or delete on public.%I for each row execute function public.zz_sonda_aislamiento()', cols);
+    execute format('alter table public.%I disable trigger "__zz_sonda"', cols);
+  end loop;
   -- comprobación de siembra: cada tabla del núcleo tiene filas en ambos tenants
   foreach cols in array tablas_tenant loop
     for i in 1..2 loop
@@ -139,20 +172,32 @@ begin
         vis := vis || 'T' || i || '.' || roles[j] || '=' || case when n < 0 then 'sin privilegio' else n::text end || ' ';
         -- U y D: sin leer columnas (WHERE true), para que la política de LECTURA no tape una fuga de la política
         -- de escritura (con WHERE tenant_id = … PostgreSQL exige además pasar la política SELECT).
-        -- Se comparan las filas del tenant AJENO (contenido completo, como postgres) antes y después.
+        -- (1) Sonda: qué filas AJENAS alcanzaría la sentencia (independiente de errores de otros disparadores).
+        execute format('alter table public.%I enable trigger "__zz_sonda"', cols);
+        delete from pg_temp.zz_sonda;
+        begin
+          execute 'set local role authenticated';
+          execute format('update public.%I set tenant_id = %L where true', cols, propio);
+          execute 'reset role';
+        exception when others then execute 'reset role'; end;
+        begin
+          execute 'set local role authenticated';
+          execute format('delete from public.%I where true', cols);
+          execute 'reset role';
+        exception when others then execute 'reset role'; end;
+        execute format('alter table public.%I disable trigger "__zz_sonda"', cols);
+        select count(*) filter (where op = 'UPDATE' and tenant_id = ajeno), count(*) filter (where op = 'DELETE' and tenant_id = ajeno)
+          into nu, nd from pg_temp.zz_sonda;
+        if nu > 0 then fallas_op := jsonb_set(fallas_op, '{U}', coalesce(fallas_op->'U','[]') || to_jsonb('T' || i || ' ' || roles[j] || ' alcanza ' || nu || ' filas ajenas')); end if;
+        if nd > 0 then fallas_op := jsonb_set(fallas_op, '{D}', coalesce(fallas_op->'D','[]') || to_jsonb('T' || i || ' ' || roles[j] || ' alcanza ' || nd || ' filas ajenas')); end if;
+        -- (2) Sentencias reales (sin sonda): el contenido completo de las filas AJENAS no cambia y no se pierden.
+        --     Un error aquí (p. ej. un disparador que rechaza una fila propia) ya no cuenta como fuga: lo decide (1).
         execute format('select md5(coalesce(string_agg(t::text, chr(10) order by t::text collate "C"), %L)) from public.%I t where tenant_id = %L', '', cols, ajeno) into fl;
         begin
           execute 'set local role authenticated';
           execute format('update public.%I set tenant_id = %L where true', cols, propio);
           execute 'reset role';
-        exception when others then execute 'reset role';
-          -- En el esquema sano, UPDATE … WHERE true solo da «sin privilegio» (42501) o se aplica a filas propias sin
-          -- error. Cualquier otro error significa que la sentencia alcanzó una fila que no debía (p. ej. el disparador
-          -- que impide reasignar tenant detuvo el cambio de una fila AJENA): se cuenta como FALLA de la política.
-          if sqlstate <> '42501' then
-            fallas_op := jsonb_set(fallas_op, '{U}', coalesce(fallas_op->'U','[]') || to_jsonb('T' || i || ' ' || roles[j] || ' alcanzó filas ajenas (' || sqlstate || ': ' || left(sqlerrm, 70) || ')'));
-          end if;
-        end;
+        exception when others then execute 'reset role'; end;
         execute format('select md5(coalesce(string_agg(t::text, chr(10) order by t::text collate "C"), %L)) from public.%I t where tenant_id = %L', '', cols, ajeno) into vis_tmp;
         if vis_tmp <> fl then fallas_op := jsonb_set(fallas_op, '{U}', coalesce(fallas_op->'U','[]') || to_jsonb('T' || i || ' ' || roles[j] || ' cambió filas ajenas')); end if;
         execute format('select count(*) from public.%I where tenant_id = %L', cols, ajeno) into antes;

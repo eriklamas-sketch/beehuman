@@ -1,0 +1,60 @@
+OK    E1 Nómina ve la pestaña «09 Expediente»
+OK    E2 Nómina sin tipos: ve que debe pedirlo al Administrador (sin botón de plantilla)
+OK    E1 Nómina no ve Configuración › Documentos del expediente
+OK    E1 coord: la base le niega el expediente  [ERROR:  BeeHuman: sin permiso para el expediente.]
+OK    E1 coord: no ve la pestaña del expediente
+OK    E1 consulta: la base le niega el expediente  [ERROR:  BeeHuman: sin permiso para el expediente.]
+OK    E1 consulta: no ve la pestaña del expediente
+OK    E2 Plantilla cargada desde la ficha  [Se cargaron 15 tipos de documento sugeridos.]
+OK    E2 Expediente agrupado por categoría (14 tipos: la «Baja» solo aparece en relaciones terminadas)  [14 · ['Identificación', 'Domicilio', 'Fiscal', 'Seguridad social', 'Relación laboral', 'Resguardos']]
+OK    E2 Resumen: 6 obligatorios faltan  [0 entregados · 6 obligatorios faltan · 0 vencidos · 0 por vencer]
+OK    E2 Estados iniciales: obligatorio «Falta», opcional «Sin cargar»
+OK    E3 Sin vencimiento: se detiene antes de registrar nada  [Este documento requiere la fecha de vencimiento.]
+OK    E3 INE subida: «Entregado», versión 1  [INE o pasaporte: archivo guardado (versión 1).]
+OK    E3 SHA-256 guardado = archivo local = objeto almacenado  [f8c9898b9ea41c06]
+OK    E3 Vencimiento guardado (31/12/2030)
+OK    E3 Historial: crear, preparar y confirmar  [confirmar=1 crear=1 preparar_subida=1]
+OK    E4 Nueva versión: la v2 es la vigente  [INE o pasaporte: archivo guardado (versión 2).]
+OK    E4 Historial: v1 conservada, v2 vigente, autor y «Nueva versión»
+OK    E5 Falso PDF: rechazado con su motivo  [El archivo no se guardó: el contenido real no es PDF, JPG ni PNG. El documento quedó regis]
+OK    E5 Objeto eliminado y la CURP sigue en «Falta»
+OK    E6 Más de 10 MB: detenido en el navegador  [El archivo pesa más de 10 MB. Redúcelo o escanéalo con menor resolución.]
+OK    E6 Word: formato no permitido  [Formato no permitido. Solo PDF, JPG o PNG.]
+OK    E6 Sin llamadas a la función ni versiones nuevas
+OK    E7 «Ver» abre el enlace temporal (60 s) en otra pestaña y recibe el archivo  [[('ef-ba56-db79cdbd5e14.pdf', 200)]]
+OK    E7 «Descargar»: el archivo bajado es la v2 exacta, con su nombre  [ine_v2.pdf]
+OK    E7 Cada uso queda en el historial  [abrir=1 confirmar=1 crear=1 descargar=1 nueva_version=1 preparar_subida=2]
+OK    E8 Verificar archivo íntegro  [El archivo está íntegro: coincide con el que se subió.]
+OK    E8 Alterado fuera de BeeHuman: «Archivo alterado», sin Ver/Descargar y con indicación  [Alerta: el archivo guardado ya no coincide con el que se subió. Sube u]
+OK    E8 Resumen cuenta la alerta
+OK    E8 Una versión nueva lo resuelve (v3 entregada)
+OK    E8 Borrado fuera de BeeHuman: «Archivo no disponible»  [Alerta: el archivo ya no está en el almacenamiento. Sube una nueva ver]
+OK    E9 Contrato ligado a la relación laboral vigente, firma pendiente
+OK    E9 «Firmado» exige la fecha de firma  [Escribe la fecha de firma.]
+OK    E9 Firma registrada con fecha y en el historial  [confirmar=1 crear=1 firma=1 preparar_subida=1]
+OK    E9 Vence en 20 días (aviso de 60): «Por vencer»
+OK    E9 Venció ayer: «Vencido» y contado en el resumen
+OK    E13 Foto de cámara: JPG optimizado más ligero que el original  [1519631 → 337285 bytes · PDF, JPG o PNG de hasta 10 MB. Las fotos de la cámara se reducen para que suban rápido y sigan legibles.]
+OK    E13 El objeto guardado es JPG
+OK    E10 Anular exige motivo  [Escribe el motivo de la anulación.]
+OK    E10 CURP anulada: se conserva y el tipo vuelve a «Falta»
+OK    E10 Nómina sube versiones pero no tiene «Anular»
+OK    E1 Nómina ve el mismo expediente
+OK    E10 La base tampoco deja anular a Nómina
+OK    E11 Relación terminada: solo «Baja» entre los de la relación; los personales siguen
+OK    E11 Documento de baja guardado en la relación terminada
+OK    E15 Cerrar la ficha después de usar el expediente no pide «cambios sin guardar»  [[]]
+OK    E12 Configuración: 15 tipos y uso de almacenamiento  [Almacenamiento usado: 337 KB en 6 archivos.]
+OK    E12 Alta de tipo «Licencia de manejo» (vence, aviso 45 días)
+OK    E12 Regla por empresa: «No aplica» guardada y visible
+OK    E12 Tipo desactivado
+OK    E12 Cambios de configuración en su historial  [plantilla_documental:cargar doc_tipo:crear doc_tipo_empresa:crear doc_tipo:actualizar]
+OK    E12 En el expediente: «no aplica» oculto (con opción de mostrar), desactivado fuera, tipo nuevo dentro
+OK    E12 «Mostrar» enseña el tipo como «No aplica»
+OK    E14 Celular: «Tomar foto» disponible
+OK    E15 Celular: cerrar con una subida abierta no pide «cambios sin guardar»  [[]]
+OK    E14 Celular 390 px: expediente, subida, menú y configuración sin desbordes  [True True True menú True]
+OK    E14 Sin errores de JavaScript (Administrador, Nómina, Coordinador, Consulta, celular)  [{}]
+OK    Servidor local sin excepciones  [['TIPO_NO_COINCIDE']]
+
+RESULTADO: 58 de 58 OK

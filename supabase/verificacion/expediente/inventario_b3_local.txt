@@ -1,0 +1,198 @@
+# Inventario de B3 leído del catálogo de la base local con la migración aplicada (md5 migración: ea9b8e27d74dca3f131615d7f1c8cd46)
+## Tablas (todas con RLS)
+almacenamiento_limites | RLS=true | columnas=6 | restricciones=6 | índices=1
+almacenes | RLS=true | columnas=9 | restricciones=8 | índices=3
+config_eventos | RLS=true | columnas=9 | restricciones=4 | índices=2
+doc_tipos | RLS=true | columnas=16 | restricciones=10 | índices=4
+doc_tipos_empresa | RLS=true | columnas=5 | restricciones=5 | índices=1
+documento_eventos | RLS=true | columnas=10 | restricciones=4 | índices=3
+documento_ubicaciones | RLS=true | columnas=11 | restricciones=10 | índices=4
+documento_versiones | RLS=true | columnas=23 | restricciones=16 | índices=4
+documentos | RLS=true | columnas=19 | restricciones=15 | índices=5
+## Restricciones
+almacenamiento_limites | almacenamiento_limites_aviso_porcentaje_check | CHECK (((aviso_porcentaje >= 1) AND (aviso_porcentaje <= 99)))
+almacenamiento_limites | almacenamiento_limites_limite_bytes_check | CHECK (((limite_bytes IS NULL) OR (limite_bytes > 0)))
+almacenamiento_limites | almacenamiento_limites_pkey | PRIMARY KEY (tenant_id)
+almacenamiento_limites | almacenamiento_limites_plan_check | CHECK (((plan IS NULL) OR (char_length(plan) <= 40)))
+almacenamiento_limites | almacenamiento_limites_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+almacenamiento_limites | almacenamiento_limites_v1_sin_bloqueo | CHECK ((NOT bloquear_al_limite))
+almacenes | almacenes_estado_check | CHECK ((estado = ANY (ARRAY['activo'::text, 'desconectado'::text])))
+almacenes | almacenes_id_tenant_id_key | UNIQUE (id, tenant_id)
+almacenes | almacenes_nombre_check | CHECK (((char_length(btrim(nombre)) >= 1) AND (char_length(btrim(nombre)) <= 80)))
+almacenes | almacenes_pkey | PRIMARY KEY (id)
+almacenes | almacenes_proveedor_check | CHECK ((proveedor = ANY (ARRAY['beehuman'::text, 'onedrive'::text, 'gdrive'::text])))
+almacenes | almacenes_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+almacenes | almacenes_v1_sin_empresa | CHECK ((empresa_id IS NULL))
+almacenes | almacenes_v1_solo_beehuman | CHECK (((proveedor = 'beehuman'::text) AND (secreto_ref IS NULL)))
+config_eventos | config_eventos_accion_check | CHECK ((accion = ANY (ARRAY['crear'::text, 'actualizar'::text, 'quitar'::text, 'cargar'::text])))
+config_eventos | config_eventos_entidad_check | CHECK ((entidad = ANY (ARRAY['doc_tipo'::text, 'doc_tipo_empresa'::text, 'almacenamiento_limite'::text, 'plantilla_documental'::text])))
+config_eventos | config_eventos_pkey | PRIMARY KEY (id)
+config_eventos | config_eventos_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+doc_tipos | doc_tipos_ambito_check | CHECK ((ambito = ANY (ARRAY['persona'::text, 'relacion'::text])))
+doc_tipos | doc_tipos_categoria_check | CHECK ((categoria = ANY (ARRAY['identificacion'::text, 'domicilio'::text, 'fiscal'::text, 'seguridad_social'::text, 'relacion_laboral'::text, 'resguardo'::text, 'otro'::text])))
+doc_tipos | doc_tipos_clave_check | CHECK ((clave ~ '^[a-z0-9_]{2,40}$'::text))
+doc_tipos | doc_tipos_de_baja_laboral | CHECK (((NOT de_baja) OR (ambito = 'relacion'::text)))
+doc_tipos | doc_tipos_dias_aviso_check | CHECK (((dias_aviso >= 0) AND (dias_aviso <= 365)))
+doc_tipos | doc_tipos_id_tenant_id_key | UNIQUE (id, tenant_id)
+doc_tipos | doc_tipos_nombre_check | CHECK (((char_length(btrim(nombre)) >= 2) AND (char_length(btrim(nombre)) <= 80)))
+doc_tipos | doc_tipos_pkey | PRIMARY KEY (id)
+doc_tipos | doc_tipos_tenant_id_clave_key | UNIQUE (tenant_id, clave)
+doc_tipos | doc_tipos_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+doc_tipos_empresa | doc_tipos_empresa_empresa_id_tenant_id_fkey | FOREIGN KEY (empresa_id, tenant_id) REFERENCES empresas(id, tenant_id)
+doc_tipos_empresa | doc_tipos_empresa_pkey | PRIMARY KEY (tipo_id, empresa_id)
+doc_tipos_empresa | doc_tipos_empresa_regla_check | CHECK ((regla = ANY (ARRAY['obligatorio'::text, 'opcional'::text, 'no_aplica'::text])))
+doc_tipos_empresa | doc_tipos_empresa_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+doc_tipos_empresa | doc_tipos_empresa_tipo_id_tenant_id_fkey | FOREIGN KEY (tipo_id, tenant_id) REFERENCES doc_tipos(id, tenant_id)
+documento_eventos | documento_eventos_accion_check | CHECK ((accion = ANY (ARRAY['crear'::text, 'preparar_subida'::text, 'confirmar'::text, 'nueva_version'::text, 'rechazar_subida'::text, 'abrir'::text, 'descargar'::text, 'datos'::text, 'firma'::text, 'anular'::text, 'verificar'::text, 'estado_archivo'::text])))
+documento_eventos | documento_eventos_documento_id_tenant_id_fkey | FOREIGN KEY (documento_id, tenant_id) REFERENCES documentos(id, tenant_id)
+documento_eventos | documento_eventos_pkey | PRIMARY KEY (id)
+documento_eventos | documento_eventos_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+documento_ubicaciones | documento_ubicaciones_almacen_id_clave_key | UNIQUE (almacen_id, clave)
+documento_ubicaciones | documento_ubicaciones_almacen_id_tenant_id_fkey | FOREIGN KEY (almacen_id, tenant_id) REFERENCES almacenes(id, tenant_id)
+documento_ubicaciones | documento_ubicaciones_clave_check | CHECK (((char_length(clave) >= 10) AND (char_length(clave) <= 300)))
+documento_ubicaciones | documento_ubicaciones_clave_tenant | CHECK ((split_part(clave, '/'::text, 1) = (tenant_id)::text))
+documento_ubicaciones | documento_ubicaciones_estado_check | CHECK ((estado = ANY (ARRAY['pendiente_confirmar'::text, 'disponible'::text, 'no_disponible'::text, 'modificado'::text, 'rechazado'::text, 'huerfano_conocido'::text])))
+documento_ubicaciones | documento_ubicaciones_id_tenant_id_key | UNIQUE (id, tenant_id)
+documento_ubicaciones | documento_ubicaciones_pkey | PRIMARY KEY (id)
+documento_ubicaciones | documento_ubicaciones_proveedor_check | CHECK ((proveedor = ANY (ARRAY['beehuman'::text, 'onedrive'::text, 'gdrive'::text])))
+documento_ubicaciones | documento_ubicaciones_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+documento_ubicaciones | documento_ubicaciones_version_id_tenant_id_fkey | FOREIGN KEY (version_id, tenant_id) REFERENCES documento_versiones(id, tenant_id)
+documento_versiones | documento_versiones_confirmada | CHECK (
+CASE
+    WHEN (estado_archivo = ANY (ARRAY['disponible'::text, 'no_disponible'::text, 'modificado'::text])) THEN ((sha256 IS NOT NULL) AND (tamano_bytes IS NOT NULL) AND (confirmado_en IS NOT NULL))
+    ELSE ((sha256 IS NULL) AND (tamano_bytes IS NULL) AND (confirmado_en IS NULL))
+END)
+documento_versiones | documento_versiones_deriva_de_version_id_tenant_id_fkey | FOREIGN KEY (deriva_de_version_id, tenant_id) REFERENCES documento_versiones(id, tenant_id)
+documento_versiones | documento_versiones_documento_id_numero_key | UNIQUE (documento_id, numero)
+documento_versiones | documento_versiones_documento_id_tenant_id_fkey | FOREIGN KEY (documento_id, tenant_id) REFERENCES documentos(id, tenant_id)
+documento_versiones | documento_versiones_estado_archivo_check | CHECK ((estado_archivo = ANY (ARRAY['pendiente_confirmar'::text, 'disponible'::text, 'no_disponible'::text, 'modificado'::text, 'rechazado'::text])))
+documento_versiones | documento_versiones_id_tenant_id_key | UNIQUE (id, tenant_id)
+documento_versiones | documento_versiones_naturaleza_check | CHECK ((naturaleza = ANY (ARRAY['cargado'::text, 'generado'::text, 'firmado'::text])))
+documento_versiones | documento_versiones_nombre_original_check | CHECK (((char_length(nombre_original) >= 1) AND (char_length(nombre_original) <= 200)))
+documento_versiones | documento_versiones_numero_check | CHECK ((numero >= 1))
+documento_versiones | documento_versiones_optimizada | CHECK (((NOT optimizada) OR ((origen = 'camara'::text) AND (mime_declarado = 'image/jpeg'::text))))
+documento_versiones | documento_versiones_origen_check | CHECK ((origen = ANY (ARRAY['archivo'::text, 'camara'::text])))
+documento_versiones | documento_versiones_pkey | PRIMARY KEY (id)
+documento_versiones | documento_versiones_rechazo | CHECK (((estado_archivo = 'rechazado'::text) = (rechazo_motivo IS NOT NULL)))
+documento_versiones | documento_versiones_sha256_check | CHECK (((sha256 IS NULL) OR (sha256 ~ '^[0-9a-f]{64}$'::text)))
+documento_versiones | documento_versiones_tamano_declarado_check | CHECK (((tamano_declarado >= 1) AND (tamano_declarado <= 10485760)))
+documento_versiones | documento_versiones_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+documentos | documentos_anulacion | CHECK (((estado = 'anulado'::text) = ((anulado_motivo IS NOT NULL) AND (anulado_en IS NOT NULL))))
+documentos | documentos_anulado_motivo | CHECK (((anulado_motivo IS NULL) OR ((char_length(btrim(anulado_motivo)) >= 3) AND (char_length(btrim(anulado_motivo)) <= 500))))
+documentos | documentos_empresa_id_tenant_id_fkey | FOREIGN KEY (empresa_id, tenant_id) REFERENCES empresas(id, tenant_id)
+documentos | documentos_estado_check | CHECK ((estado = ANY (ARRAY['activo'::text, 'anulado'::text])))
+documentos | documentos_fechas | CHECK (((fecha_vencimiento IS NULL) OR (fecha_emision IS NULL) OR (fecha_vencimiento >= fecha_emision)))
+documentos | documentos_firma_estado_check | CHECK ((firma_estado = ANY (ARRAY['no_aplica'::text, 'pendiente'::text, 'firmado'::text])))
+documentos | documentos_firma_fecha | CHECK (((firma_estado = 'firmado'::text) OR (firma_fecha IS NULL)))
+documentos | documentos_id_tenant_id_key | UNIQUE (id, tenant_id)
+documentos | documentos_notas_check | CHECK (((notas IS NULL) OR (char_length(notas) <= 500)))
+documentos | documentos_personal_id_tenant_id_fkey | FOREIGN KEY (personal_id, tenant_id) REFERENCES personal(id, tenant_id)
+documentos | documentos_pkey | PRIMARY KEY (id)
+documentos | documentos_relacion_laboral_id_tenant_id_fkey | FOREIGN KEY (relacion_laboral_id, tenant_id) REFERENCES relaciones_laborales(id, tenant_id)
+documentos | documentos_tenant_id_fkey | FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+documentos | documentos_tipo_id_tenant_id_fkey | FOREIGN KEY (tipo_id, tenant_id) REFERENCES doc_tipos(id, tenant_id)
+documentos | documentos_version_vigente_fkey | FOREIGN KEY (version_vigente_id, tenant_id) REFERENCES documento_versiones(id, tenant_id)
+## Índices
+almacenamiento_limites_pkey | CREATE UNIQUE INDEX almacenamiento_limites_pkey ON public.almacenamiento_limites USING btree (tenant_id)
+almacenes_id_tenant_id_key | CREATE UNIQUE INDEX almacenes_id_tenant_id_key ON public.almacenes USING btree (id, tenant_id)
+almacenes_pkey | CREATE UNIQUE INDEX almacenes_pkey ON public.almacenes USING btree (id)
+almacenes_predeterminado_uq | CREATE UNIQUE INDEX almacenes_predeterminado_uq ON public.almacenes USING btree (tenant_id) WHERE (estado = 'activo'::text)
+config_eventos_idx | CREATE INDEX config_eventos_idx ON public.config_eventos USING btree (tenant_id, en DESC)
+config_eventos_pkey | CREATE UNIQUE INDEX config_eventos_pkey ON public.config_eventos USING btree (id)
+doc_tipos_empresa_pkey | CREATE UNIQUE INDEX doc_tipos_empresa_pkey ON public.doc_tipos_empresa USING btree (tipo_id, empresa_id)
+doc_tipos_id_tenant_id_key | CREATE UNIQUE INDEX doc_tipos_id_tenant_id_key ON public.doc_tipos USING btree (id, tenant_id)
+doc_tipos_nombre_uq | CREATE UNIQUE INDEX doc_tipos_nombre_uq ON public.doc_tipos USING btree (tenant_id, lower(btrim(nombre)))
+doc_tipos_pkey | CREATE UNIQUE INDEX doc_tipos_pkey ON public.doc_tipos USING btree (id)
+doc_tipos_tenant_id_clave_key | CREATE UNIQUE INDEX doc_tipos_tenant_id_clave_key ON public.doc_tipos USING btree (tenant_id, clave)
+documento_eventos_doc_idx | CREATE INDEX documento_eventos_doc_idx ON public.documento_eventos USING btree (documento_id, en DESC)
+documento_eventos_persona_idx | CREATE INDEX documento_eventos_persona_idx ON public.documento_eventos USING btree (tenant_id, personal_id, en DESC)
+documento_eventos_pkey | CREATE UNIQUE INDEX documento_eventos_pkey ON public.documento_eventos USING btree (id)
+documento_ubicaciones_almacen_id_clave_key | CREATE UNIQUE INDEX documento_ubicaciones_almacen_id_clave_key ON public.documento_ubicaciones USING btree (almacen_id, clave)
+documento_ubicaciones_id_tenant_id_key | CREATE UNIQUE INDEX documento_ubicaciones_id_tenant_id_key ON public.documento_ubicaciones USING btree (id, tenant_id)
+documento_ubicaciones_pkey | CREATE UNIQUE INDEX documento_ubicaciones_pkey ON public.documento_ubicaciones USING btree (id)
+documento_ubicaciones_principal_uq | CREATE UNIQUE INDEX documento_ubicaciones_principal_uq ON public.documento_ubicaciones USING btree (version_id) WHERE principal
+documento_versiones_doc_idx | CREATE INDEX documento_versiones_doc_idx ON public.documento_versiones USING btree (documento_id, numero DESC)
+documento_versiones_documento_id_numero_key | CREATE UNIQUE INDEX documento_versiones_documento_id_numero_key ON public.documento_versiones USING btree (documento_id, numero)
+documento_versiones_id_tenant_id_key | CREATE UNIQUE INDEX documento_versiones_id_tenant_id_key ON public.documento_versiones USING btree (id, tenant_id)
+documento_versiones_pkey | CREATE UNIQUE INDEX documento_versiones_pkey ON public.documento_versiones USING btree (id)
+documentos_id_tenant_id_key | CREATE UNIQUE INDEX documentos_id_tenant_id_key ON public.documentos USING btree (id, tenant_id)
+documentos_persona_idx | CREATE INDEX documentos_persona_idx ON public.documentos USING btree (tenant_id, personal_id)
+documentos_pkey | CREATE UNIQUE INDEX documentos_pkey ON public.documentos USING btree (id)
+documentos_relacion_idx | CREATE INDEX documentos_relacion_idx ON public.documentos USING btree (relacion_laboral_id) WHERE (relacion_laboral_id IS NOT NULL)
+documentos_tipo_idx | CREATE INDEX documentos_tipo_idx ON public.documentos USING btree (tenant_id, tipo_id)
+## Privilegios sobre tablas (roles distintos del dueño postgres)
+almacenamiento_limites | authenticated | SELECT
+config_eventos | authenticated | SELECT
+doc_tipos | authenticated | SELECT
+doc_tipos_empresa | authenticated | SELECT
+documento_eventos | authenticated | SELECT
+documento_versiones | authenticated | SELECT
+documentos | authenticated | SELECT
+(almacenes, documento_ubicaciones: ningún privilegio para anon, authenticated ni service_role)
+## Políticas RLS
+almacenamiento_limites | almacenamiento_limites_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text]))
+config_eventos | config_eventos_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text]))
+doc_tipos | doc_tipos_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text, 'nomina'::text]))
+doc_tipos_empresa | doc_tipos_empresa_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text, 'nomina'::text]))
+documento_eventos | documento_eventos_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text, 'nomina'::text]) AND en_alcance_persona(personal_id))
+documento_versiones | documento_versiones_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text, 'nomina'::text]) AND (EXISTS ( SELECT 1 FROM documentos d WHERE ((d.id = documento_versiones.documento_id) AND (d.tenant_id = documento_versiones.tenant_id) AND en_alcance_persona(d.personal_id)))))
+documentos | documentos_select | SELECT | {authenticated} | ((tenant_id = current_tenant_id()) AND tiene_rol(VARIADIC ARRAY['administrador'::text, 'nomina'::text]) AND en_alcance_persona(personal_id))
+## Disparadores
+almacenes | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+almacenes | trg_doc_proteger | doc__proteger
+almacenes | trg_doc_proteger_truncate | doc__proteger
+config_eventos | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+config_eventos | trg_doc_proteger | doc__proteger
+config_eventos | trg_doc_proteger_truncate | doc__proteger
+config_eventos | trg_solo_insercion | doc__solo_insercion
+doc_tipos | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+doc_tipos | trg_doc_proteger | doc__proteger
+doc_tipos | trg_doc_proteger_truncate | doc__proteger
+doc_tipos_empresa | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+documento_eventos | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+documento_eventos | trg_doc_proteger | doc__proteger
+documento_eventos | trg_doc_proteger_truncate | doc__proteger
+documento_eventos | trg_solo_insercion | doc__solo_insercion
+documento_ubicaciones | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+documento_ubicaciones | trg_doc_proteger | doc__proteger
+documento_ubicaciones | trg_doc_proteger_truncate | doc__proteger
+documento_ubicaciones | trg_doc_ubicacion_validar | doc__validar_ubicacion
+documento_versiones | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+documento_versiones | trg_doc_proteger | doc__proteger
+documento_versiones | trg_doc_proteger_truncate | doc__proteger
+documento_versiones | trg_doc_version_validar | doc__validar_version
+documentos | trg_bloquear_cambio_tenant | bloquear_cambio_tenant
+documentos | trg_doc_proteger | doc__proteger
+documentos | trg_doc_proteger_truncate | doc__proteger
+documentos | trg_doc_validar | doc__validar_documento
+## Funciones (ejecución por rol)
+doc__actor(uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__almacen(uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__config_evento(uuid,text,text,text,jsonb,jsonb,uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__estado(uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__evento(uuid,uuid,uuid,text,uuid,jsonb) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__ext(text) | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__mimes() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__plantilla_inicial(uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__proteger() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__regla(uuid,uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__solo_insercion() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__uso_bytes(uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__validar_documento() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__validar_relacion(uuid,uuid) | security_definer=true | authenticated=false | anon=false | service_role=false
+doc__validar_ubicacion() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc__validar_version() | security_definer=false | authenticated=false | anon=false | service_role=false
+doc_actualizar(uuid,jsonb) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_anular(uuid,text) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_archivo_destino(uuid,uuid) | security_definer=true | authenticated=false | anon=false | service_role=true
+doc_archivo_operar(uuid,text,jsonb) | security_definer=true | authenticated=false | anon=false | service_role=true
+doc_conciliacion(uuid) | security_definer=true | authenticated=true | anon=false | service_role=true
+doc_crear(uuid,uuid,uuid,date,date,text) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_expediente(uuid) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_plantilla_cargar() | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_tipo_empresa_guardar(uuid,uuid,text) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_tipo_guardar(uuid,jsonb) | security_definer=true | authenticated=true | anon=false | service_role=false
+doc_uso_almacenamiento() | security_definer=true | authenticated=true | anon=false | service_role=false
+## Storage
+bucket expedientes | público=false | límite=10485760 | tipos={application/pdf,image/jpeg,image/png}
+políticas en storage.objects/buckets: 0

@@ -1,5 +1,5 @@
-B3 · Pantalla del expediente · regresión DESPUÉS de integrar en integracion/app (9-dic-2026)
-Base: 9ec774b (vista previa, apunta a beehuman-pruebas) + B3. Base local bhui con todas las migraciones pendientes + B3 (shim de storage local); PostgREST local.
+B3 · Pantalla del expediente · regresión tras el ajuste de avisos (10-dic-2026)
+Base: f8a7dbb (integracion/app, vista previa contra beehuman-pruebas) + ajuste de avisos en app/expediente.js. Base local bhui con todas las migraciones pendientes + B3; PostgREST local.
 
 == ui_b1: 46 OK / 0 FALLA 0 TB
 == ui_b1_1: 35 OK / 0 FALLA 0 TB
@@ -21,5 +21,5 @@ Base: 9ec774b (vista previa, apunta a beehuman-pruebas) + B3. Base local bhui co
 == ui_usuarios: 59 OK / 0 FALLA 0 TB
 == ui_fecha_efectiva: 19 OK / 0 FALLA 0 TB
 
-TOTAL: 19 suites, 620 OK / 0 FALLA / 0 TB (igual que la referencia de B2)
-Suite nueva ui_expediente sobre el index integrado: 58 de 58 OK (evidencia_ui_expediente.txt)
+TOTAL: 19 suites, 620 OK / 0 FALLA / 0 TB
+Suite ui_expediente: 61 de 61 OK (incluye E16: avisos dentro del formulario o junto al documento, a la vista)

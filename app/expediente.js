@@ -139,12 +139,21 @@
   // ================================================================ FICHA › 09 EXPEDIENTE
   let S = { p: null, d: null, reglas: [], obligatorioTipo: {}, relSel: null, verNoAplica: false, caja: null };
 
-  function msg(tipo, texto) { const m = $('exp-msg'); if (!m) return; m.className = 'exp-msg ' + (texto ? tipo : ''); m.innerHTML = texto ? esc(texto) : ''; }
+  // Los avisos se muestran donde está la persona: dentro del formulario abierto o junto al documento
+  // de la última acción (no arriba del expediente), y se desplazan a la vista.
+  function msg(tipo, texto) {
+    const enCaja = S.caja ? document.querySelector('#exp-raiz .exp-caja [data-exp-cmsg]') : null;
+    const m = enCaja || $('exp-msg'); if (!m) return;
+    if (!enCaja && S.foco) { const f = document.getElementById('exp-t-' + S.foco); if (f && !f.contains(m)) f.insertBefore(m, f.querySelector('[data-exp-caja-de]')); }
+    document.querySelectorAll('#exp-raiz .exp-msg').forEach(x => { if (x !== m) { x.className = 'exp-msg'; x.innerHTML = ''; } });
+    m.className = 'exp-msg ' + (texto ? tipo : ''); m.innerHTML = texto ? esc(texto) : '';
+    if (texto) setTimeout(() => m.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+  }
 
   async function alAbrirDetalle(p) {
     const raiz = $('exp-raiz'); if (!raiz || !p) return;
     if (!puedeVer()) { raiz.innerHTML = ''; return; }
-    S = { p, d: null, reglas: [], obligatorioTipo: {}, relSel: null, verNoAplica: false, caja: null };
+    S = { p, d: null, reglas: [], obligatorioTipo: {}, relSel: null, verNoAplica: false, caja: null, foco: null };
     raiz.innerHTML = '<p class="hint">Cargando expediente…</p>';
     await cargar();
   }
@@ -269,8 +278,11 @@
     if (ocultos) html += `<p class="exp-nota"><a href="#" id="exp-ver-noaplica">${S.verNoAplica ? 'Ocultar' : 'Mostrar'} ${ocultos} ${ocultos === 1 ? 'tipo que no aplica' : 'tipos que no aplican'} en esta empresa</a></p>`;
     if (!visibles.length) html += '<p class="exp-nota">No hay documentos que apliquen aquí.</p>';
     raiz.innerHTML = html;
+    // El aviso general se coloca junto al documento de la última acción.
+    const filaFoco = S.foco ? document.getElementById('exp-t-' + S.foco) : null;
+    if (filaFoco) filaFoco.insertBefore($('exp-msg'), filaFoco.querySelector('[data-exp-caja-de]'));
     if (msgPrevio) { const m = $('exp-msg'); m.className = msgPrevio.c; m.innerHTML = msgPrevio.h; }
-    const sel = $('exp-rel-sel'); if (sel) sel.addEventListener('change', () => { S.relSel = sel.value; S.caja = null; pintar(); });
+    const sel = $('exp-rel-sel'); if (sel) sel.addEventListener('change', () => { S.relSel = sel.value; S.caja = null; S.foco = null; pintar(); });
     const vn = $('exp-ver-noaplica'); if (vn) vn.addEventListener('click', e => { e.preventDefault(); S.verNoAplica = !S.verNoAplica; pintar(); });
     raiz.querySelectorAll('[data-exp-acc]').forEach(b => b.addEventListener('click', () => {
       const det = b.closest('details'); if (det) det.removeAttribute('open');
@@ -332,6 +344,8 @@
   const docPorId = id => (S.d.documentos || []).find(x => x.id === id);
 
   async function accion(acc, tipoId, docId, verId) {
+    const d0 = docId ? docPorId(docId) : null;
+    S.foco = tipoId || (d0 && d0.tipo_id) || null;
     if (acc === 'ver' || acc === 'descargar') return obtenerEnlace(acc, verId);
     if (acc === 'verificar') return verificar(verId);
     const doc = docId ? docPorId(docId) : null;
@@ -375,6 +389,7 @@
         <label class="exp-elegir" for="exp-f-camara">📷 Tomar foto<input type="file" id="exp-f-camara" accept="image/*" capture="environment"></label>
       </div>
       <p class="exp-elegido" id="exp-elegido">PDF, JPG o PNG de hasta 10 MB. Las fotos de la cámara se reducen para que suban rápido y sigan legibles.</p>
+      <div class="exp-msg" data-exp-cmsg role="alert"></div>
       <div class="exp-acc"><button type="button" class="exp-sec" data-exp-cancelar>Cancelar</button><button type="button" class="exp-prim" id="exp-f-subir" disabled>Subir</button></div>
     </div>`;
   }
@@ -516,6 +531,7 @@
       </div>
       <div class="exp-fila"><div><label for="exp-d-notas">Nota</label><input type="text" id="exp-d-notas" maxlength="500" value="${esc(x.notas || '')}"></div></div>
       <p class="exp-nota">Cada cambio queda en el historial del documento con tu usuario y la fecha.</p>
+      <div class="exp-msg" data-exp-cmsg role="alert"></div>
       <div class="exp-acc"><button type="button" class="exp-sec" data-exp-cancelar>Cancelar</button><button type="button" class="exp-prim" id="exp-d-guardar">Guardar</button></div></div>`;
   }
   function prepararDatos(cont, t, x) {
@@ -549,6 +565,7 @@
     return `<div class="exp-caja" id="exp-caja-anular"><h4>Anular · ${esc(t.nombre)}</h4>
       <p class="exp-nota">El documento deja de contar en el expediente. No se borra nada: sus versiones, archivos e historial se conservan y se pueden consultar.</p>
       <div class="exp-fila"><div><label for="exp-a-motivo">Motivo (obligatorio)</label><textarea id="exp-a-motivo" maxlength="500" rows="2"></textarea></div></div>
+      <div class="exp-msg" data-exp-cmsg role="alert"></div>
       <div class="exp-acc"><button type="button" class="exp-sec" data-exp-cancelar>Cancelar</button><button type="button" class="exp-peligro" id="exp-a-si">Anular documento</button></div></div>`;
   }
   function prepararAnular(cont, t, x) {
@@ -601,7 +618,13 @@
 
   // ================================================================ CONFIGURACIÓN › DOCUMENTOS
   let C = { tipos: [], reglas: [], uso: null, conDocs: new Set(), form: null, empresasDe: null, cargado: false };
-  function cmsg(tipo, texto) { const m = $('exp-c-msg'); if (!m) return; m.className = 'exp-msg ' + (texto ? tipo : ''); m.textContent = texto || ''; }
+  function cmsg(tipo, texto) {
+    const enForm = document.querySelector('#exp-c-form [data-exp-c-cmsg]');
+    const m = enForm || $('exp-c-msg'); if (!m) return;
+    document.querySelectorAll('#exp-config-raiz .exp-msg').forEach(x => { if (x !== m) { x.className = 'exp-msg'; x.textContent = ''; } });
+    m.className = 'exp-msg ' + (texto ? tipo : ''); m.textContent = texto || '';
+    if (texto) setTimeout(() => m.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+  }
 
   async function cargarConfig() {
     const raiz = $('exp-config-raiz'); if (!raiz) return;
@@ -681,6 +704,7 @@
         <label><input type="checkbox" id="exp-c-firma"${x.requiere_firma ? ' checked' : ''}> Requiere firma</label>
         <label id="exp-c-baja-c"${x.ambito === 'relacion' ? '' : ' hidden'}><input type="checkbox" id="exp-c-baja"${x.de_baja ? ' checked' : ''}${fijo ? ' disabled' : ''}> Documento de baja (solo en relaciones terminadas)</label>
       </div>
+      <div class="exp-msg" data-exp-c-cmsg role="alert"></div>
       <div class="exp-acc"><button type="button" class="exp-sec" id="exp-c-cancelar">Cancelar</button><button type="button" class="exp-prim" id="exp-c-guardar">Guardar</button></div></div>`;
     const amb = $('exp-c-amb'), vig = $('exp-c-vig');
     amb.addEventListener('change', () => { $('exp-c-baja-c').hidden = amb.value !== 'relacion'; if (amb.value !== 'relacion') $('exp-c-baja').checked = false; });
@@ -723,6 +747,7 @@
       ${lista.length ? `<div class="exp-fila">${lista.map(e => `<div><label for="exp-c-e-${esc(e.id)}">${esc(e.nombre)}</label><select id="exp-c-e-${esc(e.id)}" data-exp-emp="${esc(e.id)}" data-antes="${esc(regla(e))}">
         <option value=""${regla(e) ? '' : ' selected'}>Como el cliente (${esc(base)})</option>
         ${['obligatorio', 'opcional', 'no_aplica'].map(k => `<option value="${k}"${regla(e) === k ? ' selected' : ''}>${esc(REGLA_TXT[k])}</option>`).join('')}</select></div>`).join('')}</div>` : '<p class="exp-nota">No hay empresas activas.</p>'}
+      <div class="exp-msg" data-exp-c-cmsg role="alert"></div>
       <div class="exp-acc"><button type="button" class="exp-sec" id="exp-c-cancelar">Cancelar</button><button type="button" class="exp-prim" id="exp-c-guardar-emp">Guardar</button></div></div>`;
     $('exp-c-cancelar').addEventListener('click', () => { c.innerHTML = ''; });
     $('exp-c-guardar-emp').addEventListener('click', async () => {

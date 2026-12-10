@@ -10,6 +10,7 @@ OK    E2 Expediente agrupado por categoría (14 tipos: la «Baja» solo aparece 
 OK    E2 Resumen: 6 obligatorios faltan  [0 entregados · 6 obligatorios faltan · 0 vencidos · 0 por vencer]
 OK    E2 Estados iniciales: obligatorio «Falta», opcional «Sin cargar»
 OK    E3 Sin vencimiento: se detiene antes de registrar nada  [Este documento requiere la fecha de vencimiento.]
+OK    E16 El aviso de validación aparece dentro del formulario de carga y a la vista
 OK    E3 INE subida: «Entregado», versión 1  [INE o pasaporte: archivo guardado (versión 1).]
 OK    E3 SHA-256 guardado = archivo local = objeto almacenado  [f8c9898b9ea41c06]
 OK    E3 Vencimiento guardado (31/12/2030)
@@ -21,7 +22,7 @@ OK    E5 Objeto eliminado y la CURP sigue en «Falta»
 OK    E6 Más de 10 MB: detenido en el navegador  [El archivo pesa más de 10 MB. Redúcelo o escanéalo con menor resolución.]
 OK    E6 Word: formato no permitido  [Formato no permitido. Solo PDF, JPG o PNG.]
 OK    E6 Sin llamadas a la función ni versiones nuevas
-OK    E7 «Ver» abre el enlace temporal (60 s) en otra pestaña y recibe el archivo  [[('ef-ba56-db79cdbd5e14.pdf', 200)]]
+OK    E7 «Ver» abre el enlace temporal (60 s) en otra pestaña y recibe el archivo  [[('6d-8110-3a9b660c319a.pdf', 200)]]
 OK    E7 «Descargar»: el archivo bajado es la v2 exacta, con su nombre  [ine_v2.pdf]
 OK    E7 Cada uso queda en el historial  [abrir=1 confirmar=1 crear=1 descargar=1 nueva_version=1 preparar_subida=2]
 OK    E8 Verificar archivo íntegro  [El archivo está íntegro: coincide con el que se subió.]
@@ -31,10 +32,12 @@ OK    E8 Una versión nueva lo resuelve (v3 entregada)
 OK    E8 Borrado fuera de BeeHuman: «Archivo no disponible»  [Alerta: el archivo ya no está en el almacenamiento. Sube una nueva ver]
 OK    E9 Contrato ligado a la relación laboral vigente, firma pendiente
 OK    E9 «Firmado» exige la fecha de firma  [Escribe la fecha de firma.]
+OK    E16 «Escribe la fecha de firma» aparece dentro de «Fechas, firma y notas» y a la vista
 OK    E9 Firma registrada con fecha y en el historial  [confirmar=1 crear=1 firma=1 preparar_subida=1]
+OK    E16 El aviso de guardado aparece junto al contrato y a la vista (no arriba del expediente)
 OK    E9 Vence en 20 días (aviso de 60): «Por vencer»
 OK    E9 Venció ayer: «Vencido» y contado en el resumen
-OK    E13 Foto de cámara: JPG optimizado más ligero que el original  [1519631 → 337285 bytes · PDF, JPG o PNG de hasta 10 MB. Las fotos de la cámara se reducen para que suban rápido y sigan legibles.]
+OK    E13 Foto de cámara: JPG optimizado más ligero que el original  [1519631 → 337285 bytes · IMG_0001.jpg · 329 KB (foto optimizada)]
 OK    E13 El objeto guardado es JPG
 OK    E10 Anular exige motivo  [Escribe el motivo de la anulación.]
 OK    E10 CURP anulada: se conserva y el tipo vuelve a «Falta»
@@ -57,4 +60,4 @@ OK    E14 Celular 390 px: expediente, subida, menú y configuración sin desbord
 OK    E14 Sin errores de JavaScript (Administrador, Nómina, Coordinador, Consulta, celular)  [{}]
 OK    Servidor local sin excepciones  [['TIPO_NO_COINCIDE']]
 
-RESULTADO: 58 de 58 OK
+RESULTADO: 61 de 61 OK

@@ -20,6 +20,7 @@ Criterios definidos ANTES de ejecutar (9-dic-2026):
   E13 Tomar foto: la foto se reduce a JPG (≤ 2000 px) y se registra como cámara optimizada.
   E14 Celular (390 px) sin desbordes y sin errores de JavaScript en ningún recorrido.
   E15 El expediente no altera el aviso de «cambios sin guardar» de la ficha (sus acciones se guardan al momento).
+  E16 Los avisos aparecen donde está la persona: dentro del formulario abierto o junto al documento, y a la vista.
 Uso: python3 ui_expediente.py <index.html> <carpeta_capturas>"""
 import sys, os, json, time, hmac, hashlib, base64, subprocess, io, re
 from urllib.parse import urlparse
@@ -130,11 +131,20 @@ def pill(pg, clave):
     el = pg.query_selector(f'#exp-raiz [data-exp-tipo="{clave}"] .exp-tipo-cab [data-exp-estado]')
     return el.get_attribute('data-exp-estado') if el else None
 def msg(pg):
-    pg.wait_for_selector('#exp-msg.ok, #exp-msg.err, #exp-msg.info', timeout=15000)
-    m = pg.query_selector('#exp-msg'); return (m.get_attribute('class') or '').replace('exp-msg', '').strip(), m.inner_text().strip()
+    pg.wait_for_function(JS_HAY('ok|err|info'), timeout=15000)
+    return tuple(pg.evaluate(JS_MSG))
 def esperar_msg(pg, ms=15000):
-    pg.wait_for_function("() => { const m = document.getElementById('exp-msg'); return m && /\\b(ok|err)\\b/.test(m.className); }", timeout=ms)
+    pg.wait_for_function(JS_HAY('ok|err'), timeout=ms)
     return msg(pg)
+# El aviso visible del expediente (dentro del formulario abierto o junto al documento de la última acción).
+JS_MSG = """() => { const m = [...document.querySelectorAll('#exp-raiz .exp-msg')].find(x => /\\b(ok|err|info)\\b/.test(x.className));
+  return m ? [m.className.replace('exp-msg', '').trim(), m.innerText.trim()] : null; }"""
+def JS_HAY(c): return "() => [...document.querySelectorAll('#exp-raiz .exp-msg')].some(x => /\\b(" + c + ")\\b/.test(x.className))"
+def msg_en(pg, contenedor):
+    # ¿El aviso visible está dentro de «contenedor» y a la vista (dentro de la ventana del modal)?
+    return pg.evaluate("""(sel) => { const m = [...document.querySelectorAll('#exp-raiz .exp-msg')].find(x => /\\b(ok|err|info)\\b/.test(x.className));
+      const c = document.querySelector(sel); if (!m || !c || !c.contains(m)) return false;
+      const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }""", contenedor)
 def mas(pg, clave, acc):
     fila(pg, clave).locator('details.exp-mas summary').first.click(); espera(pg, 200)
     fila(pg, clave).locator(f'[data-exp-acc="{acc}"]').first.click(); espera(pg, 500)
@@ -194,6 +204,8 @@ with sync_playwright() as p:
     subir(pa, 'ine', INE1)
     pa.click('#exp-f-subir'); m = msg(pa)
     ok(m[0] == 'err' and 'vencimiento' in m[1] and doc_de('ine') == '', 'E3 Sin vencimiento: se detiene antes de registrar nada', m[1])
+    pa.wait_for_timeout(500)
+    ok(msg_en(pa, '#exp-caja-subir'), 'E16 El aviso de validación aparece dentro del formulario de carga y a la vista')
     pa.fill('#exp-f-venc', '31/12/2030'); pa.click('#exp-f-subir'); m = esperar_msg(pa)
     sha_db = vigente('ine', campo='v.sha256')
     ok(m[0] == 'ok' and pill(pa, 'ine') == 'entregado' and vigente('ine') == '1', 'E3 INE subida: «Entregado», versión 1', m[1])
@@ -267,9 +279,13 @@ with sync_playwright() as p:
        'E9 Contrato ligado a la relación laboral vigente, firma pendiente')
     mas(pa, 'contrato', 'datos'); pa.select_option('#exp-d-firma', 'firmado'); pa.click('#exp-d-guardar'); m = msg(pa)
     ok(m[0] == 'err' and 'fecha de firma' in m[1], 'E9 «Firmado» exige la fecha de firma', m[1])
+    pa.wait_for_timeout(500)
+    ok(msg_en(pa, '#exp-caja-datos'), 'E16 «Escribe la fecha de firma» aparece dentro de «Fechas, firma y notas» y a la vista')
     pa.fill('#exp-d-ffirma', '05/12/2026'); pa.click('#exp-d-guardar'); m = esperar_msg(pa)
     ok(m[0] == 'ok' and doc_de('contrato', campo="d.firma_estado || ' ' || d.firma_fecha") == 'firmado 2026-12-05' and 'firma=1' in eventos('contrato'),
        'E9 Firma registrada con fecha y en el historial', eventos('contrato'))
+    pa.wait_for_timeout(600)
+    ok(msg_en(pa, '[data-exp-tipo="contrato"]'), 'E16 El aviso de guardado aparece junto al contrato y a la vista (no arriba del expediente)')
     mas(pa, 'ine', 'datos'); pa.fill('#exp-d-venc', hoy_mas(20)); pa.click('#exp-d-guardar'); m = esperar_msg(pa)
     ok(pill(pa, 'ine') == 'por_vencer', 'E9 Vence en 20 días (aviso de 60): «Por vencer»')
     mas(pa, 'ine', 'datos'); pa.fill('#exp-d-emision', hoy_mas(-400)); pa.fill('#exp-d-venc', hoy_mas(-1)); pa.click('#exp-d-guardar'); m = esperar_msg(pa)

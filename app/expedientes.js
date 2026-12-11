@@ -38,6 +38,7 @@
 .xd-tabla td{padding:9px 10px;border-bottom:1px solid #EDF0F6;vertical-align:top}
 .xd-tabla td.xd-n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .xd-tabla tr.xd-total td{font-weight:700;background:#FAFBFD}
+#xd-empresas th:nth-child(2),#xd-empresas th:nth-child(n+4){text-align:right}
 .xd-num{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--v21-azul,#2E6BD8);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .xd-num[disabled]{color:#94A3B8;text-decoration:none;cursor:default}
 .xd-barra{display:flex;align-items:center;gap:8px;min-width:130px}

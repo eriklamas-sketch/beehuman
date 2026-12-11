@@ -469,6 +469,10 @@ body:not(.rol-administrador) #panel-catalogos form,
 body:not(.rol-administrador) #panel-catalogos button,
 body:not(.rol-administrador) #panel-empresas button { display:none !important; }
 body.rol-consulta nav.tabs button[data-tab="alta"],
+body.rol-consulta nav.tabs button[data-tab="expedientes"],
+body:not(.pendientes-doc-activo) [data-tab="expedientes"],
+body:not(.pendientes-doc-activo) #resumen-expedientes,
+body.rol-consulta #resumen-expedientes,
 body.rol-consulta #panel-alta,
 body.rol-consulta .quick-primary,
 body.rol-consulta #filtro-clasificacion,
@@ -1694,6 +1698,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       <nav class="tabs sidebar-nav" aria-label="Navegación principal">
         <button class="active" data-tab="resumen"><span class="nav-icon">⌂</span>Resumen</button>
         <button data-tab="lista"><span class="nav-icon">♧</span>Personal</button>
+        <button data-tab="expedientes"><span class="nav-icon">▤</span>Expedientes</button>
         <button data-tab="alta"><span class="nav-icon">＋</span>Alta de personal</button>
         <button data-tab="empresas"><span class="nav-icon">▦</span>Empresas</button>
         <button data-tab="catalogos"><span class="nav-icon">◉</span>Catálogos <span class="nav-chevron">›</span></button>
@@ -1917,6 +1922,8 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
     </div>
   </section>
 
+  <section class="panel" id="panel-expedientes"><div id="expd-raiz"></div></section>
+
   <section class="panel" id="panel-lista">
     <div class="card per-card">
       <div class="per-cabeza">
@@ -2064,6 +2071,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <div class="res-cuerpo">
           <p class="hint">Pendientes: personas vigentes con datos exigidos incompletos, contrato vencido o que vence en 30 días o menos, o sin esquema de pago activo. Cada persona cuenta una sola vez, aunque tenga varios motivos.</p>
           <div id="resumen-revisar"></div>
+          <div id="resumen-expedientes"></div>
           <div id="resumen-por-confirmar"></div>
         </div>
       </details>
@@ -2590,6 +2598,8 @@ const USUARIOS_ACTIVO = true;
 const FECHA_EFECTIVA_ACTIVA = true;
 // B3 (Expediente documental): requiere la migración 20261203000000, el bucket privado «expedientes» y la Edge Function «archivos».
 const EXPEDIENTE_ACTIVO = true;
+// B4 (Pendientes y vencimientos de documentos): requiere B3 y la migración 20261212000000 (función doc_pendientes).
+const PENDIENTES_DOC_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 const RETORNO_RECUPERACION = (function(){
@@ -3063,6 +3073,7 @@ function tienePendiente(p, tipo, limiteContrato){
   if (tipo === 'contrato') return !!p.fecha_vencimiento_contrato && String(p.fecha_vencimiento_contrato).slice(0, 10) <= limiteContrato;
   if (tipo === 'aniversario') { const a = aniversarioDe(p, fechaLocalHoy()); return !!a && a.estado !== 'sin_fecha'; }
   if (tipo === 'sin_fecha_aniversario') { const a = aniversarioDe(p, fechaLocalHoy()); return !!a && a.estado === 'sin_fecha'; }
+  if (tipo === 'expediente') return !!(window.BH_expedientes && BH_expedientes.tienePendiente(p.id));   // B4 (doc_pendientes)
   return true;
 }
 
@@ -7978,6 +7989,11 @@ if (FECHA_EFECTIVA_ACTIVA) {
 if (EXPEDIENTE_ACTIVO) {
   document.body.classList.add('expediente-activo');
   const s6 = document.createElement('script'); s6.src = 'expediente.js'; document.body.appendChild(s6);
+}
+// B4: Expedientes (pendientes y vencimientos por empresa), filtro en Personal y renglón en Resumen.
+if (EXPEDIENTE_ACTIVO && PENDIENTES_DOC_ACTIVO) {
+  document.body.classList.add('pendientes-doc-activo');
+  const s7 = document.createElement('script'); s7.src = 'expedientes.js'; document.body.appendChild(s7);
 }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {

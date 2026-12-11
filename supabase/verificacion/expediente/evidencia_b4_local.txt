@@ -1,0 +1,54 @@
+== Archivos usados (md5)
+437b8bbe3de69fe0a0119a888e53c689  pendiente/20261212000000_b4_doc_pendientes.sql
+f6472dc737a9c55ce7e9ec78dedb087a  reversion/20261212000000_reversion_b4_doc_pendientes.sql
+b3b890655cf9f4ef0ae8c037aa4a0a60  verificacion/expediente/pruebas_b4_pendientes.sql
+ea9b8e27d74dca3f131615d7f1c8cd46  pendiente/20261203000000_b3_expediente_storage.sql
+1484e3070659b7499c45e7eb628d58d2  verificacion/expediente/pruebas_b3_expediente.sql
+00a36b4836a188d361a80bb8bd814ca6  verificacion/expediente/shim_storage_local.sql
+f168a9fada61279aa0a18e99d26b3f72  verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql
+c1f24ec806fa2cce536c8f213fa7aae4  verificacion/usuarios/pruebas_b1_usuarios.sql
+57b66cd2f4ac900c09476f80c7c57010  verificacion/movimientos/pruebas_b2_fecha_efectiva.sql
+== Base nueva con B1, B2 y B3 (sin B4)
+   huella del esquema antes de B4: d0a5d72927de774df7d1600ff3df872b
+== 1. Aplicar B4
+   código: 0
+   huella con B4: 9e52b68a626ddb89c3d23aa90be2bd33
+   objetos nuevos (diferencia contra antes de B4):
+     función doc_pendientes(uuid) · security definer=true · stable=true · search_path=search_path="" · permisos=postgres=X/postgres,authenticated=X/postgres
+   tablas nuevas: 0 (B4 no crea tablas)
+== 2. Aplicar B4 otra vez (debe detenerse sin cambios)
+   DETENIDO: doc_pendientes ya existe. No se cambió nada.
+   huella sin cambios: SÍ
+== 3. Suites con B4 aplicada
+   pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0
+   pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+   pruebas_b1_usuarios.sql: RESUMEN|PASA 43|FALLA 0
+   pruebas_b2_fecha_efectiva.sql: RESUMEN|PASA 27|FALLA 0
+   aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 182|FALLA 0|NC 0
+   B4 detalle:
+     B4|A4 Baja no aparece ni cuenta; Suspendida sí; empresa A = 3 personas vigentes|PASA|
+     B4|A7+R4-R6 persona A: acta_nacimiento:vencido comprobante_domicilio:por_vencer constancia_fiscal:alerta curp:falta (INE con una vigente = cumplida; NSS con uno anulado = cumplido)|PASA|
+     B4|A1+A2+A5 persona S (empresa B): comprobante_domicilio:falta contrato:alerta curp:falta nss:falta — INE opcional y constancia «no aplica» no cuentan; contrato no disponible = alerta|PASA|
+     B4|A3 cortes de fecha persona V: comprobante_domicilio:por_vencer(90) constancia_fiscal:falta contrato:falta curp:falta ine:por_vencer(0) nss:falta (acta a 31 días con aviso de 30 no aparece)|PASA|
+     B4|R10 persona sin relación laboral: 5 personales faltan, contrato no se exige, marca «sin relación»|PASA|
+     B4|A8 cifras por empresa = semilla: A personas=3 exig=17 cumpl=6 pct=35.3 pend=3 faltan=10 venc=1 pv=3 alerta=1 | B personas=1 exig=4 cumpl=0 pct=0.0 faltan=3 alerta=1|PASA|
+     B4|A8 consulta independiente de faltantes = función (13)|PASA|
+     B4|F1 filtro por empresa (Administrador): solo la empresa B y su persona|PASA|
+     B4|A6 nueva versión vigente: la constancia (alerta) pasa a cumplida y el acta vencida sale; cumplidos 6→7|PASA|
+     B4|A10 Consulta y Coordinador rechazados con 42501; anon y public sin EXECUTE|PASA|
+     B4|A10 aislamiento: el Administrador del cliente 2 solo ve lo suyo; pedir la empresa del cliente 1 → 42501|PASA|
+     B4|L1 solo lectura: sin eventos ni cambios por consultar|PASA|
+     B4|N1 control: EXECUTE para anon → A10 lo detecta|PASA|
+== 4. Permisos de ejecución (los roles de usuario se prueban en A10 de la suite y en la prueba de pantalla)
+   anon puede ejecutar: f
+   service_role puede ejecutar: f
+   authenticated puede ejecutar: t
+   un usuario sin perfil en BeeHuman: sin permiso para los expedientes
+== 5. Revertir B4
+   código: 0
+   huella después de revertir: d0a5d72927de774df7d1600ff3df872b · igual a la de antes de B4: SÍ
+   pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+   revertir otra vez (debe detenerse): DETENIDO: doc_pendientes no existe (B4 no está aplicada). No se revirtió nada.
+== 6. Reaplicar B4 y volver a correr la suite
+   código: 0 · huella igual a «con B4»: SÍ
+   pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0

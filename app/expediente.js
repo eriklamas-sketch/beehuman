@@ -210,15 +210,20 @@
       }
       const admite = t.ambito === 'persona' || (rel && (rel.estado !== 'baja' || t.de_baja));
       let estado;
-      if (activos.length) estado = peorEstado(activos.map(x => x.estado_entrega));
+      // B4 (R7): el tipo toma el MEJOR estado de sus documentos activos (cumplido si alguno está vigente),
+      // igual que doc_pendientes; un opcional sin archivo no es «Falta» sino «Sin cargar».
+      if (activos.length) estado = mejorEstado(activos.map(x => x.estado_entrega));
       else if (rg === 'no_aplica') estado = 'no_aplica';
       else estado = rg === 'obligatorio' ? 'falta' : 'sin_cargar';
+      if (estado === 'falta' && rg !== 'obligatorio') estado = 'sin_cargar';
+      if (rg === 'no_aplica') estado = 'no_aplica';   // como en doc_pendientes: «no aplica» no cuenta aunque haya archivos (se ven con «Mostrar»)
       out.push({ t, rg, activos, anulados, estado, admite, rel });
     }
     return out;
   }
-  const ORDEN_GRAVEDAD = ['modificado', 'no_disponible', 'vencido', 'falta', 'subida_incompleta', 'por_vencer', 'entregado', 'sin_cargar', 'anulado'];
-  const peorEstado = lista => lista.slice().sort((a, b) => ORDEN_GRAVEDAD.indexOf(a) - ORDEN_GRAVEDAD.indexOf(b))[0];
+  // Mismo orden que doc_pendientes (B4): del mejor al peor.
+  const ORDEN_MEJOR = ['entregado', 'por_vencer', 'vencido', 'modificado', 'no_disponible', 'subida_incompleta', 'falta', 'sin_cargar', 'anulado'];
+  const mejorEstado = lista => lista.slice().sort((a, b) => ORDEN_MEJOR.indexOf(a) - ORDEN_MEJOR.indexOf(b))[0];
 
   function pintar(mantenerMsg) {
     const raiz = $('exp-raiz'); if (!raiz || !S.d) return;
@@ -245,14 +250,16 @@
     const ocultos = filas.length - visibles.length;
     const cuenta = e => filas.filter(f => f.estado === e).length;
     const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-    const conAlerta = filas.filter(f => ['modificado', 'no_disponible', 'subida_incompleta'].includes(f.estado)).length;
+    // Mismos conteos que doc_pendientes: una subida incompleta de un obligatorio cuenta como faltante.
+    const faltan = filas.filter(f => f.estado === 'falta' || (f.estado === 'subida_incompleta' && f.rg === 'obligatorio')).length;
+    const conAlerta = filas.filter(f => ['modificado', 'no_disponible'].includes(f.estado)).length;
     const relSel = rels.find(r => r.id === S.relSel);
     const relTxt = r => `${r.empresa || empNom(r.empresa_id)} · ${r.estado === 'baja' ? 'Baja' + (r.fecha_baja ? ' ' + aMx(r.fecha_baja) : '') : 'Vigente'}${r.fecha_ingreso ? ' · ingreso ' + aMx(r.fecha_ingreso) : ''}`;
     const hayRelacionales = (d.tipos || []).some(t => t.ambito === 'relacion');
     let html = `<div class="exp-cab"><div><h3>Expediente</h3><p class="hint" style="margin:4px 0 0">Documentos de la persona, con su estado, versiones e historial. Formatos: PDF, JPG o PNG de hasta 10 MB.</p></div></div>
       <div class="exp-resumen" id="exp-resumen">
         <span class="exp-r-ok" data-exp-cuenta="entregado">${pl(cuenta('entregado') + cuenta('por_vencer'), 'entregado', 'entregados')}</span>
-        <span class="${cuenta('falta') ? 'exp-r-mal' : ''}" data-exp-cuenta="falta">${cuenta('falta')} ${cuenta('falta') === 1 ? 'obligatorio falta' : 'obligatorios faltan'}</span>
+        <span class="${faltan ? 'exp-r-mal' : ''}" data-exp-cuenta="falta">${faltan} ${faltan === 1 ? 'obligatorio falta' : 'obligatorios faltan'}</span>
         <span class="${cuenta('vencido') ? 'exp-r-mal' : ''}" data-exp-cuenta="vencido">${pl(cuenta('vencido'), 'vencido', 'vencidos')}</span>
         <span class="${cuenta('por_vencer') ? 'exp-r-aviso' : ''}" data-exp-cuenta="por_vencer">${cuenta('por_vencer')} por vencer</span>
         ${conAlerta ? `<span class="exp-r-mal" data-exp-cuenta="alerta">${conAlerta} con alerta</span>` : ''}

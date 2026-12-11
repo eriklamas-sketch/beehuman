@@ -1,0 +1,37 @@
+B4 · Expedientes · pruebas de pantalla (ui_b4_pendientes.py) · base local bhui con B1+B2+B3+B4, semilla_ui_b4.sql, PostgREST local · 11-12-2026
+
+OK    A10 coord: sin menú, sin pantalla y sin llamar a doc_pendientes
+OK    A10 consulta: sin menú, sin pantalla y sin llamar a doc_pendientes
+OK    Menú «Expedientes» visible para el Administrador
+OK    Expedientes va justo debajo de Personal
+OK    A8 Cifras de la base = semilla (Baja fuera, «no aplica» fuera, dos INE = cumplida, sin relación)  [E1 personas=7 exig=41 cumpl=5 pct=12.2 pend=7 faltan=34 venc=1 pv=1 alerta=1 sinrel=1 | E2 personas=2 exig=10 cumpl=0 faltan=10]
+OK    A8 Tabla por empresa en pantalla = base  [CONSTRUCTORA ALTIPLANO DEMO | 7 | 12.2 % 5 de 41 | 7 | 34 | 1 | 1 | 1 | 1]
+OK    A8 Renglón «Todas las empresas» = suma  [Todas las empresas | 9 | 9.8 % 5 de 51 | 9 | 44 | 1 | 1 | 1 | 1]
+OK    Lista: 9 personas con pendientes; la persona en Baja no aparece  [9]
+OK    Lista: ADELA con INE vencida, comprobante por vencer y constancia con alerta  [['comprobante_domicilio:por_vencer', 'constancia_fiscal:alerta', 'ine:vencido']]
+OK    Lista: CESAR (dos INE, una vigente) sin INE pendiente; HILDA sin constancia («no aplica» en su empresa)
+OK    Lista: DIANA marcada «Sin relación laboral vigente»
+OK    Filtro estado «Vencidos»: solo ADELA
+OK    Filtro empresa 2: GERARDO e HILDA
+OK    Filtro categoría «Fiscal»: solo pendientes fiscales  [{'11': ['constancia_fiscal:alerta'], '13': ['constancia_fiscal:falta'], '14': ['constancia_fiscal:falta'], '02': ['constancia_fiscal:falta'], '15': ['constancia_fiscal:falta'], '16': ['constancia_fiscal:falta'], '01': ['constancia_fiscal:falta']}]
+OK    Búsqueda por nombre
+OK    Clic en «Por vencer» de la empresa 1 aplica ese filtro
+OK    A11 CSV con el filtro «Por vencer»: 1 fila (ADELA, comprobante, 20 días)  [[['CONSTRUCTORA ALTIPLANO DEMO', 'JARDINES DE MEXICO', 'BEH-000011', '', 'ADELA PALACIOS GALVAN', 'Activo', 'Comprobante de domicilio', 'Domicilio', 'Obligatorio', 'Por vencer', '31/12/2026', '20']]]
+OK    A11 CSV sin filtros: una fila por persona y documento pendiente (48), sin la Baja  [48]
+OK    A12 «Abrir expediente» abre la ficha de ADELA en la sección 09
+OK    A9 ADELA: el resumen de la ficha coincide con Expedientes  [ficha {'faltan': 0, 'vencidos': 1, 'por_vencer': 1, 'alerta': 1} · B4 {'faltan': 0, 'vencidos': 1, 'por_vencer': 1, 'alerta': 1}]
+OK    A9 CESAR: el resumen de la ficha coincide con Expedientes  [ficha {'faltan': 5, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0} · B4 {'faltan': 5, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0}]
+OK    A9 JOSE: el resumen de la ficha coincide con Expedientes  [ficha {'faltan': 6, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0} · B4 {'faltan': 6, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0}]
+OK    A9 HILDA: el resumen de la ficha coincide con Expedientes  [ficha {'faltan': 5, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0} · B4 {'faltan': 5, 'vencidos': 0, 'por_vencer': 0, 'alerta': 0}]
+OK    A13 Filtro de Personal = personas de Expedientes  [9 personas]
+OK    Resumen › Operación: renglón «Expedientes» con sus cifras  [Expedientes: 9 personas con pendientes 44 obligatorios faltan 1 vencidos 1 por vencer 1 con alerta Ver Expedie]
+OK    «Ver Expedientes ›» lleva a la pantalla
+OK    Interruptor PENDIENTES_DOC_ACTIVO = false: sin menú, sin opción en Personal y sin renglón
+OK    El contador «Pendientes» existente es el mismo con y sin B4  [3]
+OK    Nómina ve Expedientes con las mismas 9 personas
+OK    A14 Celular 390 px: sin desbordes y la lista en tarjetas  [True block]
+OK    A14 Sin errores de JavaScript (Administrador, Nómina, Coordinador, Consulta, celular, interruptor apagado)  [{}]
+OK    Volumen: ~500 personas más: una llamada a la API, pantalla paginada de 100 en 100  [personas vigentes 489 · documentos 2010 · personas con pendientes 489 · API 1ª llamada 132 ms, mediana de 5 124 ms · 358 KB · pantalla (incluye 400 ms de espera fija) 495 ms · PERSONAS CON PENDIENTES · 489]
+OK    Volumen sin errores de JavaScript  [[]]
+
+RESULTADO: 33 de 33 OK

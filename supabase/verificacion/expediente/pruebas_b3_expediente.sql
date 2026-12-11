@@ -21,6 +21,7 @@ declare
   j jsonb; v1 uuid; v2 uuid; v3 uuid; k_v1 text; k_v2 text; k_v3 text;
   res text := ''; pasa int := 0; falla int := 0;
   m text; n bigint; n2 bigint; n3 bigint; ok boolean; x record; huella_bucket text; esperados text;
+  previos text[];   -- objetos que ya estaban en el bucket (p. ej. pruebas reales en beehuman-pruebas)
   sha_a text := encode(sha256('archivo A'::bytea), 'hex'); sha_b text := encode(sha256('archivo B'::bytea), 'hex');
 begin
   if exists (select 1 from public.tenants where id in (t1, t2)) then
@@ -31,6 +32,7 @@ begin
   end if;
 
   -- ---------------- Semilla (datos ficticios) ----------------
+  select coalesce(array_agg(name), '{}') into previos from storage.objects where bucket_id = 'expedientes';
   execute 'set local session_replication_role = replica';
   insert into public.tenants (id, nombre) values (t1, 'ZZ_B3_T1'), (t2, 'ZZ_B3_T2');
   insert into public.empresas (id, tenant_id, nombre) values (e1, t1, 'ZZ_B3 EMPRESA A'), (e1b, t1, 'ZZ_B3 EMPRESA B'), (e2, t2, 'ZZ_B3 EMPRESA T2');
@@ -416,7 +418,7 @@ begin
   -- En este punto el bucket debe tener EXACTAMENTE 4 objetos (v1 se borró en C3 para simular un archivo perdido):
   --   T1: v2 (rechazada, no se pudo eliminar), v3 (vigente), «suelto/sin-registro.pdf» · T2: «otro/cliente.pdf».
   esperados := array_to_string(array(select x2 from unnest(array[k_v2, k_v3, t1 || '/suelto/sin-registro.pdf',
-                                                                  t2 || '/otro/cliente.pdf']) x2 order by 1), ',');
+                                                                  t2 || '/otro/cliente.pdf'] || previos) x2 order by x2 collate "C"), ',');
   select string_agg(name, ',' order by name) into huella_bucket from storage.objects where bucket_id = 'expedientes';
   if huella_bucket is distinct from esperados then
     raise exception 'BEEHUMAN_B3_ABORTADO: el bucket no tiene los 4 objetos esperados antes de S1: %', huella_bucket;
@@ -437,7 +439,7 @@ begin
   select count(*), string_agg(name, ',' order by name) into n, huella_bucket from storage.objects where bucket_id = 'expedientes';
   if huella_bucket is distinct from esperados then m := m || 'el contenido del bucket cambió;'; end if;
   select count(*) into n2 from storage.objects where bucket_id = 'expedientes' and split_part(name, '/', 1) = t1::text;
-  if m = '' and n = 4 and n2 = 3 and not (select public from storage.buckets where id = 'expedientes') then
+  if m = '' and n = 4 + cardinality(previos) and n2 = 3 and not (select public from storage.buckets where id = 'expedientes') then
     pasa := pasa + 1; res := res || E'B3|S1 bucket privado y cerrado: 4 roles no listan, escriben, cambian ni borran; quedan los mismos 4 objetos (3 de T1, 1 de T2)|PASA|\n';
   else falla := falla + 1; res := res || 'B3|S1 bucket|FALLA|' || m || ' objetos=' || n || ' de T1=' || n2 || E'\n'; end if;
 

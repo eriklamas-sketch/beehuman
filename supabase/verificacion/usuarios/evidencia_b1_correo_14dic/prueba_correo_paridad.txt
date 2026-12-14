@@ -1,0 +1,35 @@
+OK    P0 el mensaje al usuario es idéntico en ambos lados
+OK    P1 válido "Nuevo@Demo.invalid" → nuevo@demo.invalid (ambos)
+OK    P1 válido "  erik.lamas+b1a@gmail.com  " → erik.lamas+b1a@gmail.com (ambos)
+OK    P1 válido "o'brien@empresa.com.mx" → o'brien@empresa.com.mx (ambos)
+OK    P1 válido "a.b-c_d@sub.empresa.mx" → a.b-c_d@sub.empresa.mx (ambos)
+OK    P1 válido "x@empresa.co" → x@empresa.co (ambos)
+OK    P1 válido "nomina@xn--compaa-zwa.mx" → nomina@xn--compaa-zwa.mx (ambos)
+OK    P1 válido "RH@EMPRESA.COM" → rh@empresa.com (ambos)
+OK    P2 inválido "josé@demo.invalid" rechazado por ambos (caracteres) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo..invalid" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@.demo.invalid" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre.@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido ".nombre@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nom..bre@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo.invalid." rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@-demo.invalid" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo-.invalid" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo.c" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo.c0m" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@de_mo.invalid" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nom\"bre@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre(x)@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre​@demo.invalid" rechazado por ambos (caracteres) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo,invalid.mx" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "nombre@demo.invalid<script>" rechazado por ambos (dominio) · la regla anterior lo ACEPTABA
+OK    P2 inválido "a@b@demo.invalid" rechazado por ambos (arroba)
+OK    P2 inválido "nombre demo@demo.invalid" rechazado por ambos (caracteres)
+OK    P2 inválido "nombredemo.invalid" rechazado por ambos (arroba)
+OK    P2 inválido "nombre@demo" rechazado por ambos (dominio)
+OK    P2 inválido "" rechazado por ambos (vacio)
+OK    P2 inválido "   " rechazado por ambos (vacio)
+OK    P2 inválido "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@demo.invalid" rechazado por ambos (usuario) · la regla anterior lo ACEPTABA
+OK    P2 inválido "a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mx" rechazado por ambos (largo) · la regla anterior lo ACEPTABA
+OK    P3 la regla anterior aceptaba 19 de 25 correos inválidos; la nueva, 0
+RESUMEN|PASA 34|FALLA 0

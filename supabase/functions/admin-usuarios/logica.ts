@@ -26,6 +26,34 @@ export interface Deps {
   log(codigo: string, detalle?: string): void;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Formato de correo (requisito de B1, hallazgo del 1-dic: un correo inválido llegó hasta Auth y la respuesta fue
+// genérica). MISMA regla que app/usuarios.js (prueba de paridad en verificacion/usuarios/prueba_correo_paridad.ts).
+// Equivalente o más estricta que la de Supabase Auth: solo ASCII, sin espacios; usuario con los caracteres
+// permitidos, sin punto al inicio, al final ni doble; dominio con etiquetas válidas y terminación de letras.
+export const MENSAJE_CORREO = 'Escribe un correo válido, sin espacios ni acentos (por ejemplo nombre@empresa.com).';
+export function validarCorreo(valor: unknown): { ok: true; email: string } | { ok: false; motivo: string } {
+  const email = String(valor ?? '').trim().toLowerCase();
+  if (!email) return { ok: false, motivo: 'vacio' };
+  if (email.length > 254) return { ok: false, motivo: 'largo' };
+  if (!/^[\x21-\x7e]+$/.test(email)) return { ok: false, motivo: 'caracteres' };
+  const partes = email.split('@');
+  if (partes.length !== 2) return { ok: false, motivo: 'arroba' };
+  const [local, dominio] = partes;
+  if (!local || local.length > 64 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)
+      || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return { ok: false, motivo: 'usuario' };
+  const etiquetas = dominio.split('.');
+  if (etiquetas.length < 2 || etiquetas.some((e) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(e))
+      || !/^[a-z]{2,63}$/.test(etiquetas[etiquetas.length - 1])) return { ok: false, motivo: 'dominio' };
+  return { ok: true, email };
+}
+// Si aun así Auth rechaza el correo, se responde con un mensaje claro (antes: 502 genérico).
+const MENSAJE_AUTH_CORREO = 'El sistema de acceso no aceptó este correo. Revisa que esté bien escrito.';
+function esRechazoDeCorreo(e?: string): boolean {
+  return !!e && (e === 'email_address_invalid' || e === 'validation_failed' || /invalid.*email|email.*invalid|validate email/i.test(e));
+}
+// ---------------------------------------------------------------------------------------------------------------
+
 const ACCIONES = ['invitar', 'reenviar', 'actualizar', 'desactivar', 'reactivar', 'revocar'] as const;
 type Accion = typeof ACCIONES[number];
 
@@ -73,20 +101,24 @@ export async function manejar(jwt: string | null, cuerpo: any, deps: Deps): Prom
   const envio = cuerpo?.envio === 'correo' ? 'correo' : 'enlace';
 
   if (accion === 'invitar') {
+    // El formato se valida AQUÍ, antes de la base y de Auth: el navegador por sí solo no basta.
+    const c = validarCorreo(datos.email);
+    if (!c.ok) { deps.log('CORREO_INVALIDO', c.motivo); return { status: 400, body: { error: MENSAJE_CORREO, campo: 'email' } }; }
+    datos.email = c.email;
     const v = await deps.rpc(actor.id, 'validar_invitacion', datos);
     if (v.error) return errorBase(v.error);
-    const email = String(datos.email || '').trim().toLowerCase();
+    const email = c.email;
     let userId: string | undefined = v.data?.user_id || undefined;
     let enlace: string | undefined;
     let creado = false;
     if (!v.data?.existe_en_auth) {
       if (envio === 'correo') {
         const r = await deps.invitarPorCorreo(email, redirectTo);
-        if (r.error || !r.userId) { deps.log('AUTH_INVITAR', r.error); return { status: 502, body: { error: 'No se pudo enviar la invitación por correo. Usa el enlace copiable.' } }; }
+        if (r.error || !r.userId) { deps.log('AUTH_INVITAR', r.error); if (esRechazoDeCorreo(r.error)) return { status: 400, body: { error: MENSAJE_AUTH_CORREO, campo: 'email' } }; return { status: 502, body: { error: 'No se pudo enviar la invitación por correo. Usa el enlace copiable.' } }; }
         userId = r.userId;
       } else {
         const r = await deps.generarEnlace('invite', email, redirectTo);
-        if (r.error || !r.userId) { deps.log('AUTH_ENLACE', r.error); return { status: 502, body: { error: 'No se pudo generar el enlace de invitación.' } }; }
+        if (r.error || !r.userId) { deps.log('AUTH_ENLACE', r.error); if (esRechazoDeCorreo(r.error)) return { status: 400, body: { error: MENSAJE_AUTH_CORREO, campo: 'email' } }; return { status: 502, body: { error: 'No se pudo generar el enlace de invitación.' } }; }
         userId = r.userId; enlace = r.enlace;
       }
       creado = true;

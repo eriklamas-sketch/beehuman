@@ -15,6 +15,9 @@ lógica (functions/admin-usuarios/logica.ts) mediante servidor_local_admin_usuar
   U12 Encabezado con el nombre visible (también al recargar con la sesión abierta).
   U13 Enlace de invitación (#type=invite): pide crear la contraseña.
   U14 Celular (390 px): tarjetas, formulario y enlace sin desplazamiento horizontal; sin errores de JavaScript.
+  U16 Formato de correo (hallazgo del 1-dic): el formulario rechaza correos mal formados sin llamar a la Edge Function;
+      llamando directo a la Edge Function (sin el navegador) también se rechazan con 400 sin crear nada en Auth;
+      un correo válido con espacios y mayúsculas se guarda normalizado.
 Uso: python3 ui_usuarios.py <index.html> <carpeta_capturas>"""
 import sys, os, json, time, hmac, hashlib, base64, subprocess
 from urllib.parse import urlparse
@@ -354,6 +357,38 @@ try:
     ok(sin_desborde(pg) and pg.is_visible('#usr-enlace-copiar'), 'U14 enlace y botón «Copiar» visibles en celular')
     pg.screenshot(path=f'{OUT}/10-movil-enlace.png', full_page=True)
     ok(not pg.errores, 'U14 sin errores de JavaScript', str(pg.errores[:2])); ctx.close()
+
+    # ================= U16 · formato de correo =================
+    print('== U16 · formato de correo ==')
+    MENSAJE = 'Escribe un correo válido, sin espacios ni acentos (por ejemplo nombre@empresa.com).'
+    INVALIDOS = ['josé@demo.invalid', 'nombre@demo..invalid', 'nombre.@demo.invalid', 'nombre\u200b@demo.invalid', 'nombre@demo.invalid.']
+    ctx, pg = abrir(b, U['admin']); ir_usuarios(pg)
+    usuarios_antes = sql("select count(*) from auth.users")
+    for correo in INVALIDOS:
+        n = len(llamadas_fn); pg.evaluate("() => { const m = document.getElementById('usr-msg'); if (m) { m.textContent = ''; m.className = 'usr-msg'; } }")
+        pg.click('#usr-invitar'); espera(pg, 300)
+        pg.fill('#usr-f-email', correo); pg.fill('#usr-f-nombre', 'Correo Malo'); pg.select_option('#usr-f-rol', 'nomina')
+        pg.click('#usr-f-guardar'); espera(pg, 700)
+        ok(texto(pg, '#usr-msg') == MENSAJE and len(llamadas_fn) == n,
+           f'U16 formulario: {correo!r} se rechaza con el aviso y sin llamar a la Edge Function', f'{texto(pg, "#usr-msg")[:50]} · llamadas {len(llamadas_fn) - n}')
+        pg.keyboard.press('Escape'); espera(pg, 200)
+        if pg.query_selector('#usr-f-cancelar'): pg.click('#usr-f-cancelar'); espera(pg, 200)
+    # Sin el navegador: se llama directo a la Edge Function con la sesión del Administrador.
+    for correo in INVALIDOS:
+        r = pg.evaluate("""async (c) => { const { error } = await sb.functions.invoke('admin-usuarios', { body: { accion: 'invitar',
+            datos: { email: c, nombre: 'Directo', rol: 'nomina' }, envio: 'enlace' } });
+            if (!error) return { status: 200 }; let j = {}; try { j = await error.context.json(); } catch (e) {}
+            return { status: error.context && error.context.status, j }; }""", correo)
+        ok(r.get('status') == 400 and r.get('j', {}).get('error') == MENSAJE and r.get('j', {}).get('campo') == 'email',
+           f'U16 Edge Function directa: {correo!r} → 400 con el mismo aviso', json.dumps(r, ensure_ascii=False)[:120])
+    ok(sql("select count(*) from auth.users") == usuarios_antes and sql("select count(*) from auth.users where email like '%malo%' or email like '%directo%' or email ~ '[^\\x21-\\x7e]'") == '0',
+       'U16 ningún correo inválido creó usuarios en Auth ni vínculos', usuarios_antes)
+    pg.click('#usr-invitar'); espera(pg, 300)
+    pg.fill('#usr-f-email', '  Paco.Valido@Demo.INVALID  '); pg.fill('#usr-f-nombre', 'Paco Válido'); pg.select_option('#usr-f-rol', 'nomina')
+    pg.click('#usr-f-guardar'); pg.wait_for_selector('#usr-enlace', timeout=10000); espera(pg, 300)
+    ok(sql("select count(*) from auth.users where email = 'paco.valido@demo.invalid'") == '1' and fila(pg, 'paco.valido@demo.invalid') is not None,
+       'U16 correo válido con espacios y mayúsculas: se invita normalizado (paco.valido@demo.invalid)')
+    ok(not pg.errores, 'U16 sin errores de JavaScript', str(pg.errores[:2])); ctx.close()
     b.close()
 finally:
     srv.terminate()

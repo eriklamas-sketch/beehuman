@@ -18,6 +18,25 @@
     coordinador: ['Coordinador', 'Su equipo («Mi equipo») y su hoja de incidencias. Requiere su ficha de personal.']
   };
   const ESTADOS = { activo: ['Activo', 'usr-e-ok'], pendiente: ['Invitación pendiente', 'usr-e-pend'], desactivado: ['Desactivado', 'usr-e-off'] };
+  // BH-CORREO-INICIO · MISMA regla que la Edge Function admin-usuarios (logica.ts · validarCorreo). La Edge Function
+  // vuelve a validar: esta copia solo da el aviso inmediato. Prueba de paridad: verificacion/usuarios/prueba_correo_paridad.ts
+  const MENSAJE_CORREO = 'Escribe un correo válido, sin espacios ni acentos (por ejemplo nombre@empresa.com).';
+  function validarCorreo(valor) {
+    const email = String(valor ?? '').trim().toLowerCase();
+    if (!email) return { ok: false, motivo: 'vacio' };
+    if (email.length > 254) return { ok: false, motivo: 'largo' };
+    if (!/^[\x21-\x7e]+$/.test(email)) return { ok: false, motivo: 'caracteres' };
+    const partes = email.split('@');
+    if (partes.length !== 2) return { ok: false, motivo: 'arroba' };
+    const [local, dominio] = partes;
+    if (!local || local.length > 64 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)
+        || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return { ok: false, motivo: 'usuario' };
+    const etiquetas = dominio.split('.');
+    if (etiquetas.length < 2 || etiquetas.some((e) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(e))
+        || !/^[a-z]{2,63}$/.test(etiquetas[etiquetas.length - 1])) return { ok: false, motivo: 'dominio' };
+    return { ok: true, email };
+  }
+  // BH-CORREO-FIN
   const ACCION_TXT = { invitar: 'Invitación', reenviar: 'Enlace reenviado', actualizar: 'Cambio de acceso', desactivar: 'Desactivación', reactivar: 'Reactivación', revocar: 'Invitación revocada' };
 
   const css = `
@@ -232,8 +251,10 @@
     if (S.form && S.form.user_id) {
       datos.user_id = S.form.user_id; const m = $('usr-f-motivo'); if (m && m.value.trim()) datos.motivo = m.value.trim();
     } else {
-      accion = 'invitar'; datos.email = $('usr-f-email').value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email)) return msg('err', 'Escribe un correo válido.');
+      accion = 'invitar';
+      const c = validarCorreo($('usr-f-email').value);
+      if (!c.ok) { $('usr-f-email').focus(); return msg('err', MENSAJE_CORREO); }
+      datos.email = c.email;
       if ($('usr-f-envio')) extra.envio = $('usr-f-envio').value;
     }
     b.disabled = true; msg('info', accion === 'invitar' ? 'Creando la invitación…' : 'Guardando…');

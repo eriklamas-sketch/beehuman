@@ -109,5 +109,32 @@ const INV = { accion: 'invitar', datos: { email: 'Nuevo@Demo.invalid', rol: 'nom
   const b = s.llamadas.find(l => l[0] === 'bloquear');
   ok(r.status === 200 && r.body.revocada === false && b?.[2] === true && typeof r.body.aviso === 'string', 'L19 si Auth no elimina, queda bloqueado y con aviso visible'); }
 
+
+// L20–L24: formato de correo (hallazgo del 1-dic: un correo inválido llegó hasta Auth y la respuesta fue genérica)
+const MSG_CORREO = 'Escribe un correo válido, sin espacios ni acentos (por ejemplo nombre@empresa.com).';
+const INVALIDOS = ['josé@demo.invalid', 'nombre@demo..invalid', 'nombre.@demo.invalid', '.nombre@demo.invalid', 'nom..bre@demo.invalid',
+  'nombre@demo.invalid.', 'nombre@-demo.invalid', 'nombre@demo.c', 'nombre@demo.c0m', 'nombre@de_mo.invalid', 'nom"bre@demo.invalid',
+  'nombre​@demo.invalid', 'nombre@demo,invalid.mx', 'a@b@demo.invalid', 'nombre demo@demo.invalid', '', '   '];
+for (const correo of INVALIDOS) {
+  const s = simular(); const r = await manejar('jwt', { ...INV, datos: { ...INV.datos, email: correo } }, s.deps);
+  ok(r.status === 400 && r.body.error === MSG_CORREO && r.body.campo === 'email' && s.nombres().join(',') === 'getUser',
+     `L20 ${JSON.stringify(correo)} → 400 antes de la base y de Auth`, s.nombres().join(','));
+}
+{ const s = simular(); await manejar('jwt', { ...INV, datos: { ...INV.datos, email: 'nombre​@demo.invalid' } }, s.deps);
+  ok(s.logs.some(l => l.startsWith('CORREO_INVALIDO')) && !s.logs.some(l => l.includes('demo.invalid')), 'L21 la bitácora registra el motivo, nunca el correo'); }
+{ const s = simular(); const r = await manejar('jwt', { ...INV, envio: 'correo', datos: { ...INV.datos, email: '  Paco.Valido@Demo.INVALID ' } }, s.deps);
+  const val = s.llamadas.find(l => l[2] === 'validar_invitacion')!; const inv = s.llamadas.find(l => l[0] === 'invitarPorCorreo')!;
+  ok(r.status === 200 && (val[3] as any).email === 'paco.valido@demo.invalid' && inv[1] === 'paco.valido@demo.invalid',
+     'L22 correo válido con espacios y mayúsculas: la base y Auth reciben el mismo correo normalizado'); }
+for (const codigo of ['email_address_invalid', 'validation_failed', 'Unable to validate email address: invalid format']) {
+  const s = simular({ enlaceError: codigo }); const r = await manejar('jwt', INV, s.deps);
+  ok(r.status === 400 && r.body.error === 'El sistema de acceso no aceptó este correo. Revisa que esté bien escrito.' && !s.nombres().includes('rpc:registrar_invitacion'),
+     `L23 si Auth aun así rechaza el correo (${codigo}) → 400 claro, sin registrar nada`, `${r.status} ${r.body.error}`);
+}
+{ const s = simular(); s.deps.invitarPorCorreo = async () => ({ error: 'email_address_invalid' });
+  const r = await manejar('jwt', { ...INV, envio: 'correo' }, s.deps); ok(r.status === 400 && r.body.campo === 'email', 'L23b igual en la invitación por correo'); }
+{ const s = simular({ enlaceError: 'over_email_send_rate_limit' }); const r = await manejar('jwt', INV, s.deps);
+  ok(r.status === 502 && r.body.error === 'No se pudo generar el enlace de invitación.', 'L24 cualquier otro error de Auth conserva su respuesta anterior (502)'); }
+
 console.log(`RESUMEN|PASA ${pasa}|FALLA ${falla}`);
 if (falla) process.exit(1);

@@ -56,3 +56,9 @@ Verificación antes de reanudar: huella de datos ccc6e357… idéntica, sin func
   que ya incluye B1–B4; la diferencia viene de esas migraciones, no de vacaciones.
 - Resultado idéntico, línea por línea, con el código base (b4f8038) y con Cierre B6 (diff vacío): NO son regresión.
   Recomendación: actualizar la suite (ruta y corte de fechas) en la regresión de enero.
+
+## 7. Dato de prueba inválido en beehuman-pruebas (decisión de Erik, 14-dic 19:03)
+- Saldo inicial de 3 días de PERSONA AADG PILOTO SINTETICO (P500-000036) en su relación DE BAJA con EMPRESA PILOTO A
+  (baja 27-nov-2018), capturado el 14-dic-2026 18:32 por admin-prueba@beehuman.invalid durante el recorrido de la vista previa.
+- Se conserva como evidencia del defecto (antes del requisito de integridad con relaciones de baja). NO es un caso válido:
+  se excluye de cualquier validación de saldos; las suites automáticas no dependen de él. No se modifica en la base.

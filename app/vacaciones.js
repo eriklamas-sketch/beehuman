@@ -29,16 +29,16 @@
   const ESTADO = { solicitada: ['Por autorizar', 'vac-aviso'], autorizada: ['Autorizada', 'vac-ok'], rechazada: ['Rechazada', 'vac-mal'], cancelada: ['Cancelada', 'vac-gris'] };
   const ORIGEN = { saldo_inicial: 'Saldo inicial', aniversario: 'Aniversario', anticipo: 'Anticipo' };
   const ACCION = { solicitar: 'Solicitud', autorizar: 'Autorización', rechazar: 'Rechazo', cancelar: 'Cancelación', saldo_inicial: 'Saldo inicial',
-                   anticipo: 'Anticipo', conflicto: 'Autorización bloqueada por conflicto', v_escrita: '«V» escrita en Incidencias',
-                   v_precargada: '«V» precargada al abrir la hoja', v_retirada: '«V» retirada de Incidencias', aviso_complemento: 'Aviso de complemento' };
+                   anticipo: 'Anticipo', conflicto: 'No se pudo autorizar: ya había algo capturado en la asistencia', v_escrita: 'Marcada como vacaciones (V) en la asistencia',
+                   v_precargada: 'Marcada como vacaciones (V) al abrir la hoja de asistencia', v_retirada: 'Se quitó la marca de vacaciones (V) de la asistencia', aviso_complemento: 'Aviso: corregir la asistencia con un complemento' };
   const ROL = { administrador: 'Administrador', nomina: 'Nómina', coordinador: 'Coordinador', consulta: 'Consulta' };
   const SITUACION = {
-    cerrada: ['Hoja ya enviada: la «V» va por complemento o devolución', 'vac-aviso'],
-    v_por_retirar: ['Cancelada con «V» en hoja enviada: retirar por complemento o devolución', 'vac-aviso'],
-    sin_coordinador: ['Sin coordinador ese día: no hay hoja donde marcar la «V»', 'vac-gris'],
-    sin_periodo: ['La «V» se precarga al abrir la hoja', 'vac-gris'], sin_hoja: ['La «V» se precarga al abrir la hoja', 'vac-gris'],
-    conflicto: ['Conflicto con Incidencias (F, I, D o P)', 'vac-mal'], escribible: ['La «V» se escribe al autorizar', 'vac-gris'],
-    retirable: ['«V» por retirar', 'vac-gris']
+    cerrada: ['La asistencia de esos días ya se envió: hay que marcarlos con un complemento', 'vac-aviso'],
+    v_por_retirar: ['Cancelada, pero la asistencia ya se envió: quitar las vacaciones con un complemento', 'vac-aviso'],
+    sin_coordinador: ['Sin coordinador esos días: nadie lleva su asistencia', 'vac-gris'],
+    sin_periodo: ['Se marcarán como vacaciones (V) en la asistencia', 'vac-gris'], sin_hoja: ['Se marcarán como vacaciones (V) en la asistencia', 'vac-gris'],
+    conflicto: ['Ya hay algo capturado esos días en la asistencia (falta, incapacidad, descanso o permiso)', 'vac-mal'], escribible: ['Se marcarán como vacaciones (V) al autorizar', 'vac-gris'],
+    retirable: ['Hay que quitar la marca de vacaciones', 'vac-gris']
   };
 
   const css = `
@@ -80,7 +80,17 @@ body.rol-consulta [data-detail-section="vacaciones"],body.rol-consulta .vac-equi
 .vac-dias{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .vac-dia{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--v21-borde,#E5E9F1);border-radius:9px;padding:6px 9px;font-size:13px;background:#fff;cursor:pointer;min-height:36px;box-sizing:border-box}
 .vac-dia input{width:auto;min-height:0;margin:0}.vac-dia.vac-desc{background:#F5F6F8;color:#6B7280}
-.vac-dia:has(input:checked){border-color:#16264A;background:#EEF3FF}
+.vac-dia input{accent-color:var(--v21-navy,#16264A)}
+.vac-dia:has(input:checked){border:1.5px solid var(--v21-navy,#16264A);background:#DCE6FB;color:var(--v21-navy,#16264A);font-weight:600}
+.vac-resumen{font-size:15px;margin:2px 0 6px;color:var(--v21-navy,#16264A)}
+.vac button.vac-acento,.vac-acento{background:var(--v21-amarillo,#FFC82C)!important;color:var(--v21-navy,#16264A)!important;border-color:#E9B10F!important}
+.vac-si{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--v21-amarillo-suave,#FFF5D6);border:1px solid #F5DE97}
+.vac-si>div{flex:1 1 260px}.vac-si .vac-linea{margin-top:2px}
+.vac-det{margin:10px 0 0}.vac-det>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--v21-azul,#2F5FD0);padding:6px 0;list-style-position:inside}
+.vac-det[open]>summary{margin-bottom:6px}.vac-ant{border-top:1px solid #EDF0F6;margin-top:16px;padding-top:6px}
+.vac-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:var(--v21-amarillo,#FFC82C);color:var(--v21-navy,#16264A);font:700 12px Inter,sans-serif;line-height:1;box-sizing:border-box}
+nav.tabs button[data-tab="vacaciones"]{position:relative}
+.vac-badge[hidden]{display:none!important}
 .vac-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
 .vac-subtabs button{background:#fff;border:1px solid var(--v21-borde,#E5E9F1);border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;margin:0;color:#334155}
 .vac-subtabs button.activo{background:var(--v21-navy,#16264A);color:#fff;border-color:var(--v21-navy,#16264A)}
@@ -99,7 +109,7 @@ td.inc-vac{position:relative}
   const rpc = async (fn, args) => { const r = await sb.rpc(fn, args || {}); if (r.error) throw r.error; return r.data; };
   const pill = (txt, cls) => `<span class="vac-pill ${cls}">${esc(txt)}</span>`;
   const estadoPill = s => pill((ESTADO[s.estado] || [s.estado])[0], (ESTADO[s.estado] || ['', 'vac-gris'])[1]);
-  const asignacionTxt = s => (s.asignacion || []).map(a => `${a.dias} ${a.origen === 'aniversario' ? 'del año ' + a.anio_servicio
+  const asignacionTxt = s => (s.asignacion || []).map(a => `${a.dias} ${a.dias === 1 ? 'día' : 'días'} ${a.origen === 'aniversario' ? 'del año ' + a.anio_servicio
     : a.origen === 'anticipo' ? 'de anticipo' : 'del saldo inicial'}`).join(' · ');
   function rangoTxt(s) {
     const fs = s.fechas || [];
@@ -145,7 +155,7 @@ td.inc-vac{position:relative}
         <span class="vac-linea">${rangoTxt(s)}</span></div>${estadoPill(s)}</div>
       ${s.nota ? `<div class="vac-linea">Nota: ${esc(s.nota)}</div>` : ''}
       ${s.anticipo ? `<div class="vac-linea">${pill('Anticipo de ' + s.dias_anticipo + ' día' + (s.dias_anticipo === 1 ? '' : 's'), 'vac-mal')} <small>${esc(s.motivo_anticipo || '')}</small></div>` : ''}
-      ${s.estado === 'autorizada' && (s.asignacion || []).length ? `<div class="vac-linea"><small>Sale de: ${esc(asignacionTxt(s))}</small></div>` : ''}
+      ${s.estado === 'autorizada' && (s.asignacion || []).length ? `<div class="vac-linea"><small>Se descuentan: ${esc(asignacionTxt(s))}</small></div>` : ''}
       ${avisosHtml(s)}
       <div class="vac-linea"><small>${quien.join('<br>')}</small></div>
       <div class="vac-msg" data-vac-msg="${esc(s.id)}" role="alert"></div>
@@ -165,7 +175,7 @@ td.inc-vac{position:relative}
       if (acc === 'autorizar') return autorizar(s, caja, m, alTerminar, false);
       const requiere = acc === 'rechazar' || (acc === 'cancelar' && s.estado === 'autorizada');
       caja.innerHTML = `<div class="vac-caja"><label for="vac-mot-${esc(s.id)}" style="font-size:12px">${acc === 'rechazar' ? 'Motivo del rechazo (obligatorio)'
-        : s.estado === 'autorizada' ? 'Motivo de la cancelación (obligatorio): se restituyen los días y se retira la «V» donde se pueda' : 'Motivo (opcional)'}</label>
+        : s.estado === 'autorizada' ? 'Motivo de la cancelación (obligatorio). Los días regresan a su saldo y se quita la marca de vacaciones de la asistencia.' : 'Motivo (opcional)'}</label>
         <textarea id="vac-mot-${esc(s.id)}"></textarea>
         <div class="vac-acc"><button type="button" class="vac-b" data-x>Volver</button><button type="button" class="vac-b vac-prim" data-ok>${acc === 'rechazar' ? 'Rechazar solicitud' : esCoord() ? 'Retirar solicitud' : 'Cancelar solicitud'}</button></div></div>`;
       caja.querySelector('[data-x]').addEventListener('click', () => { caja.innerHTML = ''; });
@@ -178,10 +188,10 @@ td.inc-vac{position:relative}
           else {
             const r = await rpc('vac_cancelar', { p_solicitud: s.id, p_motivo: motivo || null });
             const pend = (r && r.aviso_complemento) || [];
-            if (pend.length) { await alTerminar(); return mensajeGlobal('info', `Solicitud cancelada. La «V» de ${pend.map(fc).join(', ')} está en una hoja ya enviada: retírala por complemento o devolución.`); }
+            if (pend.length) { await alTerminar(); return mensajeGlobal('info', `Solicitud cancelada y días devueltos al saldo. La asistencia de ${pend.map(fc).join(', ')} ya se envió: quita ahí las vacaciones con un complemento.`); }
           }
           await alTerminar();
-          mensajeGlobal('ok', acc === 'rechazar' ? 'Solicitud rechazada.' : 'Solicitud cancelada; los días quedan disponibles.');
+          mensajeGlobal('ok', acc === 'rechazar' ? 'Solicitud rechazada. Queda en el historial con su motivo.' : 'Solicitud cancelada. Los días regresaron a su saldo.');
         } catch (e) { ev.target.disabled = false; m('err', esc(textoError(e))); }
       });
     }));
@@ -194,22 +204,22 @@ td.inc-vac{position:relative}
       if (conAnticipo) args = { p_solicitud: s.id, p_confirmar_anticipo: true, p_motivo_anticipo: conAnticipo };
       const r = await rpc('vac_autorizar', args);
       if (r && r.ok === false) {
-        return m('err', `<b>No se puede autorizar: hay capturas en Incidencias esos días.</b><ul class="vac-hist">${(r.conflictos || []).map(c =>
+        return m('err', `<b>No se puede autorizar todavía: ya hay algo capturado esos días en la asistencia.</b><ul class="vac-hist">${(r.conflictos || []).map(c =>
           `<li>${esc(f(c.fecha))}: <b>${esc(c.codigo)}</b> en la hoja ${c.tipo === 'complemento' ? 'complemento ' : ''}de ${esc(c.coordinador || '—')} (${esc(c.estado)})</li>`).join('')}</ul>
-          El coordinador corrige su hoja si sigue abierta; si ya se envió, usa devolución o complemento. También puedes cancelar y pedir otra solicitud sin esos días.`);
+          Pide al coordinador que corrija su hoja si sigue abierta; si ya se envió, corrígela con un complemento. También puedes cancelar y pedir otra solicitud sin esos días.`);
       }
-      const partes = ['Vacaciones autorizadas.'];
-      if ((r.v_escrita || []).length) partes.push(`«V» marcada en Incidencias: ${r.v_escrita.map(fc).join(', ')}.`);
-      if ((r.aviso_complemento || []).length) partes.push(`Hoja ya enviada (${r.aviso_complemento.map(fc).join(', ')}): la «V» va por complemento o devolución.`);
-      if ((r.sin_coordinador || []).length) partes.push(`Sin coordinador (${r.sin_coordinador.map(fc).join(', ')}): no hay hoja donde marcar la «V».`);
-      if ((r.se_precarga_al_abrir || []).length) partes.push(`La «V» se precarga cuando el coordinador abra su hoja (${r.se_precarga_al_abrir.map(fc).join(', ')}).`);
-      if (r.dias_anticipo) partes.push(`Anticipo registrado: ${r.dias_anticipo} día(s).`);
+      const partes = ['Listo, las vacaciones quedaron autorizadas y ya se descontaron del saldo.'];
+      if ((r.v_escrita || []).length) partes.push(`En la asistencia ya aparecen como vacaciones (V): ${r.v_escrita.map(fc).join(', ')}.`);
+      if ((r.se_precarga_al_abrir || []).length) partes.push(`Cuando el coordinador abra su hoja de asistencia, esos días ya aparecerán marcados como vacaciones (V): ${r.se_precarga_al_abrir.map(fc).join(', ')}.`);
+      if ((r.aviso_complemento || []).length) partes.push(`La asistencia de ${r.aviso_complemento.map(fc).join(', ')} ya se envió: márcalos como vacaciones con un complemento.`);
+      if ((r.sin_coordinador || []).length) partes.push(`Esos días no tiene coordinador (${r.sin_coordinador.map(fc).join(', ')}), así que nadie los marcará en la asistencia.`);
+      if (r.dias_anticipo) partes.push(`Se registró un anticipo de ${r.dias_anticipo} día${r.dias_anticipo === 1 ? '' : 's'}.`);
       await alTerminar();
       mensajeGlobal('ok', partes.join(' '));
     } catch (e) {
       const t = textoError(e); const falta = /faltan (\d+) días de saldo/.exec(t);
       if (falta && !conAnticipo) {
-        caja.innerHTML = `<div class="vac-caja"><p class="vac-linea"><b>Faltan ${esc(falta[1])} día(s) de saldo.</b> Puedes autorizarlos como <b>anticipo</b>: quedará saldo negativo y el siguiente aniversario lo compensa.</p>
+        caja.innerHTML = `<div class="vac-caja"><p class="vac-linea"><b>Le faltan ${esc(falta[1])} día(s) de saldo.</b> Puedes autorizarlos como <b>anticipo</b>: su saldo quedará en negativo y se descontará de los días de su próximo aniversario.</p>
           <label style="font-size:12px" for="vac-ant-${esc(s.id)}">Motivo del anticipo (obligatorio)</label><textarea id="vac-ant-${esc(s.id)}">${esc(s.motivo_anticipo || '')}</textarea>
           <div class="vac-acc"><button type="button" class="vac-b" data-x>Volver</button><button type="button" class="vac-b vac-prim" data-ok>Autorizar con anticipo</button></div></div>`;
         caja.querySelector('[data-x]').addEventListener('click', () => { caja.innerHTML = ''; });
@@ -226,41 +236,56 @@ td.inc-vac{position:relative}
   // ---------------------------------------------------------------------------------------------------------
   // Saldo de una relación: cifras y tabla por periodo
   // ---------------------------------------------------------------------------------------------------------
+  const dd = n => `${n} día${Math.abs(n) === 1 ? '' : 's'}`;
+  function resumenTxt(x) {
+    if (x.estado_relacion !== 'vigente') return `Le quedaron <b>${dd(x.disponible)}</b> pendientes de esta relación.`;
+    if (x.disponible < 0) return `Tiene un anticipo de <b>${dd(-x.disponible)}</b>: se descontará de los días de su próximo aniversario.`;
+    if (x.disponible > 0) return `Tiene <b>${dd(x.disponible)}</b> de vacaciones disponibles.`;
+    if (!(x.periodos || []).length && x.proximo_aniversario) return `Todavía no tiene días de vacaciones. Al cumplir su primer año (${esc(f(x.proximo_aniversario))}) le corresponden <b>${dd(x.dias_proximo)}</b>.`;
+    return 'Por ahora no tiene días disponibles.';
+  }
   function saldoHtml(x, completo) {
     const anios = x.anios_cumplidos;
     const cab = x.fecha_antiguedad
-      ? `Antigüedad desde ${esc(f(x.fecha_antiguedad))} · ${anios} año${anios === 1 ? '' : 's'} cumplido${anios === 1 ? '' : 's'}${x.proximo_aniversario ? ` · próximo aniversario ${esc(f(x.proximo_aniversario))} (sumará ${x.dias_proximo} día${x.dias_proximo === 1 ? '' : 's'})` : ''}`
+      ? `Antigüedad desde ${esc(f(x.fecha_antiguedad))} · ${anios} año${anios === 1 ? '' : 's'} cumplido${anios === 1 ? '' : 's'}${x.proximo_aniversario && x.estado_relacion === 'vigente' ? ` · próximo aniversario ${esc(f(x.proximo_aniversario))} (sumará ${dd(x.dias_proximo)})` : ''}`
       : 'Sin fecha de antigüedad' + (x.saldo_inicial ? ': el saldo es solo el saldo inicial' : '');
     const neg = x.disponible < 0;
     let h = `<div class="vac-sub">${esc(x.empresa || '')}${x.estado_relacion !== 'vigente' ? ' · relación ' + esc(x.estado_relacion) : ''} · ${cab}</div>`;
-    if (x.bloqueo) h += `<div class="vac-msg err">${esc(x.bloqueo)}${esAN() ? ' Captura el saldo inicial para poder solicitar.' : ' Pide a Nómina que capture el saldo inicial.'}</div>`;
+    h += `<p class="vac-resumen">${resumenTxt(x)}</p>`;
+    if (x.bloqueo && x.estado_relacion === 'vigente') h += `<div class="vac-msg err">${esc(x.bloqueo)}${x.sin_base ? (esAN() ? ' Captura el saldo inicial para poder solicitar.' : ' Pide a Nómina que capture el saldo inicial.') : ''}</div>`;
     h += `<div class="vac-cifras">
-      <div class="vac-cifra vac-principal${neg ? ' vac-neg' : ''}"><b data-vac-cifra="disponible">${x.disponible}</b><span>Disponible</span></div>
-      <div class="vac-cifra"><b>${x.disponible_tras_solicitudes}</b><span>Tras solicitudes</span></div>
+      <div class="vac-cifra vac-principal${neg ? ' vac-neg' : ''}"><b data-vac-cifra="disponible">${x.disponible}</b><span>Disponibles</span></div>
       <div class="vac-cifra"><b>${x.solicitados}</b><span>Por autorizar</span></div>
-      <div class="vac-cifra"><b>${x.programados}</b><span>Programados</span></div>
-      <div class="vac-cifra"><b>${x.usados}</b><span>Tomados</span></div>
-      ${completo ? `<div class="vac-cifra"><b>${x.derecho}</b><span>Derecho total</span></div>` : ''}
+      <div class="vac-cifra"><b>${x.programados}</b><span>Autorizados por tomar</span></div>
+      <div class="vac-cifra"><b>${x.usados}</b><span>Ya tomados</span></div>
     </div>`;
-    if (x.anticipo_pendiente > 0) h += `<div class="vac-linea">${pill('Anticipo pendiente: ' + x.anticipo_pendiente + ' día(s)', 'vac-mal')} <small>lo compensa el siguiente aniversario</small></div>`;
+    if (x.solicitados > 0) h += `<p class="vac-linea"><small>Si se autoriza lo pendiente, le quedarán <b>${dd(x.disponible_tras_solicitudes)}</b>.</small></p>`;
+    if (x.anticipo_pendiente > 0 && x.disponible >= 0) h += `<div class="vac-linea">${pill('Anticipo pendiente: ' + dd(x.anticipo_pendiente), 'vac-mal')} <small>se descuenta del siguiente aniversario</small></div>`;
     if (completo) {
       const filas = x.periodos || [];
-      h += `<h4>Detalle por periodo</h4>`;
-      h += filas.length ? `<div class="vac-tabla-wrap"><table class="vac-tabla"><thead><tr><th>Origen</th><th>Año</th><th>Fecha</th><th class="n">Derecho</th><th class="n">Tomados</th><th class="n">Programados</th><th class="n">Pendientes</th></tr></thead><tbody>
+      if (filas.length) h += `<details class="vac-det"><summary>Ver de dónde salen los días (${dd(x.derecho)} en total)</summary><div class="vac-tabla-wrap"><table class="vac-tabla"><thead><tr><th>Origen</th><th>Año</th><th>Fecha</th><th class="n">Derecho</th><th class="n">Tomados</th><th class="n">Programados</th><th class="n">Pendientes</th></tr></thead><tbody>
         ${filas.map(p => `<tr><td>${esc(ORIGEN[p.origen] || p.origen)}${p.compensa_anticipo ? `<br><small>compensa anticipo de ${p.compensa_anticipo}</small>` : ''}</td>
           <td>${p.origen === 'aniversario' ? p.anio_servicio : p.origen === 'anticipo' && p.anio_servicio ? 'a cuenta del año ' + p.anio_servicio : '—'}</td><td>${esc(f(p.fecha))}</td>
           <td class="n">${p.dias}</td><td class="n">${p.tomados}</td><td class="n">${p.programados}</td><td class="n">${p.pendientes}</td></tr>`).join('')}
         <tr class="vac-total"><td colspan="3">Total</td><td class="n">${x.derecho}</td><td class="n">${x.usados}</td><td class="n">${x.programados}</td><td class="n">${x.disponible}</td></tr>
-        </tbody></table></div>` : `<p class="vac-sub">Aún no hay derechos: el primer año de servicio se cumple el ${esc(f(x.proximo_aniversario))}.</p>`;
+        </tbody></table></div></details>`;
     }
     return h;
+  }
+  function saldoInicialHtml(x) {
+    if (x.estado_relacion !== 'vigente') return x.saldo_inicial ? `<p class="vac-linea"><small>Saldo inicial: ${dd(x.saldo_inicial.dias)} al ${esc(f(x.saldo_inicial.fecha_corte))}</small></p>` : '';
+    return `<div class="vac-si">
+        <div><b>Saldo inicial</b><p class="vac-linea">${x.saldo_inicial ? `${dd(x.saldo_inicial.dias)} pendientes al ${esc(f(x.saldo_inicial.fecha_corte))} · ${esc(x.saldo_inicial.motivo)}`
+          : '¿Venía con días pendientes de antes de usar BeeHuman? Captúralos aquí para que su saldo arranque completo.'}</p></div>
+        <button type="button" class="vac-b vac-acento" data-vac-si="${esc(x.relacion_id)}">${x.saldo_inicial ? 'Corregir saldo inicial' : 'Capturar saldo inicial'}</button>
+      </div><div data-vac-si-caja="${esc(x.relacion_id)}"></div>`;
   }
 
   // ---------------------------------------------------------------------------------------------------------
   // Formulario «Solicitar vacaciones» (ficha y Mi equipo)
   // ---------------------------------------------------------------------------------------------------------
   function formularioSolicitud(caja, personaId, relaciones, alTerminar) {
-    const vig = relaciones.filter(r => r.puede_solicitar);
+    const vig = relaciones.filter(r => r.puede_solicitar && r.estado_relacion === 'vigente');   // con una relación de baja ya no se solicitan vacaciones
     if (!vig.length) { caja.innerHTML = `<div class="vac-msg err">${esc((relaciones[0] && relaciones[0].bloqueo) || 'No hay una relación laboral con la que se pueda solicitar.')}</div>`; return; }
     caja.innerHTML = `<div class="vac-caja" id="vac-sol-caja">
       <h4 style="margin-top:0">Solicitar vacaciones</h4>
@@ -269,11 +294,10 @@ td.inc-vac{position:relative}
         <div><label for="vac-s-ini">Desde</label><input type="date" id="vac-s-ini"></div>
         <div><label for="vac-s-fin">Hasta</label><input type="date" id="vac-s-fin"></div>
       </div>
-      <div class="vac-acc"><button type="button" class="vac-b" id="vac-s-proponer">Ver días</button></div>
-      <div id="vac-s-dias"></div>
+      <div id="vac-s-dias"><p class="vac-sub" style="margin:8px 0 0">Elige las fechas y aquí aparecerán los días.</p></div>
       <div id="vac-s-resto" style="display:none">
         <label for="vac-s-nota" style="font-size:12px">Nota (opcional)</label><textarea id="vac-s-nota"></textarea>
-        ${esAN() ? `<div id="vac-s-ant" style="display:none;margin-top:8px"><label class="vac-dia" style="width:100%"><input type="checkbox" id="vac-s-ant-ok"> Registrar como anticipo (excepcional)</label>
+        ${esAN() ? `<div id="vac-s-ant" style="display:none;margin-top:8px"><label class="vac-dia" style="width:100%"><input type="checkbox" id="vac-s-ant-ok"> Darle días por adelantado (anticipo): se descuentan de su próximo aniversario</label>
           <label for="vac-s-ant-mot" style="font-size:12px">Motivo del anticipo (obligatorio)</label><textarea id="vac-s-ant-mot"></textarea></div>` : ''}
         <div class="vac-msg" id="vac-s-msg" role="alert"></div>
         <div class="vac-acc"><button type="button" class="vac-b" id="vac-s-cancelar">Cancelar</button><button type="button" class="vac-b vac-prim" id="vac-s-enviar">Enviar solicitud</button></div>
@@ -283,24 +307,36 @@ td.inc-vac{position:relative}
     const msg = (t, x) => { const e = $('vac-s-msg'); if (e) { e.className = 'vac-msg' + (t ? ' ' + t : ''); e.innerHTML = x || ''; } };
     const contar = () => {
       const n = caja.querySelectorAll('#vac-s-dias input:checked').length, disp = rel().disponible_tras_solicitudes;
-      const r = $('vac-s-cuenta'); if (r) r.innerHTML = `<b>${n}</b> día(s) seleccionados · disponible ${disp}${n > disp ? ` · <span class="vac-pill vac-mal">rebasa por ${n - Math.max(disp, 0)}</span>` : ''}`;
+      const r = $('vac-s-cuenta'); if (r) r.innerHTML = `<b>${dd(n)}</b> elegidos · tiene ${dd(disp)} disponibles${n > disp ? ` · <span class="vac-pill vac-mal">le faltan ${n - Math.max(disp, 0)}</span>` : ''}`;
       if ($('vac-s-ant')) $('vac-s-ant').style.display = n > disp ? 'block' : 'none';
-      if (esCoord() && n > disp) msg('err', 'La solicitud rebasa el disponible. Para un anticipo, pídelo a Nómina.'); else msg('', '');
+      if (esCoord() && n > disp) msg('err', 'Pide menos días o habla con Nómina: solo Nómina puede autorizar días por adelantado (anticipo).'); else msg('', '');
     };
     $('vac-s-cancelar').addEventListener('click', () => { caja.innerHTML = ''; });
-    $('vac-s-proponer').addEventListener('click', async () => {
+    let turno = 0, ultimo = '';
+    const proponer = async () => {
       const ini = $('vac-s-ini').value, fin = $('vac-s-fin').value || ini;
       const d = $('vac-s-dias');
-      if (!ini) { d.innerHTML = '<div class="vac-msg err">Indica la fecha de inicio.</div>'; return; }
+      if (!ini) return;
+      if (fin < ini) { ultimo = ''; d.innerHTML = '<div class="vac-msg err">La fecha «Hasta» no puede ser antes de «Desde».</div>'; $('vac-s-resto').style.display = 'none'; return; }
+      if (ini + fin === ultimo) return;   // mismas fechas: no se pierden los días que ya desmarcó
+      ultimo = ini + fin;
+      const t = ++turno;
       try {
         const dias = await rpc('vac_proponer_dias', { p_persona: personaId, p_inicio: ini, p_fin: fin });
-        d.innerHTML = `<p class="vac-sub" style="margin:8px 0 0">Se proponen los días laborables (sin los de descanso). Desmarca los festivos.</p>
+        if (t !== turno) return;
+        d.innerHTML = `<p class="vac-sub" style="margin:8px 0 0">Marcamos sus días de trabajo (sin sus días de descanso). Si alguno es día festivo, desmárcalo.</p>
           <div class="vac-dias">${dias.map(x => `<label class="vac-dia${x.laborable ? '' : ' vac-desc'}"><input type="checkbox" value="${esc(x.fecha)}" ${x.laborable ? 'checked' : ''}>${esc(DIA[dow(x.fecha)])} ${esc(fc(x.fecha))}</label>`).join('')}</div>
           <div class="vac-linea" id="vac-s-cuenta"></div>`;
         d.querySelectorAll('input').forEach(i => i.addEventListener('change', contar));
         $('vac-s-resto').style.display = 'block'; contar();
-      } catch (e) { d.innerHTML = `<div class="vac-msg err">${esc(textoError(e))}</div>`; }
+      } catch (e) { if (t === turno) { ultimo = ''; d.innerHTML = `<div class="vac-msg err">${esc(textoError(e))}</div>`; } }
+    };
+    $('vac-s-ini').addEventListener('change', () => {
+      const ini = $('vac-s-ini').value, fin = $('vac-s-fin');
+      if (ini && (!fin.value || fin.value < ini)) fin.value = ini;   // «Hasta» arranca en la fecha de inicio
+      proponer();
     });
+    $('vac-s-fin').addEventListener('change', proponer);
     if ($('vac-s-rel')) $('vac-s-rel').addEventListener('change', contar);
     $('vac-s-enviar').addEventListener('click', async ev => {
       const dias = [...caja.querySelectorAll('#vac-s-dias input:checked')].map(i => i.value);
@@ -312,7 +348,8 @@ td.inc-vac{position:relative}
                                      p_anticipo: !!ant, p_motivo_anticipo: ant ? $('vac-s-ant-mot').value.trim() : null });
         caja.innerHTML = '';
         await alTerminar();
-        mensajeGlobal('ok', `Solicitud enviada (${dias.length} día${dias.length === 1 ? '' : 's'}). Queda por autorizar.`);
+        mensajeGlobal('ok', esCoord() ? `Listo, la solicitud de ${dd(dias.length)} quedó enviada. Nómina la revisará para autorizarla.`
+          : `Solicitud registrada (${dd(dias.length)}). Ya aparece en «Vacaciones › Por autorizar».`);
       } catch (e) { ev.target.disabled = false; msg('err', esc(textoError(e))); }
     });
   }
@@ -341,20 +378,16 @@ td.inc-vac{position:relative}
     if (fichaPersona !== p) return;
     let h = `<div class="vac" id="vacf"><h3>Vacaciones</h3><div class="vac-msg" id="vacf-msg" role="status"></div>`;
     if (!rels.length) h += `<div class="vac-msg info">Esta persona aún no tiene relación laboral: registra su ingreso en <a href="#" onclick="cambiarSeccionDetalle('laboral');return false;">Relación laboral</a>.</div>`;
-    rels.forEach(x => {
-      h += `<div class="vac-rel" data-vac-rel="${esc(x.relacion_id)}">${saldoHtml(x, true)}
-        <h4>Saldo inicial</h4>
-        <p class="vac-linea">${x.saldo_inicial ? `<b>${x.saldo_inicial.dias}</b> día(s) pendientes al ${esc(f(x.saldo_inicial.fecha_corte))} · ${esc(x.saldo_inicial.motivo)}` : 'Sin saldo inicial: el saldo se calcula desde la fecha de antigüedad.'}</p>
-        <div class="vac-acc"><button type="button" class="vac-b" data-vac-si="${esc(x.relacion_id)}">${x.saldo_inicial ? 'Corregir saldo inicial' : 'Capturar saldo inicial'}</button></div>
-        <div data-vac-si-caja="${esc(x.relacion_id)}"></div></div>`;
-    });
-    if (rels.some(r => r.puede_solicitar)) h += `<div class="vac-acc" style="margin-top:12px"><button type="button" class="vac-b vac-prim" id="vacf-solicitar">Solicitar vacaciones</button></div>`;
+    const vigentes = rels.filter(x => x.estado_relacion === 'vigente'), anteriores = rels.filter(x => x.estado_relacion !== 'vigente');
+    vigentes.forEach(x => { h += `<div class="vac-rel" data-vac-rel="${esc(x.relacion_id)}">${saldoHtml(x, true)}${saldoInicialHtml(x)}</div>`; });
+    if (rels.some(r => r.puede_solicitar && r.estado_relacion === 'vigente')) h += `<div class="vac-acc" style="margin-top:12px"><button type="button" class="vac-b vac-prim" id="vacf-solicitar">Solicitar vacaciones</button></div>`;
+    if (anteriores.length) h += `<details class="vac-det vac-ant"><summary>Relaciones laborales anteriores (${anteriores.length})</summary>${anteriores.map(x => `<div class="vac-rel" data-vac-rel="${esc(x.relacion_id)}">${saldoHtml(x, true)}${saldoInicialHtml(x)}</div>`).join('')}</details>`;
     h += `<div id="vacf-sol"></div><h4>Solicitudes</h4>`;
     h += lista.length ? lista.map(s => tarjeta(s)).join('') : '<p class="vac-sub">Sin solicitudes.</p>';
-    h += `<h4>Historial</h4>${eventos.length ? `<ul class="vac-hist">${eventos.map(e => `<li><b>${esc(ACCION[e.accion] || e.accion)}</b> · ${esc(fh(e.creado_en))} · ${esc(e.actor_email || '—')}${e.rol ? ' (' + esc(ROL[e.rol] || e.rol) + ')' : ''}${detalleEvento(e)}</li>`).join('')}</ul>` : '<p class="vac-sub">Sin movimientos.</p>'}</div>`;
+    h += `<details class="vac-det"${eventos.length ? '' : ' open'}><summary>Historial (${eventos.length})</summary>${eventos.length ? `<ul class="vac-hist">${eventos.map(e => `<li><b>${esc(ACCION[e.accion] || e.accion)}</b> · ${esc(fh(e.creado_en))} · ${esc(e.actor_email || '—')}${e.rol ? ' (' + esc(ROL[e.rol] || e.rol) + ')' : ''}${detalleEvento(e)}</li>`).join('')}</ul>` : '<p class="vac-sub">Sin movimientos.</p>'}</details></div>`;
     raiz.innerHTML = h;
     mensajeGlobal = (t, x) => { const e = $('vacf-msg'); if (e) { e.className = 'vac-msg ' + t; e.innerHTML = esc(x); e.scrollIntoView({ block: 'nearest' }); } };
-    const recargar = () => pintarFicha();
+    const recargar = async () => { await pintarFicha(); actualizarPendientes(); };
     engancharAcciones(raiz, lista, recargar);
     const bs = $('vacf-solicitar'); if (bs) bs.addEventListener('click', () => { formularioSolicitud($('vacf-sol'), p.id, rels, recargar); $('vacf-sol').scrollIntoView({ block: 'nearest' }); });
     raiz.querySelectorAll('[data-vac-si]').forEach(b => b.addEventListener('click', () => formSaldoInicial(rels.find(r => r.relacion_id === b.dataset.vacSi), recargar)));
@@ -372,7 +405,7 @@ td.inc-vac{position:relative}
   function formSaldoInicial(x, recargar) {
     const caja = document.querySelector(`[data-vac-si-caja="${x.relacion_id}"]`); if (!caja) return;
     const si = x.saldo_inicial || {};
-    caja.innerHTML = `<div class="vac-caja"><p class="vac-linea" style="margin-top:0">Días <b>pendientes de disfrutar</b> a la fecha de corte (por ejemplo, los que traía del sistema anterior). Los aniversarios posteriores a esa fecha se suman solos.</p>
+    caja.innerHTML = `<div class="vac-caja"><p class="vac-linea" style="margin-top:0">Escribe cuántos días de vacaciones <b>tenía pendientes</b> a una fecha (por ejemplo, los que traía de tu control anterior). Los aniversarios que cumpla después de esa fecha se suman solos.</p>
       <div class="vac-fila"><div><label for="vac-si-fecha">Fecha de corte</label><input type="date" id="vac-si-fecha" value="${esc(si.fecha_corte || '')}"></div>
       <div><label for="vac-si-dias">Días</label><input type="number" min="0" max="1000" step="1" inputmode="numeric" id="vac-si-dias" value="${si.dias != null ? esc(si.dias) : ''}"></div></div>
       <label for="vac-si-motivo" style="font-size:12px">Motivo (obligatorio)</label><textarea id="vac-si-motivo"></textarea>
@@ -388,7 +421,7 @@ td.inc-vac{position:relative}
       ev.target.disabled = true;
       try {
         await rpc('vac_capturar_saldo_inicial', { p_relacion: x.relacion_id, p_fecha_corte: $('vac-si-fecha').value, p_dias: +dias, p_motivo: $('vac-si-motivo').value.trim() });
-        await recargar(); mensajeGlobal('ok', 'Saldo inicial guardado.');
+        await recargar(); mensajeGlobal('ok', 'Saldo inicial guardado. Su saldo ya incluye esos días.');
       } catch (e) { ev.target.disabled = false; m('err', textoError(e)); }
     });
   }
@@ -421,7 +454,7 @@ td.inc-vac{position:relative}
     let filas = base.filter(VISTAS[V.vista][1]);
     if (V.vista === 'por_autorizar' || V.vista === 'proximas') filas = filas.slice().sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
     raiz.innerHTML = `<div class="card vac"><h2>Vacaciones</h2>
-      <p class="vac-sub">Solicitudes de todo el cliente. Autorizar descuenta el saldo y marca la «V» en Incidencias; cada paso queda en el historial de la persona.</p>
+      <p class="vac-sub">Aquí llegan las solicitudes de vacaciones de todas tus empresas. Al autorizar, los días se descuentan del saldo y se marcan como vacaciones (V) en la hoja de asistencia. Todo queda en el historial de cada persona.</p>
       <div class="vac-msg" id="vac-msg" role="status"></div>
       <div class="vac-filtros"><select id="vac-f-emp" aria-label="Empresa"><option value="">Todas las empresas</option>${emps.map(([id, n]) => `<option value="${esc(id)}" ${id === V.empresa ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <input type="search" id="vac-f-q" placeholder="Buscar persona o ID" value="${esc(V.q)}" aria-label="Buscar"></div>
@@ -450,8 +483,8 @@ td.inc-vac{position:relative}
     if (caja.dataset.persona !== personaId) return;
     caja.innerHTML = `<div class="vac-card-cab"><h2 style="margin:0">Vacaciones · ${esc(nombre)}</h2><button type="button" class="vac-b" id="vac-eq-cerrar">Cerrar</button></div>
       <div class="vac-msg" id="vac-eq-msg" role="status"></div>
-      ${rels.map(x => `<div class="vac-rel">${saldoHtml(x, false)}</div>`).join('') || '<p class="vac-sub">Sin relación laboral registrada.</p>'}
-      ${rels.some(r => r.puede_solicitar) ? `<div class="vac-acc"><button type="button" class="vac-b vac-prim" id="vac-eq-solicitar">Solicitar vacaciones</button></div>` : ''}
+      ${rels.filter(x => x.estado_relacion === 'vigente').map(x => `<div class="vac-rel">${saldoHtml(x, false)}</div>`).join('') || '<p class="vac-sub">Sin relación laboral vigente.</p>'}
+      ${rels.some(r => r.puede_solicitar && r.estado_relacion === 'vigente') ? `<div class="vac-acc"><button type="button" class="vac-b vac-prim" id="vac-eq-solicitar">Solicitar vacaciones</button></div>` : ''}
       <div id="vac-eq-sol"></div>
       <h4>Solicitudes</h4>${lista.length ? lista.map(s => tarjeta(s)).join('') : '<p class="vac-sub">Sin solicitudes.</p>'}`;
     mensajeGlobal = (t, x) => { const e = $('vac-eq-msg'); if (e) { e.className = 'vac-msg ' + t; e.textContent = x; } };
@@ -471,10 +504,29 @@ td.inc-vac{position:relative}
   if (typeof cambiarOriginal === 'function') {
     window.cambiarPestana = function (tab) {
       cambiarOriginal.apply(this, arguments);
-      if (tab === 'vacaciones') cargarVista();
+      if (tab === 'vacaciones') cargarVista(); else actualizarPendientes();
     };
   }
-  window.BH_vacaciones = { alAbrirDetalle, recargarVista: cargarVista, recargarFicha: pintarFicha };
+  // Número de solicitudes por autorizar junto a la pestaña «Vacaciones» (Administrador y Nómina).
+  async function actualizarPendientes() {
+    const bts = document.querySelectorAll('nav.tabs button[data-tab="vacaciones"]');
+    if (!bts.length) return;
+    let n = 0;
+    if (esAN() && typeof sb !== 'undefined') {
+      try { const r = await sb.from('vac_solicitudes').select('id', { count: 'exact' }).eq('estado', 'solicitada').limit(1); if (!r.error) n = r.count || 0; } catch (e) { /* sin número */ }
+    }
+    bts.forEach(b => {
+      let el = b.querySelector('.vac-badge');
+      if (!el) { el = document.createElement('span'); el.className = 'vac-badge'; b.appendChild(el); }
+      el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n;
+      el.setAttribute('aria-label', n ? `${n} por autorizar` : '');
+      b.title = n ? `${n} solicitud${n === 1 ? '' : 'es'} de vacaciones por autorizar` : '';
+    });
+  }
+  const cargarVistaOriginal = cargarVista;
+  cargarVista = async function () { await cargarVistaOriginal(); actualizarPendientes(); };
+  setTimeout(actualizarPendientes, 2500); setInterval(actualizarPendientes, 60000);
+  window.BH_vacaciones = { alAbrirDetalle, recargarVista: cargarVista, recargarFicha: pintarFicha, actualizarPendientes };
   // La ficha pudo abrirse antes de que este archivo terminara de cargar.
   if (typeof detalleActual !== 'undefined' && detalleActual && $('vacf-raiz') && !$('vacf-raiz').innerHTML.trim()) alAbrirDetalle(detalleActual);
 })();

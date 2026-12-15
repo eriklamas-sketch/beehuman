@@ -1,5 +1,5 @@
 -- =====================================================================
--- Cierre B6 · Vacaciones · pruebas de base de datos (diseño v2 §6.1, criterios 1–10).
+-- Cierre B6 · Vacaciones · pruebas de base de datos (diseño v2 §6.1, criterios 1–10; 11 = integridad con relaciones de baja).
 -- Un solo bloque DO que termina con RAISE EXCEPTION: TODO se revierte (también si un día se corre en beehuman-pruebas).
 -- Datos FICTICIOS en dos clientes ZZ_B6. Las cifras esperadas se escriben a mano desde la LFT y la semilla
 -- (no se derivan de las funciones que se prueban).
@@ -26,6 +26,9 @@ declare
   h1 uuid := gen_random_uuid(); h3 uuid := gen_random_uuid(); h4 uuid := gen_random_uuid(); hh uuid; hc uuid;
   s1 uuid; s2 uuid; s3 uuid; s4 uuid; s5 uuid; s6 uuid; s7 uuid; s8 uuid; s9 uuid; si_ uuid; sj uuid; sr uuid; sx uuid;
   j jsonb; m text; t text; n int; ok boolean; hu1 jsonb; hu2 jsonb; x record;
+  -- sección 11 (relaciones de baja)
+  pz uuid := gen_random_uuid(); py uuid := gen_random_uuid(); rzb uuid := gen_random_uuid(); rzb2 uuid := gen_random_uuid();
+  rzv uuid := gen_random_uuid(); ry uuid := gen_random_uuid(); sz uuid; sya uuid; syb uuid; syc uuid; syd uuid; sye uuid; syf uuid; dbz date;
   res text := '';
 begin
   if exists (select 1 from public.tenants where id in (t1, t2)) then
@@ -417,6 +420,107 @@ begin
   hu2 := public.inc_concentrado_huella(p3);
   perform set_config('request.jwt.claims', '', true);
   res := res || pg_temp.zz_ok(hu1 = hu2 and hu1 is not null, 'C8 huella del concentrado: igual con y sin las columnas nuevas en la versión', md5(hu1::text));
+
+  -- ---------------- 11. Integridad con relaciones de baja (aprobación del desarrollo, 14-dic 19:08, §4) ----------------
+  -- Reglas: 1 sin saldo inicial, 2 sin solicitud, 3 sin autorización con relación de baja; 4 cancelar sí se permite.
+  -- Cada caso con rol se prueba con Administrador (a1) y con Nómina (n1).
+  execute $f$create function pg_temp.zz_dias(p_desde date) returns date[] language sql as
+    $q$ select array_agg(x order by x) from (select x::date x from generate_series(p_desde, p_desde + 6, interval '1 day') x
+        where extract(dow from x) <> 0 order by x limit 2) z $q$$f$;
+  execute 'set local session_replication_role = replica';
+  insert into public.personal (id, tenant_id, nombre_completo, empresa_id, estatus, coordinador_id, dias_descanso) values
+    (pz, t1, 'ZZ_B6 Z CON RELACIONES DE BAJA', ea, 'Activo', pk, 'Dom'), (py, t1, 'ZZ_B6 Y PASA A BAJA', ea, 'Activo', null, 'Dom');
+  insert into public.relaciones_laborales (id, tenant_id, personal_id, empresa_id, fecha_ingreso, estado, fecha_baja) values
+    (rzb, t1, pz, ea, hoy - interval '10 years', 'baja', hoy - interval '2 years'),
+    (rzb2, t1, pz, ea, hoy - interval '9 years', 'baja', hoy - interval '1 year'),
+    (rzv, t1, pz, ea, hoy - interval '1 year', 'vigente', null),
+    (ry, t1, py, ea, hoy - interval '3 years', 'vigente', null);
+  insert into public.inc_asignaciones (tenant_id, personal_id, coordinador_id, desde, origen) values (t1, pz, pk, hoy - 400, 'carga_inicial');
+  -- Un saldo inicial que ya existía en una relación de baja (como el dato inválido de AADG en beehuman-pruebas)
+  insert into public.vac_saldos_iniciales (tenant_id, relacion_laboral_id, personal_id, fecha_corte, dias, motivo)
+    values (t1, rzb, pz, hoy - interval '3 years', 3, 'ZZ dato previo en relación de baja');
+  execute 'set local session_replication_role = origin';
+  dbz := (hoy - interval '1 year')::date;   -- fecha de baja de rzb2
+
+  -- Regla 1: saldo inicial
+  m := pg_temp.zz_como(a1, format($s$select public.vac_capturar_saldo_inicial(%L, %L, 5, 'x')::text$s$, rzb2, hoy - 400));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_capturar_saldo_inicial(%L, %L, 5, 'x')::text$s$, rzb2, hoy - 400));
+  res := res || pg_temp.zz_ok(m like 'ERR%dada de baja: no se puede capturar saldo inicial%' and t like 'ERR%dada de baja: no se puede capturar saldo inicial%'
+                               and not exists (select 1 from public.vac_saldos_iniciales where relacion_laboral_id = rzb2),
+                               'C11 regla 1: Administrador y Nómina no capturan saldo inicial en una relación de baja (sin registro)', m || ' / ' || t);
+  m := pg_temp.zz_como(a1, format($s$select public.vac_capturar_saldo_inicial(%L, %L, 9, 'corrección')::text$s$, rzb, hoy - 900));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_capturar_saldo_inicial(%L, %L, 9, 'corrección')::text$s$, rzb, hoy - 900));
+  res := res || pg_temp.zz_ok(m like 'ERR%dada de baja%' and t like 'ERR%dada de baja%'
+                               and (select dias from public.vac_saldos_iniciales where relacion_laboral_id = rzb) = 3
+                               and not exists (select 1 from public.vac_eventos where relacion_laboral_id in (rzb, rzb2) and accion = 'saldo_inicial'),
+                               'C11 regla 1: tampoco corrigen un saldo inicial que ya existía en una relación de baja (sigue en 3, sin evento)', m || ' / ' || t);
+
+  -- Regla 2: solicitar (días antes y después de la baja, y el Coordinador) y el saldo
+  m := pg_temp.zz_como(a1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzb2, pg_temp.zz_dias(dbz - 40)));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzb2, pg_temp.zz_dias(dbz - 20)));
+  res := res || pg_temp.zz_ok(m like 'ERR%dada de baja: no se pueden solicitar vacaciones%' and t like 'ERR%dada de baja: no se pueden solicitar vacaciones%',
+                               'C11 regla 2: Administrador y Nómina no solicitan con días anteriores a la baja', m || ' / ' || t);
+  m := pg_temp.zz_como(a1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzb2, pg_temp.zz_dias(hoy + 120)));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzb2, pg_temp.zz_dias(hoy + 120)));
+  res := res || pg_temp.zz_ok(m like 'ERR%' and t like 'ERR%', 'C11 regla 2: ni con días posteriores a la baja', m || ' / ' || t);
+  m := pg_temp.zz_como(k1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzb2, pg_temp.zz_dias(dbz - 30)));
+  res := res || pg_temp.zz_ok(m like 'ERR%dada de baja: no se pueden solicitar vacaciones%'
+                               and not exists (select 1 from public.vac_solicitudes where relacion_laboral_id in (rzb, rzb2)),
+                               'C11 regla 2: el Coordinador tampoco, para una relación de baja de su equipo; no se creó ninguna solicitud', m);
+  m := pg_temp.zz_como(a1, format($s$select (public.vac_saldo(%L)->>'puede_solicitar') || '/' || (public.vac_saldo(%L)->>'bloqueo')$s$, rzb2, rzb2));
+  t := pg_temp.zz_como(n1, format($s$select (public.vac_saldo(%L)->>'puede_solicitar') || '/' || (public.vac_saldo(%L)->>'bloqueo')$s$, rzb, rzb));
+  res := res || pg_temp.zz_ok(m like 'false/%dada de baja%' and t like 'false/%dada de baja%',
+                               'C11 regla 2: el saldo de una relación de baja dice puede_solicitar = false con el motivo', m || ' / ' || t);
+
+  -- La relación vigente de la misma persona sigue funcionando
+  m := pg_temp.zz_como(a1, format($s$select public.vac_capturar_saldo_inicial(%L, %L, 5, 'Saldo anterior')::text$s$, rzv, hoy - 5));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, rzv, pg_temp.zz_dias(hoy + 120)));
+  if t not like 'ERR%' then sz := t::uuid; end if;
+  m := m || '|' || t || '|' || pg_temp.zz_como(a1, format($s$select public.vac_autorizar(%L)->>'ok'$s$, sz));
+  res := res || pg_temp.zz_ok(m like 'ok|%|true' and (select estado from public.vac_solicitudes where id = sz) = 'autorizada'
+                               and pg_temp.zz_como(n1, format($s$select public.vac_saldo(%L)->>'puede_solicitar'$s$, rzv)) = 'true',
+                               'C11 relación vigente de la misma persona: captura, solicitud y autorización funcionan', m);
+
+  -- Regla 3: solicitudes hechas con la relación vigente; después la relación pasa a baja
+  sya := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 130)))::uuid;
+  syb := pg_temp.zz_como(a1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 140)))::uuid;
+  syc := pg_temp.zz_como(a1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 150)))::uuid;
+  syd := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 160)))::uuid;
+  sye := pg_temp.zz_como(a1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 170)))::uuid;
+  syf := pg_temp.zz_como(n1, format($s$select public.vac_solicitar(%L, %L::date[])::text$s$, ry, pg_temp.zz_dias(hoy + 180)))::uuid;
+  m := pg_temp.zz_como(n1, format($s$select public.vac_autorizar(%L)->>'ok'$s$, syc)) || pg_temp.zz_como(a1, format($s$select public.vac_autorizar(%L)->>'ok'$s$, syd));
+  res := res || pg_temp.zz_ok(m = 'truetrue', 'C11 semilla reglas 3 y 4: 6 solicitudes con la relación vigente (4 pendientes, 2 autorizadas)', m);
+  t := pg_temp.zz_como(n1, format($s$select (public.vac_saldo(%L) - 'periodos' - 'estado_relacion' - 'fecha_baja' - 'puede_solicitar' - 'bloqueo' - 'proximo_aniversario' - 'anios_cumplidos')::text$s$, ry));
+  execute 'set local session_replication_role = replica';
+  update public.relaciones_laborales set estado = 'baja', fecha_baja = hoy where id = ry;
+  execute 'set local session_replication_role = origin';
+  m := pg_temp.zz_como(a1, format($s$select public.vac_autorizar(%L)::text$s$, sya));
+  m := m || ' / ' || pg_temp.zz_como(n1, format($s$select public.vac_autorizar(%L)::text$s$, syb));
+  res := res || pg_temp.zz_ok(m like 'ERR%se dio de baja: esta solicitud ya no se puede autorizar%/ ERR%se dio de baja: esta solicitud ya no se puede autorizar%',
+                               'C11 regla 3: Administrador y Nómina no autorizan una solicitud cuya relación pasó a baja', m);
+  m := pg_temp.zz_como(a1, format($s$select public.vac_autorizar(%L, true, 'anticipo')::text$s$, syb));
+  m := m || ' / ' || pg_temp.zz_como(n1, format($s$select public.vac_autorizar(%L, true, 'anticipo')::text$s$, sya));
+  res := res || pg_temp.zz_ok(m like 'ERR%se dio de baja%/ ERR%se dio de baja%', 'C11 regla 3: ni confirmando un anticipo', m);
+  res := res || pg_temp.zz_ok((select count(*) from public.vac_solicitudes where id in (sya, syb) and estado = 'solicitada') = 2
+                               and not exists (select 1 from public.inc_celdas where vac_solicitud_id in (sya, syb))
+                               and not exists (select 1 from public.vac_eventos where solicitud_id in (sya, syb) and accion in ('autorizar', 'anticipo', 'conflicto'))
+                               and not exists (select 1 from public.vac_solicitud_dias where solicitud_id in (sya, syb) and origen is not null)
+                               and pg_temp.zz_como(n1, format($s$select (public.vac_saldo(%L) - 'periodos' - 'estado_relacion' - 'fecha_baja' - 'puede_solicitar' - 'bloqueo' - 'proximo_aniversario' - 'anios_cumplidos')::text$s$, ry)) = t,
+                               'C11 regla 3: siguen por autorizar; sin descuento de saldo, sin eventos de autorización y sin nada en Incidencias');
+
+  -- Regla 4: cancelar sí se permite (pendientes y autorizadas)
+  m := pg_temp.zz_como(a1, format($s$select public.vac_cancelar(%L)->>'ok'$s$, sye)) || pg_temp.zz_como(n1, format($s$select public.vac_cancelar(%L)->>'ok'$s$, syf));
+  res := res || pg_temp.zz_ok(m = 'truetrue' and (select count(*) from public.vac_solicitudes where id in (sye, syf) and estado = 'cancelada') = 2
+                               and (select count(*) from public.vac_eventos where solicitud_id in (sye, syf) and accion = 'cancelar') = 2,
+                               'C11 regla 4: Administrador y Nómina cancelan las pendientes de una relación de baja (con su evento)', m);
+  m := pg_temp.zz_como(n1, format($s$select public.vac_cancelar(%L)->>'ok'$s$, syc));
+  t := pg_temp.zz_como(n1, format($s$select public.vac_cancelar(%L, 'La persona causó baja')->>'ok'$s$, syc))
+       || pg_temp.zz_como(a1, format($s$select public.vac_cancelar(%L, 'La persona causó baja')->>'ok'$s$, syd));
+  res := res || pg_temp.zz_ok(m like 'ERR%requiere motivo%' and t = 'truetrue'
+                               and (select count(*) from public.vac_solicitudes where id in (syc, syd) and estado = 'cancelada') = 2
+                               and not exists (select 1 from public.vac_solicitud_dias where solicitud_id in (syc, syd) and activo)
+                               and (select count(*) from public.vac_eventos where solicitud_id in (syc, syd) and accion = 'cancelar' and (detalle->>'dias_restituidos')::int = 2) = 2,
+                               'C11 regla 4: autorizadas de una relación de baja se cancelan con motivo (Nómina y Administrador) y devuelven los días', m || ' / ' || t);
 
   raise exception E'BEEHUMAN_B6\n%RESUMEN|PASA %|FALLA %', res,
     (select count(*) from regexp_matches(res, '\|PASA\|', 'g')), (select count(*) from regexp_matches(res, '\|FALLA\|', 'g'));

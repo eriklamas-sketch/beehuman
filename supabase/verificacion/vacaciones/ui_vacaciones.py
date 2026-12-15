@@ -12,6 +12,8 @@ Diseño v2 §6.2 y criterio de aceptación del plan v3.2:
   U9  Consulta: sin pestaña, sin apartado en la ficha. Coordinador: sin pestaña «Vacaciones».
   U10 Celular 390 px (Coordinador y Nómina): sin desplazamiento horizontal. Sin errores de JavaScript.
   U11 Interruptor VACACIONES_ACTIVO = false: nada de vacaciones en pantalla.
+  U12 Ajustes de la revisión de Erik (14-dic): «Hasta» arranca en «Desde», los días aparecen solos (sin «Ver días»),
+      número de pendientes junto a la pestaña, botón de saldo inicial resaltado, textos sin jerga.
 Uso: python3 ui_vacaciones.py <index.html> <carpeta_capturas>"""
 import sys, os, json, time, hmac, hashlib, base64, subprocess, re, shutil, datetime
 from urllib.parse import urlparse
@@ -57,6 +59,8 @@ sql(f"""update public.relaciones_laborales set fecha_ingreso = '{iso(HOY.replace
         update public.relaciones_laborales set fecha_ingreso = '{iso(HOY - datetime.timedelta(days=200))}', fecha_reconocimiento_antiguedad = null
          where personal_id = '{P['CESAR']}' and estado = 'vigente';
         update public.personal set dias_descanso = 'Sáb,Dom' where id in ('{P['ADELA']}', '{P['BENITO']}', '{P['CESAR']}')""", replica=True)
+sql(f"""insert into public.relaciones_laborales (tenant_id, personal_id, empresa_id, fecha_ingreso, fecha_ingreso_origen, estado, fecha_baja, migrado, pendientes_migracion)
+        values ('{T}', '{P['ADELA']}', '{E1}', '2015-02-01', 'captura', 'baja', '2017-03-31', false, '{{}}')""", replica=True)   # relación anterior (baja) de ADELA
 REL = {k: sql(f"select id from public.relaciones_laborales where personal_id = '{v}' and estado = 'vigente' order by creado_en limit 1") for k, v in P.items()}
 PER = sql(f"select public.inc_crear_periodo('{E1}','{SEM}','{iso(L1)}','{iso(L1 + datetime.timedelta(days=6))}')", 'nomina')
 saldo = lambda k: json.loads(sql(f"select public.vac_saldo('{REL[k]}')::text", 'nomina'))
@@ -114,12 +118,16 @@ with sync_playwright() as p:
     ficha_vacaciones(pg, P['ADELA'])
     s = saldo('ADELA')
     disp = texto(pg, '#vacf [data-vac-cifra="disponible"]')
-    filas = pg.evaluate("() => [...document.querySelectorAll('#vacf .vac-tabla tbody tr')].map(tr => [...tr.cells].map(c => c.innerText.trim()))")
+    filas = pg.evaluate("() => [...document.querySelectorAll('#vacf > .vac-rel .vac-tabla tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim()))")
     ok(disp == str(s['disponible']) == '42', 'U1 Disponible en la ficha = base (3 años: 12 + 14 + 16 = 42)', disp)
     ok(len(filas) == 4 and [f[1] for f in filas[:3]] == ['1', '2', '3'] and [f[3] for f in filas[:3]] == ['12', '14', '16'] and filas[3][-1] == '42',
        'U1 Tabla por periodo: años 1–3 con 12, 14 y 16 días y total', str(filas))
     ok('Antigüedad desde' in texto(pg, '#vacf .vac-sub') and 'próximo aniversario' in texto(pg, '#vacf .vac-sub'), 'U1 Antigüedad y próximo aniversario', texto(pg, '#vacf .vac-sub')[:120])
     ok('(sumará 18 días)' in texto(pg, '#vacf .vac-sub') and '(+' not in texto(pg, '#vacf .vac-sub'), 'U1 Texto del próximo aniversario: «sumará 18 días»', texto(pg, '#vacf .vac-sub')[-60:])
+    ok(pg.evaluate("() => { const b = document.querySelector('#vacf [data-vac-si]'); return !!b && b.classList.contains('vac-acento'); }"), 'U12 «Capturar saldo inicial» resaltado (amarillo)')
+    ok(pg.evaluate("() => { const d = document.querySelector('#vacf details.vac-ant'); return !!d && !d.open && !d.querySelector('[data-vac-si]') && document.querySelectorAll('#vacf [data-vac-si]').length === 1; }"),
+       'U12 La relación anterior (baja) va plegada y sin «Capturar saldo inicial»; solo la vigente lo permite')
+    ok('42 días de vacaciones disponibles' in texto(pg, '#vacf .vac-resumen'), 'U12 Resumen en lenguaje claro', texto(pg, '#vacf .vac-resumen'))
     pg.screenshot(path=f'{OUT}/u01_ficha_vacaciones.png', full_page=True)
     # U2 saldo inicial de CESAR (200 días de antigüedad: 0 por LFT)
     ficha_vacaciones(pg, P['CESAR'])
@@ -130,7 +138,8 @@ with sync_playwright() as p:
     ok('motivo' in texto(pg, '#vac-si-msg').lower(), 'U2 Sin motivo la pantalla lo pide', texto(pg, '#vac-si-msg'))
     pg.fill('#vac-si-motivo', 'Días pendientes del sistema anterior'); pg.click('#vac-si-ok'); espera(pg, 1500)
     ok(texto(pg, '#vacf [data-vac-cifra="disponible"]') == '6' and 'Saldo inicial guardado' in texto(pg, '#vacf-msg'), 'U2 Saldo inicial guardado: disponible 6', texto(pg, '#vacf-msg'))
-    ok('Saldo inicial' in texto(pg, '#vacf .vac-hist') and 'nomina@demo.invalid' in texto(pg, '#vacf .vac-hist'), 'U2 El historial registra el saldo inicial y quién', texto(pg, '#vacf .vac-hist')[:160])
+    hh = pg.evaluate("document.querySelector('#vacf .vac-hist').textContent")
+    ok('Saldo inicial' in hh and 'nomina@demo.invalid' in hh, 'U2 El historial registra el saldo inicial y quién', hh[:160])
     ok(sql(f"select count(*) from public.vac_eventos where relacion_laboral_id = '{REL['CESAR']}' and accion = 'saldo_inicial' and actor_id = '{U['nomina']}'") == '1', 'U2 Evento saldo_inicial en la base con actor')
     ok(not pg.errores, 'U1–U2 Nómina sin errores de JavaScript', str(pg.errores[:2]))
     ctx.close()
@@ -143,11 +152,15 @@ with sync_playwright() as p:
     ok('42' in texto(pg, '#vac-equipo-caja .vac-cifras'), 'U3 El coordinador ve el disponible de su colaboradora (42)')
     ok(not pg.query_selector('#vac-equipo-caja .vac-tabla') and not pg.query_selector('[data-vac-si]'), 'U3 Sin tabla de saldo inicial ni captura para el coordinador')
     pg.click('#vac-eq-solicitar'); espera(pg, 300)
-    poner_fecha(pg, '#vac-s-ini', L1); poner_fecha(pg, '#vac-s-fin', L1 + datetime.timedelta(days=6))
-    pg.click('#vac-s-proponer'); pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 300)
+    ok(not pg.query_selector('#vac-s-proponer'), 'U12 Sin botón «Ver días»')
+    poner_fecha(pg, '#vac-s-ini', L1); espera(pg, 300)
+    ok(pg.evaluate("document.getElementById('vac-s-fin').value") == iso(L1), 'U12 «Hasta» arranca en la fecha de «Desde»', pg.evaluate("document.getElementById('vac-s-fin').value"))
+    poner_fecha(pg, '#vac-s-fin', L1 + datetime.timedelta(days=6))
+    pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 900)
     marcados = pg.evaluate("() => [...document.querySelectorAll('#vac-s-dias input')].filter(i => i.checked).map(i => i.value)")
     ok(len(marcados) == 5 and pg.evaluate("() => document.querySelectorAll('#vac-s-dias input').length") == 7, 'U3 Propone 5 laborables de 7 días (sin sábado ni domingo)', str(marcados))
     ok(not pg.query_selector('#vac-s-ant'), 'U3 El coordinador no tiene opción de anticipo')
+    ok(not pg.query_selector('#vac-s-rel'), 'U12 La relación de baja no se ofrece para solicitar (sin selector de empresa)')
     festivo = iso(L1 + datetime.timedelta(days=2))
     pg.uncheck(f'#vac-s-dias input[value="{festivo}"]'); pg.fill('#vac-s-nota', 'Viaje familiar')
     pg.screenshot(path=f'{OUT}/u03_coord_solicitar.png', full_page=True)
@@ -161,8 +174,8 @@ with sync_playwright() as p:
     # U8: rebase → aviso para el coordinador
     pg.click('#vac-eq-solicitar'); espera(pg, 300)
     poner_fecha(pg, '#vac-s-ini', L2 + datetime.timedelta(days=21)); poner_fecha(pg, '#vac-s-fin', L2 + datetime.timedelta(days=21 + 62))
-    pg.click('#vac-s-proponer'); pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 300)
-    ok('rebasa' in texto(pg, '#vac-s-cuenta') and 'pídelo a Nómina' in texto(pg, '#vac-s-msg'), 'U8 El coordinador ve que rebasa el disponible y que el anticipo es con Nómina', texto(pg, '#vac-s-msg'))
+    pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 900)
+    ok('le faltan' in texto(pg, '#vac-s-cuenta') and 'solo Nómina puede autorizar' in texto(pg, '#vac-s-msg'), 'U8 El coordinador ve que rebasa el disponible y que el anticipo es con Nómina', texto(pg, '#vac-s-msg'))
     pg.click('#vac-s-enviar'); espera(pg, 1200)
     ok('rebasa el disponible' in texto(pg, '#vac-s-msg') and sql(f"select count(*) from public.vac_solicitudes where personal_id = '{P['ADELA']}'") == '1',
        'U8 La base rechaza la solicitud que rebasa (no se crea)', texto(pg, '#vac-s-msg')[:120])
@@ -171,20 +184,24 @@ with sync_playwright() as p:
 
     # ======================= U4 · Nómina autoriza desde la vista =======================
     ctx, pg = abrir(b, 'nomina')
+    espera(pg, 1500)
+    ok(texto(pg, 'nav.tabs button[data-tab="vacaciones"] .vac-badge') == '1', 'U12 La pestaña «Vacaciones» muestra 1 por autorizar', texto(pg, 'nav.tabs button[data-tab="vacaciones"] .vac-badge'))
     pg.evaluate("cambiarPestana('vacaciones')"); pg.wait_for_selector('#vac-lista', timeout=15000); espera(pg, 600)
     ok(pg.query_selector(f'#vac-lista [data-vac-sol="{sid}"]') is not None and 'ADELA' in texto(pg, f'[data-vac-sol="{sid}"]'), 'U4 «Por autorizar» muestra la solicitud con la persona')
     pg.screenshot(path=f'{OUT}/u04_por_autorizar.png', full_page=True)
     pg.click(f'[data-vac-sol="{sid}"] [data-vac-acc="autorizar"]'); espera(pg, 2000)
     m = texto(pg, '#vac-msg')
-    ok('Vacaciones autorizadas' in m and 'precarga' in m, 'U4 Mensaje: autorizadas y «la V se precarga al abrir la hoja»', m[:200])
+    ok('quedaron autorizadas' in m and 'hoja de asistencia' in m and 'vacaciones (V)' in m, 'U4 Mensaje claro: autorizadas y se marcarán como vacaciones (V) en la hoja de asistencia', m[:220])
+    espera(pg, 600)
+    ok(not visible(pg, 'nav.tabs button[data-tab="vacaciones"] .vac-badge'), 'U12 Tras autorizar, la pestaña ya no muestra pendientes')
     ok(sql(f"select estado || ' ' || autorizada_por from public.vac_solicitudes where id = '{sid}'") == f"autorizada {U['nomina']}" and saldo('ADELA')['disponible'] == 38,
        'Aceptación: Nómina autoriza y el saldo baja (42 → 38)')
     pg.click('[data-vac-vista="proximas"]'); espera(pg, 300)
-    ok(pg.query_selector(f'#vac-lista [data-vac-sol="{sid}"]') is not None and 'Sale de' in texto(pg, f'[data-vac-sol="{sid}"]'), 'U4 «Próximas» la muestra con el periodo de origen', texto(pg, f'[data-vac-sol="{sid}"]')[:160])
+    ok(pg.query_selector(f'#vac-lista [data-vac-sol="{sid}"]') is not None and 'Se descuentan' in texto(pg, f'[data-vac-sol="{sid}"]'), 'U4 «Próximas» la muestra con el periodo de origen', texto(pg, f'[data-vac-sol="{sid}"]')[:160])
     # U7 rechazo de una solicitud de BENITO hecha por Nómina en la ficha
     ficha_vacaciones(pg, P['BENITO']); pg.click('#vacf-solicitar'); espera(pg, 300)
     poner_fecha(pg, '#vac-s-ini', L2); poner_fecha(pg, '#vac-s-fin', L2 + datetime.timedelta(days=1))
-    pg.click('#vac-s-proponer'); pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); pg.click('#vac-s-enviar'); espera(pg, 1500)
+    pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 900); pg.click('#vac-s-enviar'); espera(pg, 1500)
     sb = sql(f"select id from public.vac_solicitudes where personal_id = '{P['BENITO']}' order by solicitada_en desc limit 1")
     pg.keyboard.press('Escape'); pg.evaluate("document.getElementById('modal-overlay').style.display='none'")
     pg.evaluate("cambiarPestana('vacaciones')"); pg.wait_for_selector('#vac-lista', timeout=15000); espera(pg, 600)
@@ -199,7 +216,7 @@ with sync_playwright() as p:
     # U8 anticipo por Nómina (CESAR: disponible 6, pide 8)
     ficha_vacaciones(pg, P['CESAR']); pg.click('#vacf-solicitar'); espera(pg, 300)
     poner_fecha(pg, '#vac-s-ini', L2); poner_fecha(pg, '#vac-s-fin', L2 + datetime.timedelta(days=11))
-    pg.click('#vac-s-proponer'); pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 300)
+    pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 900)
     ok(visible(pg, '#vac-s-ant'), 'U8 Nómina ve la opción de anticipo cuando rebasa')
     pg.check('#vac-s-ant-ok'); pg.fill('#vac-s-ant-mot', 'Autorizado por dirección'); pg.click('#vac-s-enviar'); espera(pg, 1500)
     sc = sql(f"select id from public.vac_solicitudes where personal_id = '{P['CESAR']}' order by solicitada_en desc limit 1")
@@ -207,8 +224,10 @@ with sync_playwright() as p:
     pg.click(f'[data-vac-sol="{sc}"] [data-vac-acc="autorizar"]'); espera(pg, 1500)
     ok(pg.query_selector(f'[data-vac-form="{sc}"] textarea') is not None and 'anticipo' in texto(pg, f'[data-vac-form="{sc}"]'), 'U8 Al autorizar pide confirmar el anticipo')
     pg.click(f'[data-vac-form="{sc}"] [data-ok]'); espera(pg, 2000)
-    ok(texto(pg, '#vacf [data-vac-cifra="disponible"]') == '-4' and 'Anticipo pendiente' in texto(pg, '#vacf'), 'U8 Autorizado con anticipo: disponible −4 y aviso', texto(pg, '#vacf [data-vac-cifra="disponible"]'))
-    ok('a cuenta del año 1' in texto(pg, '#vacf') and 'a cuenta del 1' not in texto(pg, '#vacf'), 'U8 Fila de anticipo: «a cuenta del año 1»')
+    ok(texto(pg, '#vacf [data-vac-cifra="disponible"]') == '-4' and 'Tiene un anticipo de 4 días' in texto(pg, '#vacf'), 'U8 Autorizado con anticipo: disponible −4 y aviso', texto(pg, '#vacf [data-vac-cifra="disponible"]'))
+    tc = pg.evaluate("document.getElementById('vacf').textContent")
+    ok('a cuenta del año 1' in tc and 'a cuenta del 1' not in tc, 'U8 Fila de anticipo: «a cuenta del año 1»')
+    pg.evaluate("document.querySelectorAll('#vacf details').forEach(d => d.open = true)")
     pg.screenshot(path=f'{OUT}/u08_anticipo.png', full_page=True)
     ok(not pg.errores, 'U4–U8 Nómina sin errores de JavaScript', str(pg.errores[:2]))
     ctx.close()
@@ -228,9 +247,9 @@ with sync_playwright() as p:
     # ======================= U6–U7 · Historial y cancelación desde la ficha =======================
     ctx, pg = abrir(b, 'admin')
     ficha_vacaciones(pg, P['ADELA'])
-    h = texto(pg, '#vacf .vac-hist')
-    ok('Solicitud' in h and 'coordinador@demo.invalid' in h and 'Autorización' in h and 'nomina@demo.invalid' in h and 'precargada' in h,
-       'U6 Historial: solicitó el coordinador, autorizó Nómina, «V» precargada', h[:300])
+    h = pg.evaluate("document.querySelector('#vacf .vac-hist').textContent")
+    ok('Solicitud' in h and 'coordinador@demo.invalid' in h and 'Autorización' in h and 'nomina@demo.invalid' in h and 'al abrir la hoja de asistencia' in h,
+       'U6 Historial: solicitó el coordinador, autorizó Nómina, marcada como vacaciones al abrir la hoja', h[:300])
     pg.click(f'[data-vac-sol="{sid}"] [data-vac-acc="cancelar"]'); espera(pg, 300)
     pg.click(f'[data-vac-form="{sid}"] [data-ok]'); espera(pg, 300)
     ok('motivo' in texto(pg, f'[data-vac-msg="{sid}"]').lower(), 'U7 Cancelar autorizada sin motivo: la pantalla lo pide')
@@ -256,7 +275,7 @@ with sync_playwright() as p:
     pg.click(f'[data-vac-persona="{P["ADELA"]}"]'); pg.wait_for_selector('#vac-equipo-caja .vac-cifras', timeout=15000); espera(pg, 300)
     pg.click('#vac-eq-solicitar'); espera(pg, 300)
     poner_fecha(pg, '#vac-s-ini', L1); poner_fecha(pg, '#vac-s-fin', L1 + datetime.timedelta(days=13))
-    pg.click('#vac-s-proponer'); pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 300)
+    pg.wait_for_selector('#vac-s-dias .vac-dia', timeout=10000); espera(pg, 900)
     pg.evaluate("document.getElementById('vac-equipo-caja').scrollIntoView()")
     ok(pg.evaluate("() => { const c = document.getElementById('vac-equipo-caja').getBoundingClientRect(); return c.right <= window.innerWidth + 1; }"),
        'U10 Celular (coordinador): el panel de vacaciones y el selector de días caben a 390 px')

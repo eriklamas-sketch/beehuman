@@ -14,6 +14,9 @@
 --     La huella del concentrado lee solo codigo, proyecto_id y centro_costo_id: no cambia.
 --  5. Permisos declarados explícitamente (regla D14) y verificación interna al final: si queda cualquier permiso
 --     distinto al declarado, la migración se detiene y no aplica nada.
+--  6. Integridad con relaciones de baja (aprobación del desarrollo, Erik 14-dic 19:08,
+--     claude/Cierre-B6-vacaciones-aprobacion-desarrollo-14dic.md §4): con una relación que no está vigente
+--     no se captura saldo inicial (regla 1), no se solicita (regla 2) ni se autoriza (regla 3); sí se cancela (regla 4).
 -- Requisitos: B1 (usuarios_tenant.activo), B2 (inc_relacion_en por relación), B3 y B4 (orden de liberación).
 -- Reversión: supabase/reversion/20261215000000_reversion_b6_vacaciones.sql
 -- =====================================================================
@@ -323,8 +326,9 @@ begin
     'derecho', v_der, 'usados', v_tom, 'programados', v_prog, 'solicitados', v_sol,
     'disponible', v_disp, 'disponible_tras_solicitudes', v_disp - v_sol, 'anticipo_pendiente', v_ant,
     'sin_base', v_base is null,
-    'puede_solicitar', not (v_base is null and si.id is null) and rl.estado <> 'anulada',
+    'puede_solicitar', not (v_base is null and si.id is null) and rl.estado = 'vigente',   -- regla 2: solo relaciones vigentes
     'bloqueo', case when rl.estado = 'anulada' then 'La relación laboral está anulada.'
+                    when rl.estado <> 'vigente' then 'La relación laboral está dada de baja: no se pueden solicitar vacaciones.'
                     when v_base is null and si.id is null then 'Falta la fecha de antigüedad o un saldo inicial.' end,
     'periodos', v_filas);
 end $$;
@@ -541,6 +545,9 @@ begin
     raise exception 'BeeHuman: sin permiso para solicitar vacaciones de esta persona.' using errcode = '42501';
   end if;
   if rl.estado = 'anulada' then raise exception 'BeeHuman: la relación laboral está anulada.'; end if;
+  if rl.estado <> 'vigente' then   -- regla 2
+    raise exception 'BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.';
+  end if;
   select array_agg(distinct x order by x) into v_dias from unnest(p_dias) x where x is not null;
   v_n := coalesce(cardinality(v_dias), 0);
   if v_n = 0 then raise exception 'BeeHuman: elige al menos un día.'; end if;
@@ -608,6 +615,9 @@ begin
   if s.estado <> 'solicitada' then raise exception 'BeeHuman: la solicitud ya está %.', s.estado; end if;
   select * into rl from public.relaciones_laborales where id = s.relacion_laboral_id;
   if rl.estado = 'anulada' then raise exception 'BeeHuman: la relación laboral está anulada.'; end if;
+  if rl.estado <> 'vigente' then   -- regla 3 (cancelar sigue permitido: regla 4)
+    raise exception 'BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial.';
+  end if;
 
   select coalesce(jsonb_agg(jsonb_build_object('fecha', c.fecha, 'codigo', c.codigo, 'hoja_id', c.hoja_id,
                                                'coordinador', c.coordinador, 'estado', c.estado, 'tipo', c.tipo) order by c.fecha), '[]')
@@ -730,6 +740,9 @@ begin
   select * into rl from public.relaciones_laborales where id = p_relacion and tenant_id = public.current_tenant_id();
   if rl.id is null then raise exception 'BeeHuman: relación laboral no encontrada.' using errcode = '42501'; end if;
   if rl.estado = 'anulada' then raise exception 'BeeHuman: la relación laboral está anulada.'; end if;
+  if rl.estado <> 'vigente' then   -- regla 1
+    raise exception 'BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial.';
+  end if;
   if p_fecha_corte is null then raise exception 'BeeHuman: indica la fecha de corte.'; end if;
   if p_fecha_corte > public.hoy_mx() then raise exception 'BeeHuman: la fecha de corte no puede ser futura.'; end if;
   if p_dias is null or p_dias < 0 or p_dias > 1000 then raise exception 'BeeHuman: los días deben ser un entero entre 0 y 1000.'; end if;

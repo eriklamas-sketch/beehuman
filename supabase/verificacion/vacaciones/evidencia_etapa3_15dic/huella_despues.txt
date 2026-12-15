@@ -1,0 +1,11 @@
+beehuman-pruebas (sflvpgkmtaxzogpgetxn) · 15-dic-2026 · DESPUÉS del ajuste (registrado como 20261215142401 b6_integridad_baja_solo_pruebas)
+huella_datos 1caff227e463880a10b0072c1eddd921 · 62 tablas · 4666 filas  → IDÉNTICA
+detalle: inc_celdas:9:028f6e46b44c relaciones_laborales:556:bb8f17350c22 vac_eventos:6:a608f49048c9 vac_saldos_iniciales:1:1c559703eef2 vac_solicitud_dias:12:cf8628cbe75e vac_solicitudes:3:6d06c75ce11a
+huella_esquema C=756:0bf560309959 F=203:a090dcf77b3c F4=4:49f5ef79e53e G=1049:f1ad8ae0077c I=166:f85e5c75145b K=466:0a55c80c2473 M=42:582a7d7491db P=97:41b1d4d0ec00 R=150:3e02c60bae58 S=1:b5c96618a50b T=121:0c4b2a2469db
+  cambian solo F4 (las 4 funciones) y M (+1 registro de migración); todo lo demás idéntico
+F4 (md5 = migración corregida, igual que en local):
+ vac__saldo(uuid,uuid) 04795a41680596ab5147c6e291389013 {postgres=X/postgres} secdef=true search_path=""
+ vac_autorizar(uuid,boolean,text) 1eaa6b59989481e094966e3d067b5572 {postgres=X/postgres,authenticated=X/postgres} secdef=true
+ vac_capturar_saldo_inicial(uuid,date,integer,text) 07225ab29635ae68661dd240c24a361b {postgres=X/postgres,authenticated=X/postgres} secdef=true
+ vac_solicitar(uuid,date[],text,boolean,text) a0b4b198dd3a42e6c664dc1a6003adb8 {postgres=X/postgres,authenticated=X/postgres} secdef=true
+auth.users 12 · storage.objects 4 · funciones vac* 23 · API authenticated 13 · vac* con anon/service_role 0 · migraciones 42

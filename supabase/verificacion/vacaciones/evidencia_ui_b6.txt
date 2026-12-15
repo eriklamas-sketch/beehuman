@@ -5,30 +5,38 @@ OK    U1 Disponible en la ficha = base (3 años: 12 + 14 + 16 = 42)  [42]
 OK    U1 Tabla por periodo: años 1–3 con 12, 14 y 16 días y total  [[['Aniversario', '1', '14 dic 2024', '12', '0', '0', '12'], ['Aniversario', '2', '14 dic 2025', '14', '0', '0', '14'], ['Aniversario', '3', '14 dic 2026', '16', '0', '0', '16'], ['Total', '42', '0', '0', '42']]]
 OK    U1 Antigüedad y próximo aniversario  [CONSTRUCTORA ALTIPLANO DEMO · Antigüedad desde 14 dic 2023 · 3 años cumplidos · próximo aniversario 14 dic 2027 (sumará ]
 OK    U1 Texto del próximo aniversario: «sumará 18 días»  [cumplidos · próximo aniversario 14 dic 2027 (sumará 18 días)]
+OK    U12 «Capturar saldo inicial» resaltado (amarillo)
+OK    U12 La relación anterior (baja) va plegada y sin «Capturar saldo inicial»; solo la vigente lo permite
+OK    U12 Resumen en lenguaje claro  [Tiene 42 días de vacaciones disponibles.]
 OK    U2 CESAR (7 meses) sin derechos: 0
 OK    U2 Sin motivo la pantalla lo pide  [Escribe el motivo.]
-OK    U2 Saldo inicial guardado: disponible 6  [Saldo inicial guardado.]
-OK    U2 El historial registra el saldo inicial y quién  [Saldo inicial · 14 dic 2026, 6:20 p.m. · nomina@demo.invalid (Nómina) · 6 día(s) al 14 nov 2026: Días pendientes del sistema anterior]
+OK    U2 Saldo inicial guardado: disponible 6  [Saldo inicial guardado. Su saldo ya incluye esos días.]
+OK    U2 El historial registra el saldo inicial y quién  [Saldo inicial · 14 dic 2026, 7:12 p.m. · nomina@demo.invalid (Nómina) · 6 día(s) al 14 nov 2026: Días pendientes del sistema anterior]
 OK    U2 Evento saldo_inicial en la base con actor
 OK    U1–U2 Nómina sin errores de JavaScript  [[]]
 OK    U9 El Coordinador no tiene pestaña «Vacaciones»
 OK    U3 El coordinador ve el disponible de su colaboradora (42)
 OK    U3 Sin tabla de saldo inicial ni captura para el coordinador
+OK    U12 Sin botón «Ver días»
+OK    U12 «Hasta» arranca en la fecha de «Desde»  [2027-01-04]
 OK    U3 Propone 5 laborables de 7 días (sin sábado ni domingo)  [['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08']]
 OK    U3 El coordinador no tiene opción de anticipo
+OK    U12 La relación de baja no se ofrece para solicitar (sin selector de empresa)
 OK    U3 Solicitud creada: 4 días (festivo desmarcado), por el coordinador
 OK    U3 La ve «Por autorizar», sin «Autorizar» y con «Retirar»
-OK    U8 El coordinador ve que rebasa el disponible y que el anticipo es con Nómina  [La solicitud rebasa el disponible. Para un anticipo, pídelo a Nómina.]
+OK    U8 El coordinador ve que rebasa el disponible y que el anticipo es con Nómina  [Pide menos días o habla con Nómina: solo Nómina puede autorizar días por adelantado (anticipo).]
 OK    U8 La base rechaza la solicitud que rebasa (no se crea)  [la solicitud (45 días) rebasa el disponible (38 días). Para un anticipo, pídelo a Nómina.]
 OK    U3 Coordinador sin errores de JavaScript  [[]]
+OK    U12 La pestaña «Vacaciones» muestra 1 por autorizar  [1]
 OK    U4 «Por autorizar» muestra la solicitud con la persona
-OK    U4 Mensaje: autorizadas y «la V se precarga al abrir la hoja»  [Vacaciones autorizadas. La «V» se precarga cuando el coordinador abra su hoja (4 ene, 5 ene, 7 ene, 8 ene).]
+OK    U4 Mensaje claro: autorizadas y se marcarán como vacaciones (V) en la hoja de asistencia  [Listo, las vacaciones quedaron autorizadas y ya se descontaron del saldo. Cuando el coordinador abra su hoja de asistencia, esos días ya aparecerán marcados como vacaciones (V): 4 ene, 5 ene, 7 ene, 8 ene.]
+OK    U12 Tras autorizar, la pestaña ya no muestra pendientes
 OK    Aceptación: Nómina autoriza y el saldo baja (42 → 38)
 OK    U4 «Próximas» la muestra con el periodo de origen  [ADELA PALACIOS GALVAN BEH-000011 · CONSTRUCTORA ALTIPLANO DEMO
 4 ene 2027 → 8 ene 2027 · 4 días (4 ene, 5 ene, 7 ene, 8 ene)
 Autorizada
 Nota: Viaje familiar
-Sal]
+Se ]
 OK    U7 Rechazar sin motivo: la pantalla lo pide
 OK    U7 Rechazada con motivo
 OK    U7 El historial de la vista muestra el rechazo y su motivo
@@ -42,9 +50,7 @@ OK    U5 La hoja muestra 4 «V·» con ayuda «De vacaciones autorizadas»  [['V
 OK    U5 La «V» de vacaciones no se puede cambiar (sin selector)
 OK    U5 En la base: 4 celdas «V» de origen vacaciones
 OK    U5 Coordinador sin errores de JavaScript  [[]]
-OK    U6 Historial: solicitó el coordinador, autorizó Nómina, «V» precargada  [«V» precargada al abrir la hoja · 14 dic 2026, 6:20 p.m. · coordinador@demo.invalid (Coordinador) · 4 ene, 5 ene, 7 ene, 8 ene
-Autorización · 14 dic 2026, 6:20 p.m. · nomina@demo.invalid (Nómina)
-Solicitud · 14 dic 2026, 6:20 p.m. · coordinador@demo.invalid (Coordinador) · 4 ene, 5 ene, 7 ene, 8 ene]
+OK    U6 Historial: solicitó el coordinador, autorizó Nómina, marcada como vacaciones al abrir la hoja  [Marcada como vacaciones (V) al abrir la hoja de asistencia · 14 dic 2026, 7:13 p.m. · coordinador@demo.invalid (Coordinador) · 4 ene, 5 ene, 7 ene, 8 eneAutorización · 14 dic 2026, 7:13 p.m. · nomina@demo.invalid (Nómina)Solicitud · 14 dic 2026, 7:12 p.m. · coordinador@demo.invalid (Coordinador) · 4]
 OK    U7 Cancelar autorizada sin motivo: la pantalla lo pide
 OK    U7 Cancelada: restituye (42) y retira la «V» de la hoja abierta
 OK    U6–U7 Administrador sin errores de JavaScript  [[]]
@@ -62,4 +68,4 @@ OK    U11 Interruptor apagado (Nómina): sin pestaña ni módulo
 OK    U11 Interruptor apagado: sin apartado en la ficha
 OK    U11 Sin errores de JavaScript con el interruptor apagado  [[]]
 OK    U11 Interruptor apagado (Coordinador): «Mi equipo» sin columna de vacaciones
-RESUMEN UI B6: 56 OK / 0 FALLA
+RESUMEN UI B6: 64 OK / 0 FALLA

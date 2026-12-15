@@ -515,9 +515,19 @@ body:not(.expediente-activo) #card-documentos,
 body:not(.rol-administrador) #card-documentos,
 body:not(.expediente-activo) .catnav-item[data-catnav="documentos"],
 body:not(.rol-administrador) .catnav-item[data-catnav="documentos"],
+body:not(.vacaciones-activo) [data-tab="vacaciones"],
+body:not(.vacaciones-activo) [data-detail-tab="vacaciones"],
+body.rol-consulta nav.tabs button[data-tab="vacaciones"],
+body.rol-consulta #panel-vacaciones,
+body.rol-consulta [data-detail-tab="vacaciones"],
 body.rol-coordinador .global-search,
 body.rol-coordinador .company-switch,
 body.rol-coordinador .sidebar-bottom > button:first-of-type { display:none !important; }
+/* Cierre B6: la regla de las pestañas de la ficha (#modal-overlay … nav.detail-tabs button{display:flex!important}) es más
+   específica que la lista anterior; el apartado «Vacaciones» se oculta con la misma especificidad. */
+body:not(.vacaciones-activo) #modal-overlay .detail-modal nav.detail-tabs button[data-detail-tab="vacaciones"],
+body.rol-consulta #modal-overlay .detail-modal nav.detail-tabs button[data-detail-tab="vacaciones"],
+body.rol-coordinador #modal-overlay .detail-modal nav.detail-tabs button[data-detail-tab="vacaciones"] { display:none !important; }
 #panel-equipo .filters label.check-inline { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text-secondary); margin:0; }
 #panel-equipo .filters label.check-inline input { width:auto; min-height:0; }
 body.rol-consulta #conn-status:empty, body.rol-coordinador #conn-status:empty { display:none; }
@@ -1704,6 +1714,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button data-tab="catalogos"><span class="nav-icon">◉</span>Catálogos <span class="nav-chevron">›</span></button>
         <button data-tab="equipo"><span class="nav-icon">♧</span>Mi equipo</button>
         <button data-tab="incidencias"><span class="nav-icon">◷</span>Incidencias</button>
+        <button data-tab="vacaciones"><span class="nav-icon">☀</span>Vacaciones</button>
         <button data-tab="idse"><span class="nav-icon">⇪</span>IDSE</button>
         <button data-tab="usuarios"><span class="nav-icon">⚿</span>Usuarios</button>
       </nav>
@@ -1923,6 +1934,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
   </section>
 
   <section class="panel" id="panel-expedientes"><div id="expd-raiz"></div></section>
+  <section class="panel" id="panel-vacaciones"><div id="vac-raiz"></div></section>
 
   <section class="panel" id="panel-lista">
     <div class="card per-card">
@@ -2400,6 +2412,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button type="button" data-detail-tab="movimientos" onclick="cambiarSeccionDetalle('movimientos')"><span>07</span>Movimientos</button>
         <button type="button" data-detail-tab="historia" onclick="cambiarSeccionDetalle('historia')"><span>08</span>Historia laboral</button>
         <button type="button" data-detail-tab="expediente" onclick="cambiarSeccionDetalle('expediente')"><span>09</span>Expediente</button>
+        <button type="button" data-detail-tab="vacaciones" onclick="cambiarSeccionDetalle('vacaciones')"><span>10</span>Vacaciones</button>
       </nav>
 
       <section class="detail-section active" data-detail-section="personal"><h3>Datos personales</h3>
@@ -2555,6 +2568,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
 
       </section><section class="detail-section" data-detail-section="historia"><div id="hl-raiz"></div>
       </section><section class="detail-section" data-detail-section="expediente"><div id="exp-raiz"></div>
+      </section><section class="detail-section" data-detail-section="vacaciones"><div id="vacf-raiz"></div>
       </section><section class="detail-section" data-detail-section="movimientos"><h3>Movimientos</h3>
       <p class="hint" id="d-historial-alcance" style="margin:0 0 10px;">Línea de tiempo de la ficha: cada cambio con su fecha efectiva (puesto, proyecto, área, departamento, centro de costo, localidad, jefe y coordinador) o su fecha de registro (los demás datos), quién lo hizo y el motivo. Los ingresos, bajas, salario, esquemas de pago y movimientos IMSS se consultan en <a href="#" onclick="cambiarSeccionDetalle('historia');return false;">Historia laboral</a>; los envíos al IMSS, en la bandeja IDSE.</p>
       <div id="d-historial">
@@ -2600,6 +2614,9 @@ const FECHA_EFECTIVA_ACTIVA = true;
 const EXPEDIENTE_ACTIVO = true;
 // B4 (Pendientes y vencimientos de documentos): requiere B3 y la migración 20261212000000 (función doc_pendientes).
 const PENDIENTES_DOC_ACTIVO = true;
+// Cierre B6 (Vacaciones): requiere la migración 20261215000000 (tablas y funciones vac_*). Antes de publicar en producción
+// debe quedar en false hasta aplicar allí la migración.
+const VACACIONES_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 const RETORNO_RECUPERACION = (function(){
@@ -4990,6 +5007,7 @@ async function abrirDetalle(id, seccionInicial = 'personal'){
   detalleEstadoBase = estadoCampos(camposDetalle()); // UX: punto de comparación para avisar de cambios sin guardar
   if (window.BH_laboral) BH_laboral.alAbrirDetalle(p); // Etapa 1: historia laboral y bloqueo de campos controlados
   if (window.BH_expediente) BH_expediente.alAbrirDetalle(p); // B3: expediente documental (Administrador y Nómina)
+  if (window.BH_vacaciones) BH_vacaciones.alAbrirDetalle(p); // Cierre B6: vacaciones (Administrador y Nómina)
   pintarAvisoNumeroInterno('d', null);
   revisarNumeroInterno('d'); // V2.0 M1: aviso informativo si el número se repite fuera de su RP
 
@@ -7956,8 +7974,8 @@ function renderMiEquipo(){
   const celda = v => `<td>${escapeHtml(v || '—')}</td>`;
   cont.innerHTML = `<p class="hint">${vigentes} persona(s) vigente(s)${bajas ? ' · ' + bajas + ' en baja' : ''}.</p>` +
     (filas.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>ID</th><th>Nombre</th><th>Puesto</th><th>Área</th><th>Departamento</th><th>Proyecto</th><th>Localidad</th><th>Teléfono</th><th>Estatus</th><th>Asignado desde</th></tr></thead>
-      <tbody>${filas.map(p => `<tr>${celda(p.empleado_id)}${celda(p.nombre_completo)}${celda(p.puesto)}${celda(p.area)}${celda(p.departamento)}${celda(p.proyecto)}${celda(p.localidad)}${celda(p.telefono_celular)}<td><span class="pill">${escapeHtml(estatusPersona(p))}</span></td>${celda(p.fecha_asignacion)}</tr>`).join('')}</tbody>
+      <thead><tr><th>ID</th><th>Nombre</th>${VACACIONES_ACTIVO ? '<th>Vacaciones</th>' : ''}<th>Puesto</th><th>Área</th><th>Departamento</th><th>Proyecto</th><th>Localidad</th><th>Teléfono</th><th>Estatus</th><th>Asignado desde</th></tr></thead>
+      <tbody>${filas.map(p => `<tr>${celda(p.empleado_id)}${celda(p.nombre_completo)}${VACACIONES_ACTIVO ? `<td><button type="button" class="vac-b vac-equipo-btn" data-vac-persona="${escapeHtml(p.id)}" data-vac-nombre="${escapeHtml(p.nombre_completo)}">Vacaciones</button></td>` : ''}${celda(p.puesto)}${celda(p.area)}${celda(p.departamento)}${celda(p.proyecto)}${celda(p.localidad)}${celda(p.telefono_celular)}<td><span class="pill">${escapeHtml(estatusPersona(p))}</span></td>${celda(p.fecha_asignacion)}</tr>`).join('')}</tbody>
     </table></div>` : `<div class="empty">${bajas && !conBajas && !q ? 'Todo tu equipo está en baja. Marca «Incluir bajas» para verlo.' : 'Sin coincidencias con la búsqueda.'}</div>`);
 }
 document.getElementById('buscar-equipo').addEventListener('input', renderMiEquipo);
@@ -7994,6 +8012,11 @@ if (EXPEDIENTE_ACTIVO) {
 if (EXPEDIENTE_ACTIVO && PENDIENTES_DOC_ACTIVO) {
   document.body.classList.add('pendientes-doc-activo');
   const s7 = document.createElement('script'); s7.src = 'expedientes.js'; document.body.appendChild(s7);
+}
+// Cierre B6: vacaciones (ficha, menú «Vacaciones» y «Mi equipo»).
+if (VACACIONES_ACTIVO) {
+  document.body.classList.add('vacaciones-activo');
+  const s8 = document.createElement('script'); s8.src = 'vacaciones.js'; document.body.appendChild(s8);
 }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {

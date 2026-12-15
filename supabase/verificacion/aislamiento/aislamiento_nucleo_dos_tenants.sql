@@ -2,6 +2,7 @@
 -- BeeHuman · Prueba de aislamiento entre empresas cliente (tenants) en las 29 tablas del NÚCLEO
 -- (B1, 1-dic-2026: se agrega usuarios_eventos, historial de accesos; antes eran 28)
 -- (B3, 3-dic-2026: con el expediente aplicado se agregan sus 9 tablas → 35 + tenants + 2 catálogos)
+-- (Cierre B6, 15-dic-2026: con vacaciones aplicadas se agregan sus 4 tablas vac_* → 39)
 -- (todas las tablas de public que no son inc_* ni cred_*; esas 20 las cubre p67_dos_tenants.sql).
 --
 -- QUÉ HACE
@@ -46,6 +47,7 @@ declare
   cmb uuid[] := array[null,null]::uuid[]; cpt uuid[] := array[null,null]::uuid[];
   alm uuid[] := array[null,null]::uuid[]; tip uuid[] := array[null,null]::uuid[]; doc uuid[] := array[null,null]::uuid[];
   ver uuid[] := array[null,null]::uuid[]; con_b3 boolean := to_regclass('public.documentos') is not null; esperadas int;
+  con_b6 boolean := to_regclass('public.vac_solicitudes') is not null; vsol uuid[] := array[null,null]::uuid[];
   nu bigint; nd bigint;
   i int; j int; k int; u uuid; propio uuid; ajeno uuid; tb record; n bigint; antes bigint; despues bigint;
   res text := ''; pasa int := 0; falla int := 0; nc int := 0;
@@ -62,7 +64,7 @@ begin
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
      and c.relname not like 'inc\_%' and c.relname not like 'cred\_%'
      and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name=c.relname and k.column_name='tenant_id');
-  esperadas := case when con_b3 then 35 else 26 end;   -- B3 (expediente) agrega 9 tablas
+  esperadas := case when con_b3 then 35 else 26 end + case when con_b6 then 4 else 0 end;   -- B3 agrega 9 tablas; B6, 4
   if coalesce(array_length(tablas_tenant,1),0) <> esperadas then
     raise exception 'BEEHUMAN_AISLAMIENTO_ABORTADO: se esperaban % tablas del núcleo con tenant_id y hay %: %', esperadas, array_length(tablas_tenant,1), tablas_tenant;
   end if;
@@ -114,6 +116,13 @@ begin
       execute format('insert into public.documento_ubicaciones (tenant_id, version_id, almacen_id, proveedor, clave) values (%L, %L, %L, ''beehuman'', %L)', ts[i], ver[i], alm[i], ts[i] || '/zz/ais/v1.pdf');
       execute format('insert into public.documento_eventos (tenant_id, documento_id, personal_id, accion) values (%L, %L, %L, ''crear'')', ts[i], doc[i], per[i]);
       execute format('insert into public.config_eventos (tenant_id, entidad, accion) values (%L, ''doc_tipo'', ''crear'')', ts[i]);
+    end if;
+    if con_b6 then   -- B6: una fila por tabla de vacaciones
+      vsol[i] := gen_random_uuid();
+      execute format('insert into public.vac_saldos_iniciales (tenant_id, relacion_laboral_id, personal_id, fecha_corte, dias, motivo) values (%L, %L, %L, date ''2026-06-01'', 5, ''ZZ_AIS'')', ts[i], rel[i], per[i]);
+      execute format('insert into public.vac_solicitudes (id, tenant_id, personal_id, relacion_laboral_id, empresa_id, dias, fecha_inicio, fecha_fin) values (%L, %L, %L, %L, %L, 1, date ''2026-07-01'', date ''2026-07-01'')', vsol[i], ts[i], per[i], rel[i], emp[i]);
+      execute format('insert into public.vac_solicitud_dias (tenant_id, solicitud_id, personal_id, fecha) values (%L, %L, %L, date ''2026-07-01'')', ts[i], vsol[i], per[i]);
+      execute format('insert into public.vac_eventos (tenant_id, solicitud_id, personal_id, accion) values (%L, %L, %L, ''solicitar'')', ts[i], vsol[i], per[i]);
     end if;
     for j in 1..4 loop
       u := us[(i-1)*4 + j];

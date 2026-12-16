@@ -50,7 +50,7 @@ const deps: Deps = {
       psql(`insert into auth.users (id, email, invited_at) values (${lit(id)}, ${lit(email)}, now())`);
     }
     if (!id) return { error: 'user_not_found' };
-    return { userId: id, enlace: `https://local.invalid/auth/v1/verify?type=${tipo}&token=${crypto.randomBytes(8).toString('hex')}` };
+    return { userId: id, enlace: `https://local.invalid/auth/v1/verify?type=${tipo}&token=${crypto.randomBytes(8).toString('hex')}`, tokenHash: crypto.randomBytes(28).toString('hex') };
   },
   async invitarPorCorreo(email) { const r = await this.generarEnlace('invite', email); return { userId: r.userId, error: r.error }; },
   async recuperarPorCorreo() { return {}; },

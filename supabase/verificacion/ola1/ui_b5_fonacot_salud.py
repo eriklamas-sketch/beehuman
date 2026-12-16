@@ -266,6 +266,10 @@ marca = "    // La ficha ya no muestra «Restricciones de salud»: no se envía,
 ok(fuente.count(marca) == 1, 'Control: se localizó el punto exacto del objeto que envía la ficha')
 mutante = os.path.join(OUT, 'index_mutante_control.html')
 open(mutante, 'w', encoding='utf-8').write(fuente.replace(marca, marca + "    restricciones_salud: '',\n"))
+# B9: supabase-js se aloja en vendor/ junto a index.html; la copia necesita la misma carpeta al lado.
+import shutil
+if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(HTML)), 'vendor')):
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(HTML)), 'vendor'), os.path.join(OUT, 'vendor'), dirs_exist_ok=True)
 salud_m, tel_m, tel2, cuerpo_m, err_m, _, _ = correr(mutante, 'control')
 ok(tel_m == tel2 and cuerpo_m is not None and 'restricciones_salud' in cuerpo_m, 'Control: la copia mutante sí guardó y sí envió restricciones_salud')
 ok(salud_m != VALOR, 'Control: con la mutación la prueba DETECTA la pérdida del dato (H4 fallaría)', repr(salud_m))

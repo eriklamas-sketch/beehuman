@@ -4,7 +4,7 @@
 // Variables (las inyecta Supabase; nunca se escriben en el código):
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 // Despliegue: con verificación de JWT activada (valor por omisión). NO desplegar sin autorización expresa.
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0';   // B9: versión exacta (antes jsr «@2»)
 import { manejar, BUCKET, MAX_BYTES, type Deps } from './logica.ts';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;

@@ -1,7 +1,7 @@
 // BeeHuman · Edge Function «admin-usuarios» (B1 Usuarios y accesos)
 // Conecta la lógica (logica.ts) con Supabase. La llave de servicio la inyecta Supabase en el entorno de la
 // función (SUPABASE_SERVICE_ROLE_KEY); nunca está en el repositorio ni en el navegador.
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0';   // B9: versión exacta (antes jsr «@2»)
 import { manejar, type Deps } from './logica.ts';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -30,7 +30,7 @@ const deps: Deps = {
   async generarEnlace(tipo, email, redirectTo) {
     const { data, error } = await admin.auth.admin.generateLink({ type: tipo, email, options: redirectTo ? { redirectTo } : undefined } as any);
     if (error) return { error: error.code || error.message };
-    return { userId: data.user?.id, enlace: data.properties?.action_link };
+    return { userId: data.user?.id, enlace: data.properties?.action_link, tokenHash: data.properties?.hashed_token };
   },
   async invitarPorCorreo(email, redirectTo) {
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, redirectTo ? { redirectTo } : undefined);

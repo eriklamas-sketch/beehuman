@@ -7,7 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// B9: la app carga sus archivos con rutas relativas a /app/. Vercel también sirve la app en «/app» (sin diagonal),
+// donde esas rutas apuntarían a la raíz del sitio y no cargarían. Se corrige la dirección antes de cargar nada.
+if (location.pathname === '/app') location.replace('/app/' + location.search + location.hash);
+</script>
+<!-- B9: supabase-js 2.119.0 alojado con la app (antes: jsdelivr «@2» sin versión fija ni integridad).
+     Origen, huellas y cómo actualizarlo: vendor/LEEME.md. -->
+<script src="vendor/supabase-js-2.119.0.js"></script>
 <style>
   :root {
     --bg:#F7F6F1;--surface:#FFFFFF;--surface-2:#F5F3EC;--text:#11151A;--text-secondary:#59636C;
@@ -1685,6 +1692,13 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       <button type="submit" class="primary" id="btn-nueva-pass">Guardar contraseña</button>
       <div class="toast" id="toast-nueva-pass"></div>
     </form>
+    <!-- B9 · D16: el enlace se usa solo al pulsar «Continuar». Así los filtros de correo que abren los enlaces por
+         adelantado no lo gastan. -->
+    <form id="form-continuar" style="display:none" novalidate>
+      <button type="submit" class="primary" id="btn-continuar">Continuar</button>
+      <p class="hint" style="margin-top:10px">Por seguridad, tu enlace se usa solo cuando pulsas «Continuar».</p>
+      <div class="toast" id="toast-continuar"></div>
+    </form>
     <div class="login-pie"><p>Gestión de personal, simplificada.</p><p>© 2026 BeeHuman. Todos los derechos reservados.</p></div>
   </div>
 
@@ -2602,7 +2616,20 @@ const EXPEDIENTE_ACTIVO = true;
 const PENDIENTES_DOC_ACTIVO = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
+// B9 · D16: enlaces nuevos con «token_hash» (los arma la Edge Function admin-usuarios; también sirven para las plantillas
+// de correo de Auth si se configuran así). Abrir la página NO usa el enlace: se canjea solo al pulsar «Continuar»
+// (verifyOtp). Se acepta en el fragmento (#, no llega al servidor) o en la consulta (?), como en la documentación de Supabase.
+const ENLACE_CONTINUAR = (function(){
+  try {
+    const h = new URLSearchParams((location.hash || '').replace(/^#/, '')), q = new URLSearchParams(location.search || '');
+    const th = h.get('token_hash') || q.get('token_hash'), tipo = h.get('type') || q.get('type');
+    if (th && /^[A-Za-z0-9_-]{10,200}$/.test(th) && (tipo === 'invite' || tipo === 'recovery'))
+      return { token_hash: th, type: tipo, bienvenida: tipo === 'invite' || q.get('bienvenida') === '1' };
+  } catch (e) {}
+  return null;
+})();
 const RETORNO_RECUPERACION = (function(){
+  if (ENLACE_CONTINUAR) return 'continuar';
   try {
     const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
     if (h.get('type') === 'recovery' && h.get('access_token')) {
@@ -7732,15 +7759,50 @@ function toastLogin(id, tipo, texto){
 function vistaLogin(cual){
   const titulos = { login: ['Iniciar sesión', 'Acceso restringido — solo personal autorizado.'],
                     recuperar: ['Recuperar contraseña', 'Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña.'],
-                    nueva: ['Nueva contraseña', 'Crea la contraseña con la que entrarás a BeeHuman.'] };
+                    nueva: ['Nueva contraseña', 'Crea la contraseña con la que entrarás a BeeHuman.'],
+                    continuar: ['Restablecer contraseña', 'Pulsa «Continuar» para crear una nueva contraseña.'] };
   document.getElementById('form-login').style.display = cual === 'login' ? '' : 'none';
   document.getElementById('form-recuperar').style.display = cual === 'recuperar' ? '' : 'none';
   document.getElementById('form-nueva-pass').style.display = cual === 'nueva' ? '' : 'none';
+  document.getElementById('form-continuar').style.display = cual === 'continuar' ? '' : 'none';
   ocultarPassNueva();
   document.getElementById('login-titulo').textContent = titulos[cual][0];
   document.getElementById('login-subtitulo').textContent = titulos[cual][1];
-  ['toast-login', 'toast-recuperar', 'toast-nueva-pass'].forEach(id => toastLogin(id, '', ''));
+  ['toast-login', 'toast-recuperar', 'toast-nueva-pass', 'toast-continuar'].forEach(id => toastLogin(id, '', ''));
 }
+// Textos de bienvenida para quien llega por una invitación (no por «¿Olvidaste tu contraseña?»).
+function textosBienvenida(paso){
+  document.getElementById('login-titulo').textContent = 'Bienvenido a BeeHuman';
+  document.getElementById('login-subtitulo').textContent = paso === 'continuar'
+    ? 'Pulsa «Continuar» para crear la contraseña con la que entrarás.'
+    : 'Crea la contraseña con la que entrarás. Debe tener al menos 8 caracteres.';
+}
+// B9 · D16: aquí, y solo aquí, se usa el enlace.
+document.getElementById('form-continuar').addEventListener('submit', async function(e){
+  e.preventDefault();
+  if (!ENLACE_CONTINUAR) return;
+  const btn = document.getElementById('btn-continuar');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  let r;
+  try { r = await sb.auth.verifyOtp({ token_hash: ENLACE_CONTINUAR.token_hash, type: ENLACE_CONTINUAR.type }); }
+  catch (ex) { r = { data: null, error: { status: 0 } }; }
+  const sesion = r && r.data && r.data.session;
+  if (r.error || !sesion) {
+    btn.disabled = false;
+    const st = r.error && r.error.status;
+    if (st === 0 || st === undefined || st >= 500) { toastLogin('toast-continuar', 'err', 'No se pudo conectar. Revisa tu conexión e intenta de nuevo.'); return; }
+    vistaLogin('recuperar');
+    toastLogin('toast-recuperar', 'err', 'El enlace venció o ya se usó. Solicita uno nuevo aquí; si era una invitación, pide al administrador que te la reenvíe.');
+    return;
+  }
+  // Igual que el flujo anterior: si se abandona sin guardar, la sesión del enlace no abre la aplicación después.
+  try { localStorage.setItem('bh_recuperacion_pendiente', '1'); } catch (ex) {}
+  btn.disabled = false;
+  vistaLogin('nueva');
+  if (ENLACE_CONTINUAR.bienvenida) textosBienvenida('nueva');
+  document.getElementById('nueva-pass').focus();
+});
 const MSG_RECUPERACION_ENVIADA = 'Si el correo está registrado, te enviamos un enlace para crear una nueva contraseña. Revisa tu bandeja de entrada y la carpeta de correo no deseado. El enlace vence en una hora.';
 document.getElementById('login-olvide').addEventListener('click', function(){
   vistaLogin('recuperar');
@@ -7813,6 +7875,14 @@ document.getElementById('form-login').addEventListener('submit', async function(
 });
 
 (async function init(){
+  if (RETORNO_RECUPERACION === 'continuar') {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}   // el token sale de la barra de direcciones
+    mostrarLogin();
+    vistaLogin('continuar');
+    if (ENLACE_CONTINUAR.bienvenida) textosBienvenida('continuar');
+    document.getElementById('btn-continuar').focus();
+    return;
+  }
   if (RETORNO_RECUPERACION) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // sin tokens en la barra de direcciones
     mostrarLogin();

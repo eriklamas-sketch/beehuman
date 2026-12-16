@@ -17,8 +17,8 @@ export type ErrorBase = { code?: string; message?: string } | null;
 export interface Deps {
   getUser(jwt: string): Promise<{ id: string } | null>;
   rpc(actor: string, accion: string, datos: Record<string, unknown>): Promise<{ data: any; error: ErrorBase }>;
-  // Devuelven el id del usuario de Auth y, si aplica, el enlace de un solo uso.
-  generarEnlace(tipo: 'invite' | 'recovery', email: string, redirectTo?: string): Promise<{ userId?: string; enlace?: string; error?: string }>;
+  // Devuelven el id del usuario de Auth y, si aplica, el enlace de un solo uso y su token (hashed_token de Auth).
+  generarEnlace(tipo: 'invite' | 'recovery', email: string, redirectTo?: string): Promise<{ userId?: string; enlace?: string; tokenHash?: string; error?: string }>;
   invitarPorCorreo(email: string, redirectTo?: string): Promise<{ userId?: string; error?: string }>;
   recuperarPorCorreo(email: string, redirectTo?: string): Promise<{ error?: string }>;
   bloquear(userId: string, bloqueado: boolean): Promise<{ error?: string }>;
@@ -89,6 +89,25 @@ function redireccion(r: unknown): string | undefined {
   return /^https:\/\/[^\s]+$/.test(r) || /^http:\/\/localhost(:\d+)?\//.test(r) ? r : undefined;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// B9 · D16 · Enlaces que los filtros de correo no gastan. El enlace de Auth (/auth/v1/verify) se consume con solo
+// abrirlo, y los filtros de correo corporativo lo abren por adelantado. En su lugar se entrega un enlace a la propia
+// app con el token en el fragmento (#, no llega a ningún servidor): la app muestra «Continuar» y canjea el token
+// (verifyOtp) solo cuando la persona lo pulsa. Solo para destinos de la app en la lista permitida; con cualquier otro
+// destino se conserva el enlace de Auth (comportamiento anterior), que además valida su propia lista de redirección.
+export const DESTINOS_APP: RegExp[] = [
+  /^https:\/\/beehuman-mocha\.vercel\.app\/app\/(\?[^#\s]*)?$/,                       // producción
+  /^https:\/\/beehuman-[a-z0-9-]+-beehuman\.vercel\.app\/app\/(\?[^#\s]*)?$/,          // vistas previas del equipo beehuman
+  /^https:\/\/(www\.)?beehuman\.com\.mx\/app\/(\?[^#\s]*)?$/,                          // dominio propio, cuando se conecte
+  /^http:\/\/localhost(:\d+)?\/app\/(\?[^#\s]*)?$/,                                    // pruebas locales
+];
+export function enlaceContinuar(redirectTo: string | undefined, tipo: 'invite' | 'recovery', tokenHash?: string, enlaceAuth?: string): string | undefined {
+  if (!redirectTo || !tokenHash || !/^[A-Za-z0-9_-]{10,200}$/.test(tokenHash)) return enlaceAuth;
+  if (!DESTINOS_APP.some((r) => r.test(redirectTo))) return enlaceAuth;
+  return `${redirectTo}#token_hash=${tokenHash}&type=${tipo}`;
+}
+// ---------------------------------------------------------------------------------------------------------------
+
 export async function manejar(jwt: string | null, cuerpo: any, deps: Deps): Promise<Resultado> {
   if (!jwt) return { status: 401, body: { error: 'Sesión no válida. Vuelve a iniciar sesión.' } };
   const actor = await deps.getUser(jwt);
@@ -119,7 +138,7 @@ export async function manejar(jwt: string | null, cuerpo: any, deps: Deps): Prom
       } else {
         const r = await deps.generarEnlace('invite', email, redirectTo);
         if (r.error || !r.userId) { deps.log('AUTH_ENLACE', r.error); if (esRechazoDeCorreo(r.error)) return { status: 400, body: { error: MENSAJE_AUTH_CORREO, campo: 'email' } }; return { status: 502, body: { error: 'No se pudo generar el enlace de invitación.' } }; }
-        userId = r.userId; enlace = r.enlace;
+        userId = r.userId; enlace = enlaceContinuar(redirectTo, 'invite', r.tokenHash, r.enlace);
       }
       creado = true;
     } else {
@@ -130,7 +149,7 @@ export async function manejar(jwt: string | null, cuerpo: any, deps: Deps): Prom
       } else {
         const r = await deps.generarEnlace('recovery', email, redirectTo);
         if (r.error) { deps.log('AUTH_ENLACE', r.error); return { status: 502, body: { error: 'No se pudo generar el enlace de invitación.' } }; }
-        enlace = r.enlace;
+        enlace = enlaceContinuar(redirectTo, 'recovery', r.tokenHash, r.enlace);
       }
     }
     const reg = await deps.rpc(actor.id, 'registrar_invitacion', { ...datos, user_id: userId });
@@ -155,7 +174,7 @@ export async function manejar(jwt: string | null, cuerpo: any, deps: Deps): Prom
     }
     const e = await deps.generarEnlace('recovery', email, redirectTo);
     if (e.error) { deps.log('AUTH_ENLACE', e.error); return { status: 502, body: { error: 'No se pudo generar el enlace.' } }; }
-    return { status: 200, body: { usuario: r.data, enlace: e.enlace ?? null, enviado_por_correo: false } };
+    return { status: 200, body: { usuario: r.data, enlace: enlaceContinuar(redirectTo, 'recovery', e.tokenHash, e.enlace) ?? null, enviado_por_correo: false } };
   }
 
   if (accion === 'revocar') {

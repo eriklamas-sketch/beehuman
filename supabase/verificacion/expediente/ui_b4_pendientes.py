@@ -203,6 +203,9 @@ with sync_playwright() as pw:
     open(apagado, 'w', encoding='utf-8').write(src.replace('const PENDIENTES_DOC_ACTIVO = true;', 'const PENDIENTES_DOC_ACTIVO = false;'))
     for f in os.listdir(os.path.dirname(os.path.abspath(HTML))):
         if f.endswith('.js'): shutil.copy(os.path.join(os.path.dirname(os.path.abspath(HTML)), f), OUT)
+    # B9: supabase-js se aloja en vendor/ junto a index.html; la copia necesita la misma carpeta al lado.
+    if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(HTML)), 'vendor')):
+        shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(HTML)), 'vendor'), os.path.join(OUT, 'vendor'), dirs_exist_ok=True)
     cx, px = abrir(b, 'admin', html=apagado)
     px.evaluate("cambiarPestana('resumen'); cambiarVistaResumen('operacion')"); px.wait_for_timeout(1200)
     ok(not px.is_visible('nav.tabs button[data-tab="expedientes"]') and px.query_selector('#filtro-pendiente option[value="expediente"]') is None

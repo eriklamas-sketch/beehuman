@@ -2410,7 +2410,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button type="button" data-detail-tab="laboral" onclick="cambiarSeccionDetalle('laboral')"><span>03</span>Relación laboral</button>
         <button type="button" data-detail-tab="compensacion" onclick="cambiarSeccionDetalle('compensacion')"><span>04</span>Compensación</button>
         <button type="button" data-detail-tab="prestaciones" onclick="cambiarSeccionDetalle('prestaciones')"><span>05</span>Prestaciones y créditos</button>
-        <button type="button" data-detail-tab="contacto" onclick="cambiarSeccionDetalle('contacto')"><span>06</span>Contacto y emergencia</button>
+        <button type="button" data-detail-tab="contacto" onclick="cambiarSeccionDetalle('contacto')"><span>06</span>Contacto de emergencia</button>
         <button type="button" data-detail-tab="movimientos" onclick="cambiarSeccionDetalle('movimientos')"><span>07</span>Movimientos</button>
         <button type="button" data-detail-tab="historia" onclick="cambiarSeccionDetalle('historia')"><span>08</span>Historia laboral</button>
         <button type="button" data-detail-tab="expediente" onclick="cambiarSeccionDetalle('expediente')"><span>09</span>Expediente</button>
@@ -2447,6 +2447,40 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
           <p class="hint" id="d-cp-fiscal-err" style="display:none;color:var(--danger);margin:4px 0 0;font-size:12px;"></p>
         </div>
         <div></div>
+        <div></div>
+      </div>
+      <!-- R85: contacto y domicilio del propio colaborador (columnas existentes de personal). -->
+      <h4 style="margin:18px 0 8px;">Contacto del colaborador</h4>
+      <div class="grid3">
+        <div>
+          <label>Teléfono celular (opcional)</label>
+          <input id="d-tel-celular" type="tel" maxlength="20" inputmode="tel" placeholder="10 dígitos">
+          <p class="hint" id="d-tel-celular-err" style="display:none;color:var(--danger);margin:4px 0 0;font-size:12px;"></p>
+        </div>
+        <div>
+          <label>Teléfono de casa (opcional)</label>
+          <input id="d-tel-casa" type="tel" maxlength="20" inputmode="tel" placeholder="10 dígitos">
+          <p class="hint" id="d-tel-casa-err" style="display:none;color:var(--danger);margin:4px 0 0;font-size:12px;"></p>
+        </div>
+        <div>
+          <label>Correo personal (opcional)</label>
+          <input id="d-correo" type="email" maxlength="120" placeholder="nombre@correo.com">
+          <p class="hint" id="d-correo-err" style="display:none;color:var(--danger);margin:4px 0 0;font-size:12px;"></p>
+        </div>
+      </div>
+      <h4 style="margin:18px 0 8px;">Domicilio</h4>
+      <div class="grid3">
+        <div><label>Calle y número (opcional)</label><input id="d-calle" type="text" maxlength="120"></div>
+        <div><label>Colonia (opcional)</label><input id="d-colonia" type="text" maxlength="80"></div>
+        <div><label>Municipio o alcaldía (opcional)</label><input id="d-poblacion" type="text" maxlength="80"></div>
+      </div>
+      <div class="grid3">
+        <div>
+          <label>Código postal (opcional)</label>
+          <input id="d-cp" type="text" maxlength="5" inputmode="numeric" placeholder="Ej. 06600">
+          <p class="hint" id="d-cp-err" style="display:none;color:var(--danger);margin:4px 0 0;font-size:12px;"></p>
+        </div>
+        <div><label>Entidad federativa (opcional)</label><select id="d-entidad"></select></div>
         <div></div>
       </div>
 
@@ -2555,13 +2589,17 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       </div>
       <div id="cred-ficha"></div>
       </section><section class="detail-section" data-detail-section="contacto">
-      <h3>Contacto y emergencia</h3>
+      <h3>Contacto de emergencia</h3>
+      <p class="hint" style="margin:0 0 10px;">Persona a quien avisar en caso de emergencia. El teléfono, el correo y el domicilio del colaborador están en <a href="#" onclick="cambiarSeccionDetalle('personal');return false;">Datos personales</a>.</p>
       <div class="grid">
         <div>
-          <label>Contacto de emergencia</label>
+          <label>Nombre</label>
           <input id="d-emerg-nombre" placeholder="Nombre" style="margin-bottom:8px;">
+          <label>Teléfono</label>
           <input id="d-emerg-telefono" placeholder="Teléfono" style="margin-bottom:8px;">
+          <label>Parentesco</label>
           <input id="d-emerg-parentesco" placeholder="Parentesco" style="margin-bottom:8px;">
+          <label>Dirección</label>
           <input id="d-emerg-direccion" placeholder="Dirección">
         </div>
       </div>
@@ -5003,6 +5041,16 @@ async function abrirDetalle(id, seccionInicial = 'personal'){
   document.getElementById('d-emerg-telefono').value = p.contacto_emergencia_telefono||'';
   document.getElementById('d-emerg-parentesco').value = p.contacto_emergencia_parentesco||'';
   document.getElementById('d-emerg-direccion').value = p.contacto_emergencia_direccion||'';
+  // R85: contacto y domicilio del colaborador.
+  document.getElementById('d-tel-celular').value = p.telefono_celular||'';
+  document.getElementById('d-tel-casa').value = p.telefono_casa||'';
+  document.getElementById('d-correo').value = p.correo_electronico||'';
+  document.getElementById('d-calle').value = p.calle_numero||'';
+  document.getElementById('d-colonia').value = p.colonia||'';
+  document.getElementById('d-poblacion').value = p.poblacion||'';
+  document.getElementById('d-cp').value = p.codigo_postal||'';
+  fillSelectEstado(document.getElementById('d-entidad'), p.entidad_federativa||'');
+  ['d-tel-celular-err','d-tel-casa-err','d-correo-err','d-cp-err'].forEach(id => { document.getElementById(id).style.display = 'none'; });
 
   // El historial ya no se lista en pantalla (podía mostrar UUIDs de
   // empresa/área/etc.); se conserva íntegro en Supabase y se ofrece como
@@ -5441,6 +5489,48 @@ function validarNumeroRegistroPago(crudo, etiqueta, maximo){
   if (!(n > 0)) return { error: `${etiqueta}: debe ser mayor que cero.` };
   if (n > maximo) return { error: `${etiqueta}: el valor es demasiado grande.` };
   return { valor: v };
+}
+
+// R85: lee, normaliza y valida el contacto y el domicilio del colaborador en la
+// ficha. Devuelve { valores, error }: `valores` trae las 8 columnas existentes
+// de personal; un campo sin cambio conserva lo guardado tal cual (no se
+// re-valida un valor anterior). Muestra el error junto a cada campo.
+function validarContactoColaboradorDetalle(p){
+  const leer = id => (document.getElementById(id).value || '').replace(/\s+/g, ' ').trim();
+  const mostrar = (id, msg) => { const el = document.getElementById(id); el.textContent = msg || ''; el.style.display = msg ? 'block' : 'none'; };
+  const valores = {}; let error = false;
+  const tel = (id, campo, nombre) => {
+    const v = leer(id); const digitos = v.replace(/\D/g, '');
+    const guardado = String(p[campo] ?? '').replace(/\D/g, '');
+    mostrar(id + '-err', '');
+    if (digitos === guardado) { valores[campo] = p[campo] ?? null; return; }
+    if (!v) { valores[campo] = null; return; }
+    if (/[^\d\s()+.\-]/.test(v)) { mostrar(id + '-err', `${nombre}: usa solo números.`); error = true; return; }
+    const d = (digitos.length === 12 && digitos.startsWith('52')) ? digitos.slice(2) : digitos;
+    if (d.length !== 10) { mostrar(id + '-err', `${nombre}: debe tener 10 dígitos.`); error = true; return; }
+    valores[campo] = d;
+  };
+  tel('d-tel-celular', 'telefono_celular', 'Teléfono celular');
+  tel('d-tel-casa', 'telefono_casa', 'Teléfono de casa');
+  const correo = leer('d-correo').toLowerCase();
+  mostrar('d-correo-err', '');
+  if (correo === String(p.correo_electronico ?? '').trim().toLowerCase()) valores.correo_electronico = p.correo_electronico ?? null;
+  else if (!correo) valores.correo_electronico = null;
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) { mostrar('d-correo-err', 'Correo personal: revisa el formato (nombre@dominio.com).'); error = true; }
+  else valores.correo_electronico = correo;
+  const cp = leer('d-cp').replace(/\s/g, '');
+  mostrar('d-cp-err', '');
+  if (cp === String(p.codigo_postal ?? '').trim()) valores.codigo_postal = p.codigo_postal ?? null;
+  else if (!cp) valores.codigo_postal = null;
+  else if (!/^\d{5}$/.test(cp)) { mostrar('d-cp-err', 'Código postal: deben ser 5 dígitos.'); error = true; }
+  else valores.codigo_postal = cp;
+  [['d-calle', 'calle_numero'], ['d-colonia', 'colonia'], ['d-poblacion', 'poblacion']].forEach(([id, campo]) => {
+    const v = leer(id);
+    valores[campo] = v === String(p[campo] ?? '').replace(/\s+/g, ' ').trim() ? (p[campo] ?? null) : (v || null);
+  });
+  valores.entidad_federativa = document.getElementById('d-entidad').value || null;
+  if ((valores.entidad_federativa || '') === (p.entidad_federativa || '')) valores.entidad_federativa = p.entidad_federativa ?? null;
+  return { valores: error ? {} : valores, error };
 }
 
 // ¿Hay cambios sin guardar en RFC, CURP, NSS o CP fiscal? Misma comparación
@@ -5908,6 +5998,10 @@ async function guardarDetalleUnaVez(){
       cpFiscalParaGuardar = cpChk.valor;
     }
   }
+  // R85: contacto y domicilio del colaborador. Solo se validan si cambiaron,
+  // para no bloquear la ficha por un valor anterior capturado de otra forma.
+  const contactoR85 = validarContactoColaboradorDetalle(detalleActual);
+  if (contactoR85.error) huboErrorIdentidadDet = true;
   if (huboErrorIdentidadDet) {
     toast.textContent = 'Revisa los datos marcados en Datos personales; no se guardó ningún cambio.';
     toast.className = 'toast err'; toast.style.display = 'block';
@@ -5943,7 +6037,8 @@ async function guardarDetalleUnaVez(){
     contacto_emergencia_nombre: document.getElementById('d-emerg-nombre').value.trim(),
     contacto_emergencia_telefono: document.getElementById('d-emerg-telefono').value.trim(),
     contacto_emergencia_parentesco: document.getElementById('d-emerg-parentesco').value.trim(),
-    contacto_emergencia_direccion: document.getElementById('d-emerg-direccion').value.trim()
+    contacto_emergencia_direccion: document.getElementById('d-emerg-direccion').value.trim(),
+    ...contactoR85.valores
   };
 
   // Con Historia laboral: estos datos solo cambian desde la Historia laboral de

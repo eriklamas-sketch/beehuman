@@ -24,7 +24,10 @@
     fecha_baja: 'Fecha de baja', comentario_baja: 'Comentario de baja', subcontratacion: 'Subcontratación',
     contacto_emergencia_nombre: 'Contacto de emergencia', contacto_emergencia_telefono: 'Teléfono de emergencia',
     contacto_emergencia_parentesco: 'Parentesco del contacto', contacto_emergencia_direccion: 'Dirección del contacto',
-    telefono: 'Teléfono', email: 'Correo', fecha_nacimiento: 'Fecha de nacimiento', sexo: 'Sexo'
+    telefono: 'Teléfono', email: 'Correo', fecha_nacimiento: 'Fecha de nacimiento', sexo: 'Sexo',
+    telefono_celular: 'Teléfono celular', telefono_casa: 'Teléfono de casa', correo_electronico: 'Correo personal',
+    calle_numero: 'Calle y número', colonia: 'Colonia', poblacion: 'Municipio o alcaldía',
+    codigo_postal: 'Código postal', entidad_federativa: 'Entidad federativa'
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hoyIso = () => (typeof fechaLocalHoy === 'function' ? fechaLocalHoy()

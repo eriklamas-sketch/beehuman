@@ -1,0 +1,56 @@
+== Archivos (md5)
+343394217c309e27c492ba29f73a6942  pendiente/20261215000000_b6_vacaciones.sql
+c8d40c8c5cd258ce9676931239eddcaa  /tmp/b6_migracion_aprobada_5dfc17d.sql
+849189146f0d57e4443003ab79e97a11  ajustes_pruebas/20261215000000_b6_integridad_baja_solo_pruebas.sql
+484c1907bbc9d3d9f1c4326e55775862  verificacion/vacaciones/pruebas_vacaciones.sql
+== A. Base ib_a: B1–B4 + migración B6 corregida
+   aplicación (incluye verificación interna de permisos): código 0
+   funciones vac*: 23
+   suite: RESUMEN|PASA 85|FALLA 0
+   detalle C11:
+     B6|C11 regla 1: Administrador y Nómina no capturan saldo inicial en una relación de baja (sin registro)|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial.
+     B6|C11 regla 1: tampoco corrigen un saldo inicial que ya existía en una relación de baja (sigue en 3, sin evento)|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial.
+     B6|C11 regla 2: Administrador y Nómina no solicitan con días anteriores a la baja|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: ni con días posteriores a la baja|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: el Coordinador tampoco, para una relación de baja de su equipo; no se creó ninguna solicitud|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: el saldo de una relación de baja dice puede_solicitar = false con el motivo|PASA|false/La relación laboral está dada de baja: no se pueden solicitar vacaciones. / false/La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 relación vigente de la misma persona: captura, solicitud y autorización funcionan|PASA|ok|8c721e83-f314-4b60-aa8f-8fe9a61f9626|true
+     B6|C11 semilla reglas 3 y 4: 6 solicitudes con la relación vigente (4 pendientes, 2 autorizadas)|PASA|truetrue
+     B6|C11 regla 3: Administrador y Nómina no autorizan una solicitud cuya relación pasó a baja|PASA|ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial. / ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial.
+     B6|C11 regla 3: ni confirmando un anticipo|PASA|ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial. / ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial.
+     B6|C11 regla 3: siguen por autorizar; sin descuento de saldo, sin eventos de autorización y sin nada en Incidencias|PASA|
+     B6|C11 regla 4: Administrador y Nómina cancelan las pendientes de una relación de baja (con su evento)|PASA|truetrue
+     B6|C11 regla 4: autorizadas de una relación de baja se cancelan con motivo (Nómina y Administrador) y devuelven los días|PASA|ERR:P0001:BeeHuman: cancelar vacaciones autorizadas requiere motivo. / truetrue
+   huella del esquema A: a54ca6d366d69d058d0be3c563b0d9da
+== B. Base ib_b: B1–B4 + migración B6 aprobada anterior (5dfc17d) → CONTROL NEGATIVO
+   aplicación: código 0
+   suite (debe fallar en las reglas 1, 2 y 3): RESUMEN|PASA 77|FALLA 8
+     FALLA: C11 regla 1: Administrador y Nómina no capturan saldo inicial en una relación de baja (sin registro)
+     FALLA: C11 regla 1: tampoco corrigen un saldo inicial que ya existía en una relación de baja (sigue en 3, sin evento)
+     FALLA: C11 regla 2: Administrador y Nómina no solicitan con días anteriores a la baja
+     FALLA: C11 regla 2: el Coordinador tampoco, para una relación de baja de su equipo; no se creó ninguna solicitud
+     FALLA: C11 regla 2: el saldo de una relación de baja dice puede_solicitar = false con el motivo
+     FALLA: C11 regla 3: Administrador y Nómina no autorizan una solicitud cuya relación pasó a baja
+     FALLA: C11 regla 3: ni confirmando un anticipo
+     FALLA: C11 regla 3: siguen por autorizar; sin descuento de saldo, sin eventos de autorización y sin nada en Incidencias
+   funciones antes del ajuste:
+     vac__saldo 3f5109ce135c postgres=X/postgres
+     vac_autorizar 70140c136a33 postgres=X/postgres,authenticated=X/postgres
+     vac_cancelar e6fb884a24fb postgres=X/postgres,authenticated=X/postgres
+     vac_capturar_saldo_inicial 9c828c70aa2f postgres=X/postgres,authenticated=X/postgres
+     vac_solicitar a87caa9c7090 postgres=X/postgres,authenticated=X/postgres
+== C. Ajuste solo-pruebas sobre ib_b
+   aplicación del ajuste (incluye verificación interna): código 0
+   datos sin cambios: SÍ (878c347352d04be422d48755d8f7634b)
+   funciones después del ajuste:
+     vac__saldo 04795a416805 postgres=X/postgres
+     vac_autorizar 1eaa6b599894 postgres=X/postgres,authenticated=X/postgres
+     vac_cancelar e6fb884a24fb postgres=X/postgres,authenticated=X/postgres
+     vac_capturar_saldo_inicial 07225ab29635 postgres=X/postgres,authenticated=X/postgres
+     vac_solicitar a0b4b198dd3a postgres=X/postgres,authenticated=X/postgres
+   suite después del ajuste: RESUMEN|PASA 85|FALLA 0
+   esquema idéntico al de la migración corregida (A): SÍ
+   aplicar el ajuste otra vez (idempotente): código 0 · esquema igual: SÍ
+== D. El ajuste en una base sin B6 se detiene
+   DETENIDO: B6 (vacaciones) no está aplicada en esta base.
+   sin funciones vac*: t

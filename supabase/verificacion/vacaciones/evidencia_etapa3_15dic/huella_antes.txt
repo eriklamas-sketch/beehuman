@@ -1,0 +1,10 @@
+beehuman-pruebas (sflvpgkmtaxzogpgetxn) · 15-dic-2026 · ANTES del ajuste
+huella_datos 1caff227e463880a10b0072c1eddd921 · 62 tablas · 4666 filas
+detalle: inc_celdas:9:028f6e46b44c relaciones_laborales:556:bb8f17350c22 vac_eventos:6:a608f49048c9 vac_saldos_iniciales:1:1c559703eef2 vac_solicitud_dias:12:cf8628cbe75e vac_solicitudes:3:6d06c75ce11a
+huella_esquema C=756:0bf560309959 F=203:a090dcf77b3c F4=4:63002ddc2cbb G=1049:f1ad8ae0077c I=166:f85e5c75145b K=466:0a55c80c2473 M=41:8b8810a9a2b1 P=97:41b1d4d0ec00 R=150:3e02c60bae58 S=1:b5c96618a50b T=121:0c4b2a2469db
+F4 (las 4 funciones; md5 = versión aprobada 5dfc17d, igual que en local):
+ vac__saldo(uuid,uuid) 3f5109ce135c0d752b67e17fdc2e30bc {postgres=X/postgres} secdef=true search_path=""
+ vac_autorizar(uuid,boolean,text) 70140c136a33d3a2f35fe3532be56beb {postgres=X/postgres,authenticated=X/postgres} secdef=true
+ vac_capturar_saldo_inicial(uuid,date,integer,text) 9c828c70aa2f552c832e62578df7bc0e {postgres=X/postgres,authenticated=X/postgres} secdef=true
+ vac_solicitar(uuid,date[],text,boolean,text) a87caa9c70902d3c2896ba589b914c2f {postgres=X/postgres,authenticated=X/postgres} secdef=true
+auth.users 12 · storage.objects 4 · funciones vac* 23 · API authenticated 13 · vac* con anon/service_role 0 · última migración 20261214233950 cierre_b6_vacaciones (41)

@@ -1,0 +1,139 @@
+== Archivos usados (md5)
+343394217c309e27c492ba29f73a6942  pendiente/20261215000000_b6_vacaciones.sql
+fbde1b9c83da30daca22daaf7938ef17  reversion/20261215000000_reversion_b6_vacaciones.sql
+484c1907bbc9d3d9f1c4326e55775862  verificacion/vacaciones/pruebas_vacaciones.sql
+12a6ecee2bea956ac4d0de99c94e081e  verificacion/aislamiento/aislamiento_nucleo_dos_tenants.sql
+c1f24ec806fa2cce536c8f213fa7aae4  verificacion/usuarios/pruebas_b1_usuarios.sql
+57b66cd2f4ac900c09476f80c7c57010  verificacion/movimientos/pruebas_b2_fecha_efectiva.sql
+42976b598b8a273db9669e8ea015d908  verificacion/expediente/pruebas_b3_expediente.sql
+b3b890655cf9f4ef0ae8c037aa4a0a60  verificacion/expediente/pruebas_b4_pendientes.sql
+437b8bbe3de69fe0a0119a888e53c689  pendiente/20261212000000_b4_doc_pendientes.sql
+ea9b8e27d74dca3f131615d7f1c8cd46  pendiente/20261203000000_b3_expediente_storage.sql
+00a36b4836a188d361a80bb8bd814ca6  verificacion/expediente/shim_storage_local.sql
+c382a6e2267cc7632141134972e1779f  verificacion/ola1/semilla_ui.sql
+1f88d07776478c499ea52ffb18742df9  verificacion/vacaciones/semilla_huella_b6.sql
+== Base nueva b6e con B1, B2, B3 y B4 (sin B6)
+   huella del esquema antes de B6: 495999c53cd0baf66a40d64cb280bce7
+== 1. Aplicar B6
+   código: 0
+   huella con B6: a54ca6d366d69d058d0be3c563b0d9da
+   tablas nuevas: vac_eventos, vac_saldos_iniciales, vac_solicitud_dias, vac_solicitudes
+   funciones nuevas: 23 (API de la app: 13; internas: 10)
+   inc_celdas: vac_solicitud_id uuid, origen text default 'captura'::text
+   funciones de Incidencias que cambian (respaldo): public.inc_abrir_hoja(uuid,uuid), public.inc_validar_captura()
+== 2. Aplicar B6 otra vez (debe detenerse sin cambios)
+   DETENIDO: B6 (vacaciones) ya parece aplicada. No se aplicó nada.
+   huella sin cambios: SÍ
+== 3. Suites con B6 aplicada
+   pruebas_vacaciones.sql: RESUMEN|PASA 85|FALLA 0
+   pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0
+   pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+   pruebas_b2_fecha_efectiva.sql: RESUMEN|PASA 27|FALLA 0
+   pruebas_b1_usuarios.sql: RESUMEN|PASA 43|FALLA 0
+   aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 202|FALLA 0|NC 0
+   B6 detalle:
+     B6|S0 semilla: capturas del coordinador en sus hojas|PASA|okok
+     B6|S0 semilla: hoja del periodo 3 enviada con su versión|PASA|10e21133-980b-45fb-8cc2-e2fd1cb9d93b
+     B6|C1 tabla LFT: 1→12, 2→14, 5→20, 6→22, 10→22, 11→24, 16→26, 21→28, 0→0|PASA|
+     B6|C2 saldos A 12 · B 26 · C 80 · D 102 · E 214 · G 0|PASA|{"A": "12", "B": "26", "C": "80", "D": "102", "E": "214", "G": "0"}
+     B6|C2 periodos de B: año 1 (12) y año 2 (14)|PASA|aniversario:1:12,aniversario:2:14
+     B6|C3 H: sin antigüedad ni saldo inicial → solicitud bloqueada|PASA|ERR:P0001:BeeHuman: no se puede solicitar. Falta la fecha de antigüedad o un saldo inicial.
+     B6|C3 H: el saldo indica el bloqueo|PASA|false/Falta la fecha de antigüedad o un saldo inicial.
+     B6|C3 saldo inicial: el Coordinador no lo captura (42501)|PASA|ERR:42501:BeeHuman: solo Administrador o Nómina capturan el saldo inicial.
+     B6|C3 saldo inicial: sin motivo se rechaza|PASA|ERR:P0001:BeeHuman: el saldo inicial requiere motivo.
+     B6|C3 saldo inicial: fecha de corte futura se rechaza|PASA|ERR:P0001:BeeHuman: la fecha de corte no puede ser futura.
+     B6|C2 H2: sin antigüedad con saldo inicial 8 → 8 y puede solicitar|PASA|ok|8/true
+     B6|C2 F: saldo inicial 10 al 5º aniversario + año 6 (22) = 32|PASA|okok|32|saldo_inicial:-:10,aniversario:6:22
+     B6|C3 saldo inicial: corrección con evento antes (11) → después (10) y actor|PASA|{"antes": {"dias": 11, "motivo": "Corte del sistema anterior", "fecha_corte": "2025-12-15"}, "despues": {"dias": 10, "motivo": "Corrección: eran 10 días", "fecha_corte": "2025-12-15"}}
+     B6|C4 el Coordinador no solicita para personas fuera de su equipo (42501)|PASA|ERR:42501:BeeHuman: sin permiso para solicitar vacaciones de esta persona.
+     B6|C4 Consulta no solicita (42501)|PASA|ERR:42501:BeeHuman: sin permiso para solicitar vacaciones.
+     B6|C4 el Coordinador no marca anticipo (42501)|PASA|ERR:42501:BeeHuman: solo Administrador o Nómina pueden registrar un anticipo de vacaciones.
+     B6|C4 el Coordinador nunca autoriza (42501)|PASA|ERR:42501:BeeHuman: solo Administrador o Nómina autorizan vacaciones.
+     B6|C6 conflicto F en hoja editable: bloquea, deja evento «conflicto» y no cambia la celda|PASA|{"ok": false, "motivo": "conflicto", "conflictos": [{"tipo": "normal", "fecha": "2027-01-05", "codigo": "F", "estado": "borrador", "hoja_id": "9b5ec54b-58f5-4ca9-b1c6-a2076917a76c", "coordinador": "ZZ_B6 K COORDINADORA"}]}
+     B6|C4 el Coordinador cancela su propia solicitud en «solicitada»|PASA|{"ok": true, "estado_anterior": "solicitada"}
+     B6|C2 W (3 años = 42): «disponible tras solicitudes» descuenta la pendiente (40)|PASA|40
+     B6|C7 hoja editable → «V» escrita en los 2 días|PASA|{"ok": true, "v_escrita": ["2027-01-06", "2027-01-07"], "asignacion": [{"dias": 2, "origen": "aniversario", "anio_servicio": 1}], "dias_anticipo": 0, "sin_coordinador": [], "aviso_complemento": [], "se_precarga_al_abrir": []}
+     B6|C6 celda con solo proyecto recibe la «V» y conserva el proyecto|PASA|22:V:vacaciones:true,23:V:vacaciones:sin proyecto
+     B6|Aceptación: el Coordinador solicita, Nómina autoriza, el saldo baja (42→40), aparece la «V» y el historial muestra quién|PASA|40
+     B6|C7 «V» fija: el coordinador no la cambia|PASA|ERR:P0001:BeeHuman: esta «V» viene de vacaciones autorizadas; para quitarla, Nómina cancela la solicitud.
+     B6|C7 «V» fija: el coordinador no la borra|PASA|ERR:P0001:BeeHuman: esta «V» viene de vacaciones autorizadas; para quitarla, Nómina cancela la solicitud.
+     B6|C7 el coordinador sí puede cambiar el proyecto de un día con «V» (la «V» se queda)|PASA|V
+     B6|C7 el coordinador no puede fabricar una «V» de vacaciones|PASA|ERR:P0001:BeeHuman: solo el módulo de vacaciones escribe una «V» de vacaciones.
+     B6|C7 hoja abierta después → «V» precargada (evento v_precargada)|PASA|41:V:vacaciones,42:V:vacaciones {"ok": true, "v_escrita": [], "asignacion": [{"dias": 2, "origen": "aniversario", "anio_servicio": 1}], "dias_anticipo": 0, "sin_coordinador": [], "aviso_complemento": [], "se_precarga_al_abrir": ["2027-01-25", "2027-01-26"]}
+     B6|C7 hoja enviada → sin cambios en sus celdas y aviso de complemento|PASA|{"ok": true, "v_escrita": [], "asignacion": [{"dias": 2, "origen": "aniversario", "anio_servicio": 1}], "dias_anticipo": 0, "sin_coordinador": [], "aviso_complemento": ["2027-02-14", "2027-02-15"], "se_precarga_al_abrir": []}
+     B6|C7 la lista muestra el aviso de complemento pendiente|PASA|{"cerrada": ["2027-02-14", "2027-02-15"]}
+     B6|C7 complemento → precarga la «V» solo del día sin celda en la hoja original (61, no 62)|PASA|61:V:vacaciones
+     B6|C7 el aviso del día precargado se cierra; queda el 62 (celda en hoja enviada)|PASA|{"cerrada": ["2027-02-15"]}
+     B6|C6 conflicto I en hoja enviada bloquea la autorización|PASA|{"ok": false, "motivo": "conflicto", "conflictos": [{"tipo": "normal", "fecha": "2027-02-16", "codigo": "I", "estado": "enviada", "hoja_id": "7a8d1fd6-f471-466c-af96-c5b041c5ae89", "coordinador": "ZZ_B6 K COORDINADORA"}]}
+     B6|C6 conflicto D en hoja procesada bloquea y no cambia la celda|PASA|{"ok": false, "motivo": "conflicto", "conflictos": [{"tipo": "normal", "fecha": "2027-03-06", "codigo": "D", "estado": "procesada", "hoja_id": "d74e1e03-f4e4-4d83-9588-2e49b657507b", "coordinador": "ZZ_B6 K COORDINADORA"}]}
+     B6|C4 el rechazo sin motivo se rechaza|PASA|ERR:P0001:BeeHuman: el rechazo requiere motivo.
+     B6|C4 el Coordinador no rechaza (42501)|PASA|ERR:42501:BeeHuman: solo Administrador o Nómina rechazan vacaciones.
+     B6|C4 rechazo con motivo libera las fechas|PASA|ok
+     B6|C7 sin coordinador ese día: no se escribe la «V» y se indica|PASA|{"ok": true, "v_escrita": [], "asignacion": [{"dias": 1, "origen": "aniversario", "anio_servicio": 1}], "dias_anticipo": 0, "sin_coordinador": ["2027-01-09"], "aviso_complemento": [], "se_precarga_al_abrir": []}
+     B6|C4 Nómina solicita y autoriza la misma solicitud; quedan ambos actores|PASA|{"ok": true, "v_escrita": [], "asignacion": [{"dias": 3, "origen": "aniversario", "anio_servicio": 1}], "dias_anticipo": 0, "sin_coordinador": ["2027-03-25", "2027-03-26", "2027-03-27"], "aviso_complemento": [], "se_precarga_al_abrir": []}
+     B6|C4 un día ya solicitado no se vuelve a pedir|PASA|ERR:P0001:BeeHuman: el 26/03/2027 ya está en otra solicitud de vacaciones de esta persona.
+     B6|C4 el Coordinador no cancela una solicitud que no hizo (42501)|PASA|ERR:42501:BeeHuman: solo puedes retirar las solicitudes que tú hiciste y siguen pendientes.
+     B6|C4 el Coordinador no cancela una autorizada, aunque la haya pedido él (42501)|PASA|ERR:42501:BeeHuman: solo puedes retirar las solicitudes que tú hiciste y siguen pendientes.
+     B6|C4 cancelar una autorizada exige motivo|PASA|ERR:P0001:BeeHuman: cancelar vacaciones autorizadas requiere motivo.
+     B6|C4/C7 cancelar autorizada: retira la «V» (el 22 conserva el proyecto, el 23 se borra) y restituye los días (42 − 4 autorizados = 38)|PASA|{"ok": true, "v_retirada": ["2027-01-06", "2027-01-07"], "estado_anterior": "autorizada", "aviso_complemento": []} celdas=22:-:captura:true
+     B6|C7 cancelar retira la «V» del complemento editable|PASA|{"ok": true, "v_retirada": ["2027-02-14"], "estado_anterior": "autorizada", "aviso_complemento": []}
+     B6|C7 cancelar retira la «V» precargada en la hoja editable|PASA|{"ok": true, "v_retirada": ["2027-01-25", "2027-01-26"], "estado_anterior": "autorizada", "aviso_complemento": []}
+     B6|C2 I: toma 15 con F → 10 del saldo inicial + 5 del año 6, del más antiguo al más reciente|PASA|saldo_inicial:-:10,aniversario:6:5
+     B6|C2 I: tabla por periodo (programados y pendientes) y total 17|PASA|saldo_inicial:10:0,aniversario:5:17|17
+     B6|C3 la fecha de corte no puede absorber días ya asignados a un aniversario|PASA|ERR:P0001:BeeHuman: hay días autorizados de aniversarios anteriores a esa fecha de corte; cancélalos o elige otra fecha.
+     B6|C5 el Coordinador no rebasa el saldo (41 > 40 tras solicitudes)|PASA|ERR:P0001:BeeHuman: la solicitud (41 días) rebasa el disponible (40 días). Para un anticipo, pídelo a Nómina.
+     B6|C5 Nómina sin marcar anticipo con motivo: bloqueo|PASA|ERR:P0001:BeeHuman: la solicitud (3 días) rebasa el disponible (0 días). Para un anticipo, márcalo y escribe el motivo.
+     B6|C5 autorizar un anticipo exige confirmarlo|PASA|ERR:P0001:BeeHuman: faltan 3 días de saldo para autorizar. Confirma el anticipo y escribe el motivo.
+     B6|C2/C5 J: anticipo de 3 con disponible 0 → −3 registrado (motivo, actor, eventos, días «anticipo»)|PASA|-3/3 {"ok": true, "v_escrita": [], "asignacion": [{"dias": 3, "origen": "anticipo", "anio_servicio": 1}], "dias_anticipo": 3, "sin_coordinador": ["2026-12-25", "2026-12-26", "2026-12-27"], "aviso_complemento": [], "se_precarga_al_abrir": []}
+     B6|C2 J: al año siguiente el aniversario 1 (12) «compensa anticipo de 3» → 9|PASA|aniversario:12:3:9|9
+     B6|C2.5 proponer días: 14 días del rango, 10 laborables (sin sábados ni domingos)|PASA|10/14/true
+     B6|C2.5 proponer días solo para su equipo (42501)|PASA|ERR:42501:BeeHuman: sin permiso para ver estas vacaciones.
+     B6|C9 Consulta: no ve ninguna tabla vac_* (0 filas)|PASA|0/0/0/0
+     B6|C9 Consulta: lista, saldo y saldo por persona → 42501|PASA|ERR:42501:BeeHuman: sin permiso para ver vacaciones.|ERR:42501:BeeHuman: sin permiso para ver estas vacaciones.|ERR:42501:BeeHuman: sin permiso para ver estas vacaciones.
+     B6|C9 Coordinador: solo ve solicitudes de su equipo|PASA|0/8
+     B6|C9 Coordinador: no ve saldos iniciales|PASA|0
+     B6|C9 otro Coordinador no ve el saldo de quien no es su equipo (42501)|PASA|ERR:42501:BeeHuman: sin permiso para ver estas vacaciones.
+     B6|C9 Coordinador: la lista trae solo su equipo|PASA|8
+     B6|C9 Nómina: ve todo su cliente|PASA|11/2
+     B6|C9 Administrador del cliente 2: solo ve lo suyo (1 solicitud, 1 evento)|PASA|1/1/1
+     B6|C9 cliente 2 contra datos del cliente 1: saldo, autorizar, cancelar, solicitar y saldo inicial → 42501|PASA|ERR:42501:BeeHuman: sin permiso para ver estas vacaciones.|ERR:42501:BeeHuman: solicitud no encontrada.|ERR:42501:BeeHuman: sin permiso para cancelar esta solicitud.|ERR:42501:BeeHuman: sin permiso para solicitar vacaciones de esta persona.|ERR:42501
+     B6|C9 escritura directa en vac_* rechazada (insert, update, delete) aun para Administrador y Nómina|PASA|ERR:42501:permission denied for table vac_solicitudes|ERR:42501:permission denied for table vac_solicitudes|ERR:42501:permission denied for table vac_eventos|ERR:42501:permission denied for table vac_solicitud_dias|ERR:42501:permission denied for tab
+     B6|C9 anon sin acceso; nadie escribe directo; las funciones internas (vac__*) no se exponen a la app|PASA|
+     B6|C9 una función interna llamada desde la app → 42501|PASA|ERR:42501:permission denied for function vac__escribir_v
+     B6|C9 control negativo: INSERT a authenticated o EXECUTE a anon se detectan|PASA|
+     B6|C10 historial: no se edita; solicitudes y eventos no se borran (ni con truncate)|PASA|BeeHuman: vac_eventos es historial; no se modifica.|BeeHuman: vac_solicitudes es parte del historial de vacaciones y no se borra (se cancela o se corrige con motivo).|BeeHuman: vac_eventos es parte del historial de vacaciones y no se borra (se cancela o se corrige con motivo).
+     B6|C10 cada evento tiene actor, correo y rol|PASA|0
+     B6|C8 huella del concentrado: igual con y sin las columnas nuevas en la versión|PASA|b951d1b7b1381f2fb73ce8957d36035d
+     B6|C11 regla 1: Administrador y Nómina no capturan saldo inicial en una relación de baja (sin registro)|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial.
+     B6|C11 regla 1: tampoco corrigen un saldo inicial que ya existía en una relación de baja (sigue en 3, sin evento)|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se puede capturar saldo inicial.
+     B6|C11 regla 2: Administrador y Nómina no solicitan con días anteriores a la baja|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: ni con días posteriores a la baja|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones. / ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: el Coordinador tampoco, para una relación de baja de su equipo; no se creó ninguna solicitud|PASA|ERR:P0001:BeeHuman: La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 regla 2: el saldo de una relación de baja dice puede_solicitar = false con el motivo|PASA|false/La relación laboral está dada de baja: no se pueden solicitar vacaciones. / false/La relación laboral está dada de baja: no se pueden solicitar vacaciones.
+     B6|C11 relación vigente de la misma persona: captura, solicitud y autorización funcionan|PASA|ok|d9c824f4-295f-4e25-a385-3ad0cb6fbb90|true
+     B6|C11 semilla reglas 3 y 4: 6 solicitudes con la relación vigente (4 pendientes, 2 autorizadas)|PASA|truetrue
+     B6|C11 regla 3: Administrador y Nómina no autorizan una solicitud cuya relación pasó a baja|PASA|ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial. / ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial.
+     B6|C11 regla 3: ni confirmando un anticipo|PASA|ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial. / ERR:P0001:BeeHuman: La relación laboral se dio de baja: esta solicitud ya no se puede autorizar. Puedes cancelarla para cerrar el historial.
+     B6|C11 regla 3: siguen por autorizar; sin descuento de saldo, sin eventos de autorización y sin nada en Incidencias|PASA|
+     B6|C11 regla 4: Administrador y Nómina cancelan las pendientes de una relación de baja (con su evento)|PASA|truetrue
+     B6|C11 regla 4: autorizadas de una relación de baja se cancelan con motivo (Nómina y Administrador) y devuelven los días|PASA|ERR:P0001:BeeHuman: cancelar vacaciones autorizadas requiere motivo. / truetrue
+== 4. Huella del concentrado y estado de firma de los periodos existentes (semilla de pantallas), antes y después de B6
+   semilla: 2 periodos, 2 hojas enviadas o procesadas, 24 celdas
+   antes de B6:   HUELLAS6a315c5be05891ec82bd2c5c6ff92996 (2 periodos)
+   después de B6: HUELLAS6a315c5be05891ec82bd2c5c6ff92996 (2 periodos) · iguales: SÍ
+== 5. Revertir B6
+   código: 0
+   huella después de revertir: 495999c53cd0baf66a40d64cb280bce7 · igual a la de antes de B6: SÍ
+   pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0
+   revertir otra vez (debe detenerse): DETENIDO: B6 (vacaciones) no está aplicada (falta respaldo.b6_vacaciones_20261215 o vac_solicitudes).
+== 6. Reaplicar B6 y volver a correr la suite
+   código: 0 · huella igual a «con B6»: SÍ
+   pruebas_vacaciones.sql: RESUMEN|PASA 85|FALLA 0
+   aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 202|FALLA 0|NC 0
+== 7. Regla D14: base con privilegios por omisión AMPLIOS (como producción, diagnóstico del 14-dic)
+   aplicar B6: código 0 (la verificación interna no encontró permisos de más)
+   pruebas_vacaciones.sql: RESUMEN|PASA 85|FALLA 0
+   aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 202|FALLA 0|NC 0
+   control negativo: la misma migración sin los «revoke» de funciones →
+     DETENIDO: permisos distintos a los declarados: vac__anios(date,date) anon; vac__anios(date,date) service_role; vac__an…
+     tablas vac_* después del intento: 0 (no se aplicó nada)

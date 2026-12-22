@@ -869,6 +869,8 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
       const k = p.id + '|' + f;
       if (H.vista === 'asistencia') {
         const c = H.celdas.get(k), v = c && c.codigo || '';
+        // Cierre B6: «V» de vacaciones autorizadas: fija (solo Nómina la retira cancelando la solicitud).
+        if (c && c.origen === 'vacaciones') return `<td class="inc-cod-V inc-vac" title="De vacaciones autorizadas"><span class="inc-vac-m" data-k="${k}" aria-label="${esc(p.nombre)} ${dia(f)}: vacaciones autorizadas">V·</span></td>`;
         return `<td class="${v ? 'inc-cod-' + v : ''}"><select data-k="${k}" data-campo="codigo" aria-label="${esc(p.nombre)} ${dia(f)}" ${dis}>${CODIGOS.map(([val, t]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>`;
       }
       if (H.vista === 'proyecto') {
@@ -1844,7 +1846,7 @@ nav.tabs button[data-tab="incidencias"] .inc-aviso[hidden]{display:none}`;
     idsCaptura.sort((a, b) => nombreP(a).localeCompare(nombreP(b), 'es'));
     const captura = idsCaptura.length ? `<div class="inc-tabla-wrap"><table class="inc-tabla" id="inc-r-captura"><thead><tr><th class="inc-col-persona">Persona</th>${dias.map(f => `<th>${esc(dia(f))}</th>`).join('')}${conceptos.map(c => `<th title="${esc(c.nombre)}">${esc(c.abreviatura)}</th>`).join('')}<th>Observación</th></tr></thead><tbody>${idsCaptura.map(pid => `<tr>
         <td class="inc-col-persona"><b>${esc(nombreP(pid))}</b></td>
-        ${dias.map(f => { const c = celdas.get(pid + '|' + f), v = c && c.codigo; return `<td class="${v ? 'inc-cod-' + esc(v) : ''}" title="${esc(v ? NOMBRE_CODIGO[v] || v : 'Asistió')}">${esc(v || '·')}</td>`; }).join('')}
+        ${dias.map(f => { const c = celdas.get(pid + '|' + f), v = c && c.codigo, vac = c && c.origen === 'vacaciones'; return `<td class="${v ? 'inc-cod-' + esc(v) : ''}" title="${esc(vac ? 'De vacaciones autorizadas' : v ? NOMBRE_CODIGO[v] || v : 'Asistió')}">${esc(vac ? 'V·' : v || '·')}</td>`; }).join('')}
         ${conceptos.map(c => { const t = totCant.get(pid + '|' + c.id); return `<td class="inc-total">${t ? esc(String(Math.round(t * 100) / 100)) : ''}</td>`; }).join('')}
         <td style="text-align:left">${esc(obs.get(pid) || '')}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="hint">La hoja se envió sin incidencias: todos asistieron normalmente.</p>';

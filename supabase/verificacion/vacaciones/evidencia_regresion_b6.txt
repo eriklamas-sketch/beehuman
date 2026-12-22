@@ -1,0 +1,84 @@
+# Cierre B6 · Regresión (base = b4f8038 sin B6 · b6 = rama cierre-b6/vacaciones) · 14-Dec-2026
+
+## Suites Python de base de datos (Incidencias, B1–B5)
+### base
+== pruebas_ola1: 92 OK / 0 FALLA / 0 TB  (repetida sola: la primera corrida chocó con la creación de la base)
+== pruebas_b2: 39 OK / 0 FALLA / 0 TB
+== pruebas_b1: 25 OK / 0 FALLA / 0 TB
+== pruebas_b1_1: 60 OK / 0 FALLA / 0 TB
+== pruebas_b3: 54 OK / 0 FALLA / 0 TB
+== pruebas_b5: 106 OK / 0 FALLA / 0 TB
+== pruebas_b5_fonacot: 30 OK / 0 FALLA / 0 TB
+== pruebas_mis_hojas: 42 OK / 0 FALLA / 0 TB
+== pruebas_sin_borrado_sin_where: 3 OK / 0 FALLA / 0 TB
+== pruebas_bandeja_envios: 60 OK / 0 FALLA / 0 TB
+== pruebas_firma_periodo: 70 OK / 0 FALLA / 0 TB
+== pruebas_excel_canonico: 77 OK / 0 FALLA / 0 TB
+== pruebas_ola1_fechas_mx: 15 OK / 2 FALLA / 0 TB
+== usuarios/pruebas_b1_usuarios.sql: RESUMEN|PASA 43|FALLA 0
+== movimientos/pruebas_b2_fecha_efectiva.sql: RESUMEN|PASA 27|FALLA 0
+== expediente/pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+== expediente/pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0
+== aislamiento/aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 182|FALLA 0|NC 0
+### b6
+== pruebas_ola1: 92 OK / 0 FALLA / 0 TB
+== pruebas_b2: 39 OK / 0 FALLA / 0 TB
+== pruebas_b1: 25 OK / 0 FALLA / 0 TB
+== pruebas_b1_1: 60 OK / 0 FALLA / 0 TB
+== pruebas_b3: 54 OK / 0 FALLA / 0 TB
+== pruebas_b5: 106 OK / 0 FALLA / 0 TB
+== pruebas_b5_fonacot: 30 OK / 0 FALLA / 0 TB
+== pruebas_mis_hojas: 42 OK / 0 FALLA / 0 TB
+== pruebas_sin_borrado_sin_where: 3 OK / 0 FALLA / 0 TB
+== pruebas_bandeja_envios: 60 OK / 0 FALLA / 0 TB
+== pruebas_firma_periodo: 70 OK / 0 FALLA / 0 TB
+== pruebas_excel_canonico: 77 OK / 0 FALLA / 0 TB
+== pruebas_ola1_fechas_mx: 15 OK / 2 FALLA / 0 TB
+== usuarios/pruebas_b1_usuarios.sql: RESUMEN|PASA 43|FALLA 0
+== movimientos/pruebas_b2_fecha_efectiva.sql: RESUMEN|PASA 27|FALLA 0
+== expediente/pruebas_b3_expediente.sql: RESUMEN|PASA 31|FALLA 0
+== expediente/pruebas_b4_pendientes.sql: RESUMEN|PASA 13|FALLA 0
+== aislamiento/aislamiento_nucleo_dos_tenants.sql: RESUMEN|PASA 202|FALLA 0|NC 0
+Nota: las 2 FALLA de pruebas_ola1_fechas_mx son idénticas con y sin B6 (comparan huellas de bases armadas en otro orden; preexistentes).
+
+## Pantallas (19 suites)
+### base
+== ui_ola1: 33 OK / 0 FALLA / 0 TB
+== ui_mis_hojas: 22 OK / 0 FALLA / 0 TB
+== ui_bandeja_envios: 34 OK / 0 FALLA / 0 TB
+== ui_concentrado: 64 OK / 0 FALLA / 0 TB
+== ui_excel_canonico: 37 OK / 0 FALLA / 0 TB
+== ui_periodos_navegacion: 37 OK / 0 FALLA / 0 TB
+== ui_movil: 22 OK / 0 FALLA / 0 TB
+== ui_sin_coordinador: 27 OK / 0 FALLA / 0 TB
+== ui_fecha_efectiva: 19 OK / 0 FALLA / 0 TB
+== ui_usuarios: 72 OK / 0 FALLA / 0 TB
+== ui_b1: 46 OK / 0 FALLA / 0 TB
+== ui_b1_1: 35 OK / 0 FALLA / 0 TB
+== ui_b1_2: 25 OK / 0 FALLA / 0 TB
+== ui_b5: 31 OK / 0 FALLA / 0 TB
+== ui_b5_grupos: 43 OK / 0 FALLA / 0 TB
+== ui_b5_tarjetas: 40 OK / 0 FALLA / 0 TB
+== ui_b5_fonacot_salud: 10 OK / 0 FALLA / 0 TB
+== ui_expediente: 61 OK / 0 FALLA / 0 TB
+== ui_b4_pendientes: 33 OK / 0 FALLA / 0 TB
+### b6
+== ui_ola1: 33 OK / 0 FALLA / 0 TB
+== ui_mis_hojas: 22 OK / 0 FALLA / 0 TB
+== ui_bandeja_envios: 34 OK / 0 FALLA / 0 TB
+== ui_concentrado: 64 OK / 0 FALLA / 0 TB
+== ui_excel_canonico: 37 OK / 0 FALLA / 0 TB
+== ui_periodos_navegacion: 37 OK / 0 FALLA / 0 TB
+== ui_movil: 22 OK / 0 FALLA / 0 TB
+== ui_sin_coordinador: 27 OK / 0 FALLA / 0 TB
+== ui_fecha_efectiva: 19 OK / 0 FALLA / 0 TB
+== ui_usuarios: 72 OK / 0 FALLA / 0 TB
+== ui_b1: 46 OK / 0 FALLA / 0 TB
+== ui_b1_1: 35 OK / 0 FALLA / 0 TB
+== ui_b1_2: 25 OK / 0 FALLA / 0 TB
+== ui_b5: 31 OK / 0 FALLA / 0 TB
+== ui_b5_grupos: 43 OK / 0 FALLA / 0 TB
+== ui_b5_tarjetas: 40 OK / 0 FALLA / 0 TB
+== ui_b5_fonacot_salud: 10 OK / 0 FALLA / 0 TB
+== ui_expediente: 61 OK / 0 FALLA / 0 TB
+== ui_b4_pendientes: 33 OK / 0 FALLA / 0 TB

@@ -2753,6 +2753,16 @@ function puedeEscribirPersonal(){ return rolActual === 'administrador' || rolAct
 let accesoDesactivado = false; // B1: el Administrador desactivó este acceso
 // B1: Supabase Auth responde «User is banned» (código user_banned) a un acceso desactivado.
 function esAccesoBloqueado(err){ return !!err && (err.code === 'user_banned' || /banned/i.test(err.message || '')); }
+// R86 · Mensaje en español para un inicio de sesión fallido. Nunca muestra el texto en inglés de Auth;
+// el detalle técnico queda en la consola.
+function mensajeErrorInicioSesion(err){
+  const cod = String((err && err.code) || ''), msg = String((err && err.message) || ''), st = err && err.status;
+  if (cod === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'Correo o contraseña incorrectos.';
+  if (cod === 'email_not_confirmed' || /email not confirmed/i.test(msg)) return 'Tu correo todavía no está confirmado. Usa el enlace de tu invitación o pide a un Administrador que te envíe uno nuevo.';
+  if (cod === 'over_request_rate_limit' || cod === 'over_email_send_rate_limit' || st === 429 || /rate limit|too many/i.test(msg)) return 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+  if ((err && err.name === 'AuthRetryableFetchError') || st === 0 || /failed to fetch|network/i.test(msg)) return 'No hay conexión con BeeHuman. Revisa tu internet y vuelve a intentarlo.';
+  return 'No se pudo iniciar sesión. Vuelve a intentarlo; si el problema sigue, avisa a un Administrador.';
+}
 async function cargarRolActual(){
   const { data: { user }, error: errUsuario } = await sb.auth.getUser();
   // Con la sesión ya abierta, Auth rechaza al usuario bloqueado antes de leer su vínculo.
@@ -8245,7 +8255,8 @@ document.getElementById('form-login').addEventListener('submit', async function(
   if (error) {
     toast.textContent = esAccesoBloqueado(error)
       ? 'Tu acceso a BeeHuman está desactivado. Pide a un Administrador de tu cuenta que lo reactive.'
-      : 'No se pudo iniciar sesión: ' + error.message;
+      : mensajeErrorInicioSesion(error);
+    if (!esAccesoBloqueado(error)) console.warn('Inicio de sesión fallido:', error.code || error.status || '', error.message);
     toast.className = 'toast err'; toast.style.display = 'block';
     return;
   }

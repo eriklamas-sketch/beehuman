@@ -1,14 +1,18 @@
 // BeeHuman · Edge Function «admin-usuarios» (B1 Usuarios y accesos)
-// Conecta la lógica (logica.ts) con Supabase. La llave de servicio la inyecta Supabase en el entorno de la
-// función (SUPABASE_SERVICE_ROLE_KEY); nunca está en el repositorio ni en el navegador.
+// Conecta la lógica (logica.ts) con Supabase. Las llaves las inyecta Supabase en el entorno de la función;
+// nunca están en el repositorio ni en el navegador. R87: primero las llaves nuevas (sb_secret_ / sb_publishable_),
+// con respaldo en las legacy mientras Supabase las mantenga (ver llaves.ts).
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';   // B9: versión exacta (antes jsr «@2»)
 import { manejar, type Deps } from './logica.ts';
+import { elegirLlave } from './llaves.ts';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
-const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
-const admin = createClient(URL_SB, SERVICIO, { auth: { persistSession: false, autoRefreshToken: false } });
-const publico = createClient(URL_SB, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+const leerEnv = (n: string) => Deno.env.get(n);
+const SERVICIO = elegirLlave('secreta', leerEnv);
+const PUBLICA = elegirLlave('publicable', leerEnv);
+console.log(JSON.stringify({ fn: 'admin-usuarios', codigo: 'LLAVES', detalle: { secreta: SERVICIO.origen, publicable: PUBLICA.origen } }));
+const admin = createClient(URL_SB, SERVICIO.valor, { auth: { persistSession: false, autoRefreshToken: false } });
+const publico = createClient(URL_SB, PUBLICA.valor, { auth: { persistSession: false, autoRefreshToken: false } });
 
 // La autorización es por token (Authorization: Bearer), no por cookies: el origen no concede permisos.
 const CORS = {

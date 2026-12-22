@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeeHuman · Transformar layout para el ejercicio</title>
+<style>
+  :root{--navy:#14213D;--ambar:#F5B700;--gris:#5B6478;--borde:#DDE2EC;--fondo:#F6F7FB;--ok:#1E7B4F;--err:#B42318}
+  *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--navy);background:var(--fondo)}
+  header{background:var(--navy);color:#fff;padding:18px 24px} header h1{margin:0;font-size:20px} header p{margin:4px 0 0;opacity:.8;font-size:13px}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .tarjeta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  h2{font-size:16px;margin:0 0 10px} label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=number]{width:100%;max-width:360px;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;font:inherit}
+  .fila{display:flex;gap:18px;flex-wrap:wrap} .fila>div{flex:1 1 260px}
+  .nota{font-size:13px;color:var(--gris)} .aviso{background:#FFF6DB;border:1px solid #F2D27A;border-radius:10px;padding:10px 12px;font-size:13px}
+  button{background:var(--ambar);color:var(--navy);border:0;border-radius:10px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default} button.sec{background:#fff;border:1px solid var(--borde)}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{border-bottom:1px solid var(--borde);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#F1F3F8} .ok{color:var(--ok)} .err{color:var(--err)} code{background:#F1F3F8;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Transformar el layout de personal para el ejercicio</h1>
+  <p>Todo ocurre en tu navegador: el archivo no se sube a ningún lado. Solo se descarga el resultado.</p>
+</header>
+<main>
+  <div class="tarjeta">
+    <h2>Cómo funciona</h2>
+    <ol class="nota" style="margin:0;padding-left:18px">
+      <li>Eliges tu archivo con el layout de importación de BeeHuman (.xlsx o .csv, con los encabezados de la plantilla).</li>
+      <li>Escribes una <b>frase secreta</b> que solo tú conoces. Con la misma frase, la misma persona recibe siempre la misma identidad ficticia: así puedes transformar las cargas de cada periodo y todo cuadra, sin guardar ninguna tabla de equivalencias.</li>
+      <li>Descargas el archivo transformado y el informe. Ese archivo es el que se carga en BeeHuman.</li>
+    </ol>
+    <p class="aviso" style="margin-top:12px">Las columnas que la herramienta <b>no reconoce</b> (teléfonos, correos, domicilios, bancos u otras) <b>se eliminan</b> del resultado. El informe dice cuáles.</p>
+  </div>
+
+  <div class="tarjeta">
+    <h2>1. Archivo y frase secreta</h2>
+    <div class="fila">
+      <div><label for="archivo">Archivo del layout</label><input type="file" id="archivo" accept=".xlsx,.xls,.csv"></div>
+      <div><label for="frase">Frase secreta (mínimo 12 caracteres)</label><input type="password" id="frase" autocomplete="off" placeholder="Solo tú la conoces">
+        <p class="nota">No se guarda. Si la pierdes, las cargas nuevas tendrán identidades distintas.</p></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>2. Datos económicos y fechas</h2>
+    <div class="fila">
+      <div><label for="factor">Factor para salarios e importes</label><input type="number" id="factor" step="0.001" min="0.5" max="2" value="1.060">
+        <p class="nota">Multiplica el SDI y los importes de las formas de pago. Para comparar con tu nómina real, divide entre el factor. Con 1.000 los importes quedan reales.</p></div>
+      <div><label for="desfase">Desfase de fechas laborales (días)</label><input type="number" id="desfase" step="1" min="-60" max="60" value="0">
+        <p class="nota">Mueve ingreso, antigüedad, inicio y vencimiento de contrato. Con 0 las fechas quedan iguales y los saldos de vacaciones se comparan exactos.</p></div>
+    </div>
+    <label><input type="checkbox" id="conservarNumInt"> Conservar el número interno real</label>
+    <p class="nota">Desmarcado (recomendado): se sustituye por uno ficticio y estable, porque el número interno permite buscar a la persona en otros sistemas.</p>
+  </div>
+
+  <div class="tarjeta">
+    <button id="procesar" disabled>Transformar</button>
+    <span id="estado" class="nota" style="margin-left:10px"></span>
+  </div>
+
+  <div class="tarjeta" id="resultado" hidden>
+    <h2>3. Resultado</h2>
+    <p id="resumen"></p>
+    <p><button id="descargar">Descargar layout transformado (.xlsx)</button> <button class="sec" id="descargarInforme">Descargar informe</button></p>
+    <h2 style="margin-top:16px">Qué se hizo con cada columna</h2>
+    <table id="tablaColumnas"><thead><tr><th>Columna</th><th>Tratamiento</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:16px">Muestra (primeras 5 filas transformadas)</h2>
+    <div style="overflow:auto"><table id="tablaMuestra"></table></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script>
+// BeeHuman · Ejercicio integral · Núcleo de la transformación del layout de personal.
+// Sin dependencias: funciona igual en el navegador (herramienta) que en Node (pruebas).
+// Regla: lo que no se reconoce se ELIMINA. Las identidades se derivan de un HMAC-SHA256 con la frase secreta,
+// así la misma persona recibe siempre la misma identidad ficticia sin guardar ninguna tabla de equivalencias.
+(function (raiz) {
+  'use strict';
+  const subtle = (raiz.crypto && raiz.crypto.subtle) || (typeof require === 'function' ? require('crypto').webcrypto.subtle : null);
+
+  // Encabezados de la plantilla de importación de BeeHuman (IMP_COLUMNAS de app/index.html) → tratamiento.
+  const TRATAMIENTO = {
+    'nombres': 'nombre', 'primer apellido': 'apellido1', 'segundo apellido': 'apellido2',
+    'empresa': 'conservar', 'proyecto': 'conservar', 'rfc': 'rfc', 'curp': 'curp', 'nss': 'nss', 'cp fiscal': 'cp',
+    'registro patronal': 'conservar', 'puesto': 'conservar', 'área': 'conservar', 'area': 'conservar',
+    'departamento': 'conservar', 'localidad': 'conservar', 'centro de costo': 'conservar',
+    'coordinador': 'coordinador', 'coordinador externo': 'coordinador',
+    'tipo de empleado': 'conservar', 'turno': 'conservar',
+    'fecha de inicio de contrato': 'fecha', 'fecha de vencimiento de contrato': 'fecha',
+    'fecha de ingreso': 'fecha', 'fecha de antigüedad': 'fecha', 'fecha de antiguedad': 'fecha',
+    'número interno': 'numint', 'numero interno': 'numint', 'sdi': 'importe',
+    'tipo de trabajador': 'conservar', 'tipo de salario': 'conservar', 'jornada imss': 'conservar', 'umf': 'conservar',
+    'forma de pago 1': 'conservar', 'periodicidad 1': 'conservar', 'modalidad 1': 'conservar', 'importe 1': 'importe',
+    'forma de pago 2': 'conservar', 'periodicidad 2': 'conservar', 'modalidad 2': 'conservar', 'importe 2': 'importe'
+  };
+  const DESCRIPCION = {
+    nombre: 'Sustituido por un nombre ficticio (lista genérica)',
+    apellido1: 'Sustituido por un apellido ficticio (lista genérica)',
+    apellido2: 'Sustituido por «EJ» + código: marca visible de persona del ejercicio',
+    rfc: 'RFC ficticio con formato válido (prefijo XX); fecha derivada de la de nacimiento desplazada',
+    curp: 'CURP ficticia con formato válido (prefijo XX, entidad NE); fecha de nacimiento desplazada ±180 días',
+    nss: 'NSS ficticio de 11 dígitos con dígito verificador IMSS válido (prefijo 99)',
+    cp: 'Se conservan los 2 primeros dígitos (entidad); el resto se sustituye',
+    coordinador: 'Sustituido por «COORDINADOR» + código estable: el mismo coordinador recibe el mismo código en todas las cargas',
+    fecha: 'Fecha laboral desplazada según el desfase elegido',
+    numint: 'Número interno ficticio y estable',
+    importe: 'Multiplicado por el factor elegido',
+    conservar: 'Se conserva (dato de organización o de configuración, no personal)'
+  };
+  const NOMBRES = ['ALEJANDRO','ANA','ANDRES','BEATRIZ','CARLOS','CAROLINA','DANIEL','DIANA','EDUARDO','ELENA','FERNANDO','GABRIELA',
+    'GUSTAVO','IRMA','JAVIER','JULIA','LAURA','LUIS','MANUEL','MARIA','MARIO','MONICA','NORMA','OSCAR','PATRICIA','RAFAEL','RAQUEL',
+    'RICARDO','ROSA','SERGIO','SILVIA','TERESA','VICTOR','YOLANDA','JORGE','ADRIANA','HECTOR','LORENA','RAUL','SANDRA'];
+  const APELLIDOS = ['ACOSTA','AGUILAR','ALVARADO','AVILA','BARRERA','CAMPOS','CASTRO','CORTES','DELGADO','DOMINGUEZ','ESTRADA','FUENTES',
+    'GALLEGOS','GUERRERO','IBARRA','LEDESMA','LOZANO','MEDINA','MOLINA','NAVARRO','OCHOA','OROZCO','PACHECO','QUINTERO','RIOS',
+    'SALAZAR','SANDOVAL','SERRANO','SOLIS','TAPIA','TREJO','VALDEZ','VEGA','ZAMORA','ZUÑIGA','BRAVO','CARDENAS','ESPINOZA','LUNA','PONCE'];
+  const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const CONSONANTES = 'BCDFGHJKLMNPQRSTVWXZ';
+
+  const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const limpio = (t) => String(t ?? '').trim().toUpperCase();
+
+  async function claveHmac(frase) {
+    return subtle.importKey('raw', new TextEncoder().encode(frase), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  }
+  async function bytes(clave, texto) {
+    return new Uint8Array(await subtle.sign('HMAC', clave, new TextEncoder().encode(texto)));
+  }
+  const num = (b, i, n) => ((b[i] << 8) | b[i + 1]) % n;
+
+  function digitoNss(diez) {
+    let s = 0;
+    for (let i = 1; i <= 10; i++) { const p = Number(diez[i - 1]) * (2 - (i % 2)); s += Math.floor(p / 10) + (p % 10); }
+    return String((10 - (s % 10)) % 10);
+  }
+
+  // Fecha de nacimiento: de la CURP (AAMMDD + siglo por el carácter 17) o del RFC; si no hay, una estable ficticia.
+  function nacimiento(curp, rfc) {
+    const c = limpio(curp), r = limpio(rfc);
+    let aa, mm, dd, siglo = null;
+    if (/^[A-Z]{4}\d{6}/.test(c)) { aa = +c.slice(4, 6); mm = +c.slice(6, 8); dd = +c.slice(8, 10); siglo = /\d/.test(c[16] || '') ? 1900 : 2000; }
+    else if (/^[A-Z]{4}\d{6}/.test(r)) { aa = +r.slice(4, 6); mm = +r.slice(6, 8); dd = +r.slice(8, 10); }
+    else return null;
+    const anio = (siglo || (aa > 30 ? 1900 : 2000)) + aa;
+    const f = new Date(Date.UTC(anio, mm - 1, dd));
+    return isNaN(f) ? null : f;
+  }
+  const iso = (f) => f.toISOString().slice(0, 10);
+  const aammdd = (f) => iso(f).slice(2).replace(/-/g, '');
+
+  function parseFecha(v) {
+    const t = String(v ?? '').trim(); if (!t) return null;
+    let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+    return null;
+  }
+
+  // Código estable por coordinador (no depende del orden de las filas): mismo coordinador → mismo código en cada carga.
+  async function codigoCoordinador(clave, nombreNormalizado) {
+    const b = await bytes(clave, 'coordinador|' + nombreNormalizado);
+    return 'COORDINADOR ' + LETRAS[num(b, 0, LETRAS.length)] + LETRAS[num(b, 2, LETRAS.length)] + String(num(b, 4, 90) + 10);
+  }
+
+  async function transformar(filas, opciones) {
+    const op = Object.assign({ factor: 1, desfaseDias: 0, conservarNumeroInterno: false }, opciones || {});
+    if (!op.frase || op.frase.length < 12) throw new Error('La frase secreta debe tener al menos 12 caracteres.');
+    if (!(op.factor >= 0.5 && op.factor <= 2)) throw new Error('El factor debe estar entre 0.5 y 2.');
+    if (!Number.isInteger(op.desfaseDias) || Math.abs(op.desfaseDias) > 60) throw new Error('El desfase debe ser un entero entre -60 y 60 días.');
+    if (!Array.isArray(filas) || filas.length < 2) throw new Error('El archivo no tiene filas de personal debajo de los encabezados.');
+
+    const encabezados = filas[0].map((h) => String(h ?? '').trim());
+    const columnas = encabezados.map((t, i) => {
+      const trat = TRATAMIENTO[norm(t).replace(/\s*\*$/, '')] || null;
+      return { indice: i, titulo: t, tipo: trat, eliminada: !trat, tratamiento: trat ? DESCRIPCION[trat] : 'ELIMINADA: columna no reconocida' };
+    }).filter((c) => c.titulo !== '');
+    const col = (tipo) => columnas.filter((c) => c.tipo === tipo).map((c) => c.indice);
+    const iCurp = col('curp')[0], iRfc = col('rfc')[0], iNss = col('nss')[0], iNom = col('nombre')[0], iAp1 = col('apellido1')[0], iAp2 = col('apellido2')[0];
+    const conservadas = columnas.filter((c) => !c.eliminada);
+
+    const clave = await claveHmac(op.frase);
+    const coordinadores = new Map(); // nombre normalizado → «COORDINADOR NN» (orden de aparición, estable con la frase)
+    const avisos = [];
+    const salida = [conservadas.map((c) => c.titulo)];
+    const vistos = new Map();
+
+    for (let r = 1; r < filas.length; r++) {
+      const f = filas[r];
+      if (!f || f.every((v) => String(v ?? '').trim() === '')) continue;
+      const curp = iCurp != null ? limpio(f[iCurp]) : '', rfc = iRfc != null ? limpio(f[iRfc]) : '', nss = iNss != null ? String(f[iNss] ?? '').replace(/\D/g, '') : '';
+      const nombreReal = [iNom, iAp1, iAp2].filter((i) => i != null).map((i) => norm(f[i])).join('|');
+      // Identidad estable: CURP > RFC > NSS > nombre completo.
+      const ident = curp ? 'C:' + curp : rfc ? 'R:' + rfc.slice(0, 10) : nss ? 'N:' + nss : 'P:' + nombreReal;
+      if (ident === 'P:' || ident === 'P:||') { avisos.push(`Fila ${r + 1}: sin CURP, RFC, NSS ni nombre; se omite.`); continue; }
+      if (vistos.has(ident)) avisos.push(`Fila ${r + 1}: la misma persona que la fila ${vistos.get(ident)} (misma identidad).`);
+      else vistos.set(ident, r + 1);
+      const b = await bytes(clave, 'persona|' + ident);
+      const sexo = /^[A-Z]{4}\d{6}([HM])/.exec(curp)?.[1] || (b[20] % 2 ? 'H' : 'M');
+      const nac0 = nacimiento(curp, rfc);
+      const nac = nac0 ? new Date(nac0.getTime() + (num(b, 0, 361) - 180) * 86400000) : new Date(Date.UTC(1975 + num(b, 2, 30), num(b, 4, 12), 1 + num(b, 6, 28)));
+      const ab = (k) => LETRAS[num(b, k, LETRAS.length)];
+      const codigo = Array.from(b.slice(8, 12)).map((x) => x.toString(36).toUpperCase().padStart(2, '0')).join('').slice(0, 4);
+      const valores = {
+        nombre: NOMBRES[num(b, 12, NOMBRES.length)],
+        apellido1: APELLIDOS[num(b, 14, APELLIDOS.length)],
+        apellido2: 'EJ' + codigo,
+        rfc: 'XX' + ab(16) + ab(18) + aammdd(nac) + ab(22) + ab(24) + String(num(b, 26, 10)),
+        curp: 'XX' + ab(16) + ab(18) + aammdd(nac) + sexo + 'NE' + 'XXX' + ab(28) + String(num(b, 30, 10)),
+        nss: (() => { const d = '99' + String(((b[1] << 24) >>> 0 | (b[3] << 16) | (b[5] << 8) | b[7]) >>> 0).padStart(10, '0').slice(-8); return d + digitoNss(d); })(),
+        numint: String(10000 + num(b, 10, 89999))
+      };
+      const fila = [];
+      for (const c of conservadas) fila.push(await (async () => {
+        const v = f[c.indice];
+        const vacio = String(v ?? '').trim() === '';
+        switch (c.tipo) {
+          case 'nombre': case 'apellido1': return valores[c.tipo];
+          case 'apellido2': return valores.apellido2;
+          case 'rfc': return vacio ? '' : valores.rfc;
+          case 'curp': return vacio ? '' : valores.curp;
+          case 'nss': return vacio ? '' : valores.nss;
+          case 'cp': { const d = String(v ?? '').replace(/\D/g, ''); return d.length === 5 ? d.slice(0, 2) + String(100 + num(b, 32, 899)) : ''; }
+          case 'coordinador': {
+            if (vacio) return '';
+            const k = norm(v);
+            if (!coordinadores.has(k)) coordinadores.set(k, await codigoCoordinador(clave, k));
+            return coordinadores.get(k);
+          }
+          case 'fecha': {
+            if (vacio) return '';
+            const d = parseFecha(v);
+            if (!d) { avisos.push(`Fila ${r + 1}, «${c.titulo}»: fecha no reconocida; se deja vacía.`); return ''; }
+            return iso(new Date(d.getTime() + op.desfaseDias * 86400000));
+          }
+          case 'numint': return vacio ? '' : (op.conservarNumeroInterno ? String(v).trim() : valores.numint);
+          case 'importe': {
+            if (vacio) return '';
+            const n = Number(String(v).replace(/[$,\s]/g, ''));
+            if (!isFinite(n)) { avisos.push(`Fila ${r + 1}, «${c.titulo}»: importe no numérico; se deja vacío.`); return ''; }
+            return Math.round(n * op.factor * 100) / 100;
+          }
+          default: return v;
+        }
+      })());
+      salida.push(fila);
+    }
+
+    const eliminadas = columnas.filter((c) => c.eliminada).map((c) => c.titulo);
+    const informe = [
+      'BeeHuman · Ejercicio integral · Informe de transformación',
+      `Fecha: ${new Date().toISOString()}`,
+      `Personas transformadas: ${salida.length - 1}`,
+      `Factor de salarios e importes: ${op.factor}  (para comparar con lo real: importe ÷ ${op.factor})`,
+      `Desfase de fechas laborales: ${op.desfaseDias} días`,
+      `Número interno: ${op.conservarNumeroInterno ? 'CONSERVADO (real)' : 'sustituido'}`,
+      `Coordinadores distintos: ${coordinadores.size} (sustituidos por un código estable; la equivalencia NO se guarda)`,
+      '', 'Columnas:', ...columnas.map((c) => `  - ${c.titulo}: ${c.tratamiento}`),
+      '', `Columnas eliminadas: ${eliminadas.length ? eliminadas.join(', ') : 'ninguna'}`,
+      '', `Avisos: ${avisos.length}`, ...avisos.map((a) => '  - ' + a),
+      '', 'Este informe no contiene datos personales.'
+    ].join('\n');
+    const { frase, ...opcionesSinFrase } = op;
+    return { filas: salida, columnas, eliminadas, avisos, opciones: opcionesSinFrase, informe };
+  }
+
+  const api = { transformar, digitoNss, nacimiento, TRATAMIENTO };
+  if (typeof module === 'object' && module.exports) module.exports = api; else raiz.BHTransformar = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let libro = null, nombreArchivo = '', salida = null, informe = '';
+  function listo(){ $('procesar').disabled = !(libro && $('frase').value.length >= 12); }
+  $('frase').addEventListener('input', listo);
+  $('archivo').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; libro = null; listo(); if (!f) return;
+    nombreArchivo = f.name.replace(/\.[^.]+$/, '');
+    const datos = await f.arrayBuffer();
+    libro = XLSX.read(datos, { type: 'array', cellDates: true });
+    $('estado').textContent = `Archivo leído: ${libro.SheetNames.length} hoja(s).`; listo();
+  });
+  $('procesar').addEventListener('click', async () => {
+    $('procesar').disabled = true; $('estado').textContent = 'Transformando…';
+    try {
+      const hoja = libro.Sheets[libro.SheetNames[0]];
+      const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+      const r = await BHTransformar.transformar(filas, {
+        frase: $('frase').value, factor: Number($('factor').value) || 1, desfaseDias: Math.trunc(Number($('desfase').value) || 0),
+        conservarNumeroInterno: $('conservarNumInt').checked
+      });
+      salida = r; informe = r.informe;
+      $('resumen').innerHTML = `<b>${r.filas.length - 1}</b> personas transformadas · <b>${r.eliminadas.length}</b> columnas eliminadas · factor <b>${r.opciones.factor}</b> · desfase <b>${r.opciones.desfaseDias}</b> días.`
+        + (r.avisos.length ? `<br><span class="err">${r.avisos.length} aviso(s): revisa el informe.</span>` : '');
+      $('tablaColumnas').querySelector('tbody').innerHTML = r.columnas.map(c => `<tr><td>${esc(c.titulo)}</td><td class="${c.eliminada ? 'err' : ''}">${esc(c.tratamiento)}</td></tr>`).join('');
+      const muestra = r.filas.slice(0, 6);
+      $('tablaMuestra').innerHTML = muestra.map((f, i) => `<tr>${f.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join('')}</tr>`).join('');
+      $('resultado').hidden = false; $('estado').textContent = 'Listo.';
+    } catch (err) { $('estado').innerHTML = `<span class="err">${esc(err.message || String(err))}</span>`; }
+    listo();
+  });
+  $('descargar').addEventListener('click', () => {
+    const ws = XLSX.utils.aoa_to_sheet(salida.filas); const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Personal'); XLSX.writeFile(wb, `${nombreArchivo}_EJERCICIO.xlsx`);
+  });
+  $('descargarInforme').addEventListener('click', () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([informe], { type: 'text/plain;charset=utf-8' }));
+    a.download = `${nombreArchivo}_EJERCICIO_informe.txt`; a.click(); URL.revokeObjectURL(a.href);
+  });
+  function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+})();
+</script>
+</body>
+</html>

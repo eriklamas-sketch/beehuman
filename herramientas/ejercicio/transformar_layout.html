@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeeHuman · Transformar layout para el ejercicio</title>
+<style>
+  :root{--navy:#14213D;--ambar:#F5B700;--gris:#5B6478;--borde:#DDE2EC;--fondo:#F6F7FB;--ok:#1E7B4F;--err:#B42318}
+  *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--navy);background:var(--fondo)}
+  header{background:var(--navy);color:#fff;padding:18px 24px} header h1{margin:0;font-size:20px} header p{margin:4px 0 0;opacity:.8;font-size:13px}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .tarjeta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  h2{font-size:16px;margin:0 0 10px} label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=number]{width:100%;max-width:360px;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;font:inherit}
+  .fila{display:flex;gap:18px;flex-wrap:wrap} .fila>div{flex:1 1 260px}
+  .nota{font-size:13px;color:var(--gris)} .aviso{background:#FFF6DB;border:1px solid #F2D27A;border-radius:10px;padding:10px 12px;font-size:13px}
+  button{background:var(--ambar);color:var(--navy);border:0;border-radius:10px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default} button.sec{background:#fff;border:1px solid var(--borde)}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{border-bottom:1px solid var(--borde);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#F1F3F8} .ok{color:var(--ok)} .err{color:var(--err)} code{background:#F1F3F8;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Transformar el layout de personal para el ejercicio</h1>
+  <p>Todo ocurre en tu navegador: el archivo no se sube a ningún lado. Solo se descarga el resultado.</p>
+</header>
+<main>
+  <div class="tarjeta">
+    <h2>Cómo funciona</h2>
+    <ol class="nota" style="margin:0;padding-left:18px">
+      <li>Eliges tu archivo con el layout de importación de BeeHuman (.xlsx o .csv, con los encabezados de la plantilla).</li>
+      <li>Escribes una <b>frase secreta</b> que solo tú conoces. Con la misma frase, la misma persona recibe siempre la misma identidad ficticia: así puedes transformar las cargas de cada periodo y todo cuadra, sin guardar ninguna tabla de equivalencias.</li>
+      <li>Descargas el archivo transformado y el informe. Ese archivo es el que se carga en BeeHuman.</li>
+    </ol>
+    <p class="aviso" style="margin-top:12px">Las columnas que la herramienta <b>no reconoce</b> (teléfonos, correos, domicilios, bancos u otras) <b>se eliminan</b> del resultado. El informe dice cuáles.</p>
+  </div>
+
+  <div class="tarjeta">
+    <h2>1. Archivo y frase secreta</h2>
+    <div class="fila">
+      <div><label for="archivo">Archivo del layout</label><input type="file" id="archivo" accept=".xlsx,.xls,.csv"></div>
+      <div><label for="frase">Frase secreta (mínimo 12 caracteres)</label><input type="password" id="frase" autocomplete="off" placeholder="Solo tú la conoces">
+        <p class="nota">No se guarda. Si la pierdes, las cargas nuevas tendrán identidades distintas.</p></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>2. Datos económicos y fechas</h2>
+    <div class="fila">
+      <div><label for="factor">Factor para salarios e importes</label><input type="number" id="factor" step="0.001" min="0.5" max="2" value="1.060">
+        <p class="nota">Multiplica el SDI y los importes de las formas de pago. Para comparar con tu nómina real, divide entre el factor. Con 1.000 los importes quedan reales.</p></div>
+      <div><label for="desfase">Desfase de fechas laborales (días)</label><input type="number" id="desfase" step="1" min="-60" max="60" value="0">
+        <p class="nota">Mueve ingreso, antigüedad, inicio y vencimiento de contrato. Con 0 las fechas quedan iguales y los saldos de vacaciones se comparan exactos.</p></div>
+    </div>
+    <label><input type="checkbox" id="conservarNumInt"> Conservar el número interno real</label>
+    <p class="nota">Desmarcado (recomendado): se sustituye por uno ficticio y estable, porque el número interno permite buscar a la persona en otros sistemas.</p>
+  </div>
+
+  <div class="tarjeta">
+    <button id="procesar" disabled>Transformar</button>
+    <span id="estado" class="nota" style="margin-left:10px"></span>
+  </div>
+
+  <div class="tarjeta" id="resultado" hidden>
+    <h2>3. Resultado</h2>
+    <p id="resumen"></p>
+    <p><button id="descargar">Descargar layout transformado (.xlsx)</button> <button class="sec" id="descargarInforme">Descargar informe</button></p>
+    <h2 style="margin-top:16px">Qué se hizo con cada columna</h2>
+    <table id="tablaColumnas"><thead><tr><th>Columna</th><th>Tratamiento</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:16px">Muestra (primeras 5 filas transformadas)</h2>
+    <div style="overflow:auto"><table id="tablaMuestra"></table></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="transformar_nucleo.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let libro = null, nombreArchivo = '', salida = null, informe = '';
+  function listo(){ $('procesar').disabled = !(libro && $('frase').value.length >= 12); }
+  $('frase').addEventListener('input', listo);
+  $('archivo').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; libro = null; listo(); if (!f) return;
+    nombreArchivo = f.name.replace(/\.[^.]+$/, '');
+    const datos = await f.arrayBuffer();
+    libro = XLSX.read(datos, { type: 'array', cellDates: true });
+    $('estado').textContent = `Archivo leído: ${libro.SheetNames.length} hoja(s).`; listo();
+  });
+  $('procesar').addEventListener('click', async () => {
+    $('procesar').disabled = true; $('estado').textContent = 'Transformando…';
+    try {
+      const hoja = libro.Sheets[libro.SheetNames[0]];
+      const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+      const r = await BHTransformar.transformar(filas, {
+        frase: $('frase').value, factor: Number($('factor').value) || 1, desfaseDias: Math.trunc(Number($('desfase').value) || 0),
+        conservarNumeroInterno: $('conservarNumInt').checked
+      });
+      salida = r; informe = r.informe;
+      $('resumen').innerHTML = `<b>${r.filas.length - 1}</b> personas transformadas · <b>${r.eliminadas.length}</b> columnas eliminadas · factor <b>${r.opciones.factor}</b> · desfase <b>${r.opciones.desfaseDias}</b> días.`
+        + (r.avisos.length ? `<br><span class="err">${r.avisos.length} aviso(s): revisa el informe.</span>` : '');
+      $('tablaColumnas').querySelector('tbody').innerHTML = r.columnas.map(c => `<tr><td>${esc(c.titulo)}</td><td class="${c.eliminada ? 'err' : ''}">${esc(c.tratamiento)}</td></tr>`).join('');
+      const muestra = r.filas.slice(0, 6);
+      $('tablaMuestra').innerHTML = muestra.map((f, i) => `<tr>${f.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join('')}</tr>`).join('');
+      $('resultado').hidden = false; $('estado').textContent = 'Listo.';
+    } catch (err) { $('estado').innerHTML = `<span class="err">${esc(err.message || String(err))}</span>`; }
+    listo();
+  });
+  $('descargar').addEventListener('click', () => {
+    const ws = XLSX.utils.aoa_to_sheet(salida.filas); const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Personal'); XLSX.writeFile(wb, `${nombreArchivo}_EJERCICIO.xlsx`);
+  });
+  $('descargarInforme').addEventListener('click', () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([informe], { type: 'text/plain;charset=utf-8' }));
+    a.download = `${nombreArchivo}_EJERCICIO_informe.txt`; a.click(); URL.revokeObjectURL(a.href);
+  });
+  function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+})();
+</script>
+</body>
+</html>

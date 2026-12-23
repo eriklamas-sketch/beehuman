@@ -83,7 +83,7 @@
     (ctx.asignaciones || []).filter((a) => !a.hasta && a.tipo === 'principal').forEach((a) => I.principal.set(a.personal_id, a));
     return I;
   }
-  // Persona por nombre: exacto (palabras ordenadas) o, si es único, el nombre de la fuente contenido en el de la ficha («MARTIN MEZA»).
+  // Persona por nombre: exacto (palabras ordenadas) o, si es único, el nombre de la fuente contenido en el de la ficha (p. ej. dos palabras de un nombre de cuatro).
   function buscarPersona(I, texto) {
     const k = claveNombre(texto); if (!k) return { estado: 'no' };
     const ex = I.persona.get(k);

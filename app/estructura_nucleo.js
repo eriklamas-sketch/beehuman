@@ -41,7 +41,8 @@
     estructura: (h) => /ESTRUCTURA/.test(h),
     tercero: (h) => /ENCARGADO/.test(h),
     localidad: (h) => /LOCALIDAD/.test(h),
-    clasificacion: (h) => /CLASIFIC/.test(h) && !/LOCALIDAD/.test(h)
+    clasificacion: (h) => /CLASIFIC/.test(h) && !/LOCALIDAD/.test(h),
+    validacion: (h) => /VALIDACI/.test(h)
   };
   // Detecta formato y encabezados en las primeras 30 filas.
   function detectarFormato(aoa) {
@@ -112,7 +113,7 @@
     let P = A.proyectos.get(k);
     if (!P) {
       const ex = I.proy.get(k) || [...I.proy.values()].find((p) => normEnc(p.nombreLimpio) === normEnc(sep.nombre) && !p.clave && !separarClave(p.nombre).clave);
-      P = { key: k, ref: ref('P'), clave: sep.clave || clave, nombre: claveExplicita ? mayus(texto) : (sep.clave ? limpiar(texto).toUpperCase() : sep.nombre), nombreLimpio: sep.nombre, existente: ex || null, empresaTexto: null, empresa_id: null, nombres: new Set([sep.nombre]) };
+      P = { key: k, ref: ref('P'), clave: ex ? (ex.clave || separarClave(ex.nombre).clave || sep.clave || clave) : (sep.clave || clave), nombre: claveExplicita ? mayus(texto) : (sep.clave ? limpiar(texto).toUpperCase() : sep.nombre), nombreLimpio: sep.nombre, existente: ex || null, empresaTexto: null, empresa_id: null, nombres: new Set([sep.nombre]) };
       A.proyectos.set(k, P);
       if (ex && normEnc(ex.nombreLimpio) !== normEnc(sep.nombre)) {
         P.decision = decision(A, { tipo: 'proyecto_nombre', titulo: `Proyecto ${clave}: «${ex.nombre}» en BeeHuman y «${limpiar(texto)}» en el archivo`, detalle: 'Misma clave con otro nombre.',
@@ -218,66 +219,92 @@
           fila.__valor = kv;
         }
       }
-      fila.__nodo = destino.key; fila.__loc = loc ? mayus(loc) : '';
+      fila.__nodo = destino.key; fila.__ne = NE.key; fila.__loc = loc ? mayus(loc) : ''; fila.__ter = t ? mayus(t) : ''; fila.__nota = val('validacion'); fila.__est = mayus(es); fila.__proy = mayus(pr);
       sumarFuente(destino, fila, A);
       if (destino !== NE) sumarFuente(NE, Object.assign({}, fila, { __soloTotal: true }), A);
     });
     proponerValores(A, I);
     proponerLocalidades(A, I);
+    decisionesEmpresa(A, ctx);
     return A;
   }
 
-  // III → responsable / trabajador / grupo / localidad / pendiente (con propuesta; ambiguas exigen decisión).
+  // Categorías de la columna III para presentar y aceptar en bloque.
+  const CATEGORIAS = {
+    responsable: { titulo: 'Posibles responsables', ayuda: 'El mismo nombre aparece en varias filas del nivel (o con HC mayor a 1). Puede ser quien encabeza el nivel, pero NO se decide solo: confírmalo. Si no tiene ficha, queda como responsable pendiente de vincular.', ejemplo: 'Ejemplo: un nombre que se repite en 5 filas de 7.2 con distintas localidades.' },
+    sin_ficha: { titulo: 'Trabajadores sin ficha', ayuda: 'Nombres que aparecen una sola vez y todavía no tienen ficha en BeeHuman. Se conservan como pendientes de vincular, con su nivel, sus filas originales y su localidad. No se crean fichas ficticias; los vinculas cuando cargues el personal.', ejemplo: 'Ejemplo: «PERSONA 07» en 1.2 CDMX → pendiente de vincular en 1.2.' },
+    con_ficha: { titulo: 'Trabajadores con ficha', ayuda: 'Coinciden con una ficha de BeeHuman; se crea su asignación en el nivel.', ejemplo: '' },
+    grupo: { titulo: 'Grupos y subniveles', ayuda: 'Valores que no son personas: grupos sin responsable (BECARIOS, VIGILANCIA, SOLDADORES) o subniveles/clasificaciones (CANCUN, COZUMEL). Se crean como un nivel debajo del nivel II.', ejemplo: 'Ejemplo: 8.3 HUATULCO › SOLDADORES (grupo sin responsable).' }
+  };
+
+  // III → responsable / trabajador / grupo / subnivel. La repetición SUGIERE responsable, pero queda por confirmar.
   function proponerValores(A, I) {
-    const porNodo = new Map(); A.valores.forEach((V) => { if (!porNodo.has(V.nodo)) porNodo.set(V.nodo, []); porNodo.get(V.nodo).push(V); });
     A.valores.forEach((V) => {
       const N = A.nodos.get(V.nodo);
       const b = buscarPersona(I, V.texto);
       V.persona = (b.estado === 'si' || b.estado === 'parcial') ? b.persona : null;
-      const hermanos = porNodo.get(V.nodo);
-      const ops = [['responsable', 'Responsable del nivel (no cuenta en el HC salvo que también sea trabajador)'], ['responsable_y_trabajador', 'Responsable y también trabajador del nivel (cuenta una vez en el HC)'], ['trabajador', 'Trabajador asignado al nivel, sin responsable']];
-      let propuesta, ambigua = false, motivo = '';
       const esLoc = V.loc.has(V.texto) || I.loc.has(normEnc(V.texto));
       const esGrupo = V.cla.has(V.texto) || PALABRAS_GRUPO.has(normEnc(V.texto));
-      if (V.persona) {
-        if (V.hc != null) { propuesta = V.hc > 1 ? 'responsable' : 'trabajador'; motivo = `Coincide con ${V.persona.nombre_completo}${b.estado === 'parcial' ? ' (coincidencia parcial: revisa)' : ''}; HC en la fuente ${V.hc}.`; ambigua = b.estado === 'parcial'; }
-        else { const otros = hermanos.filter((h) => h !== V && buscarPersona(I, h.texto).estado !== 'no').length; propuesta = otros ? 'trabajador' : 'responsable'; ambigua = true; motivo = `Coincide con ${V.persona.nombre_completo}; la fuente no trae HC para saber si encabeza un equipo.`; }
-        ops.push(['grupo', 'Es un grupo (no una persona)'], ['ignorar', 'Ignorar']);
-      } else if (esGrupo || esLoc) {
-        propuesta = esLoc && !esGrupo ? 'localidad' : 'grupo';
-        motivo = esLoc && !esGrupo ? 'Coincide con una localidad.' : 'Coincide con la clasificación del renglón o con un nombre de grupo.';
-        ops.length = 0; ops.push(['grupo', 'Grupo dentro del nivel, sin responsable'], ['localidad', 'Localidad dentro del nivel (nivel de tipo localidad)'], ['responsable_externo', 'Responsable externo (texto)'], ['ignorar', 'Ignorar']);
+      const sf = V.persona ? '' : ' — sin ficha: queda pendiente de vincular';
+      const ops = [['responsable', 'Responsable del nivel' + sf], ['responsable_y_trabajador', 'Responsable y también trabajador del nivel (cuenta una vez en el HC)' + sf],
+        ['trabajador', V.persona ? 'Trabajador del nivel (se crea su asignación)' : 'Trabajador pendiente de vincular (se conserva; sin ficha ficticia)'],
+        ['grupo', 'Grupo sin responsable (nivel debajo de ' + N.clave + ')'], ['subnivel', 'Subnivel o clasificación operativa (nivel debajo de ' + N.clave + ')'], ['ignorar', 'Ignorar (queda solo en el registro de la importación)']];
+      let propuesta, bloqueante, categoria, motivo;
+      const repetido = V.filas.length > 1 || (V.hc != null && V.hc > 1);
+      if (esGrupo || esLoc) {
+        propuesta = esGrupo ? 'grupo' : 'subnivel'; bloqueante = false; categoria = 'grupo';
+        motivo = esGrupo ? 'Coincide con la clasificación del renglón o con un nombre de grupo.' : 'Coincide con una localidad: se propone como subnivel.';
+      } else if (repetido) {
+        propuesta = 'responsable'; bloqueante = true; categoria = 'responsable';
+        motivo = `Aparece en ${V.filas.length} fila(s)${V.hc != null ? ', HC fuente ' + V.hc : ''}${V.loc.size > 1 ? ', con localidades ' + [...V.loc].join(', ') : ''}. Sugerencia: responsable. Confírmalo.` + (V.persona ? ` Ficha: ${V.persona.nombre_completo}.` : ' No tiene ficha.');
       } else {
-        ambigua = true;
-        propuesta = (V.hc != null && V.hc > 1) ? 'responsable_externo' : 'trabajador_pendiente';
-        motivo = b.estado === 'varias' ? 'Coincide con varias personas: elige o deja pendiente.' : 'No hay ficha con ese nombre en BeeHuman.';
-        ops.length = 0; ops.push(['trabajador_pendiente', 'Trabajador sin ficha todavía (queda en el registro de la importación; se asigna cuando exista la ficha)'], ['responsable_externo', 'Responsable sin ficha (texto)'], ['grupo', 'Grupo dentro del nivel'], ['localidad', 'Localidad dentro del nivel'], ['ignorar', 'Ignorar']);
+        propuesta = 'trabajador'; categoria = V.persona ? 'con_ficha' : 'sin_ficha';
+        bloqueante = !(V.persona && b.estado === 'si');
+        motivo = V.persona ? `Coincide con ${V.persona.nombre_completo}${b.estado === 'parcial' ? ' (coincidencia parcial: revisa)' : ''}.` : (b.estado === 'varias' ? 'Coincide con varias fichas: queda pendiente para elegir al vincular.' : 'Una sola fila; no hay ficha con ese nombre.');
       }
-      V.decision = decision(A, { tipo: 'tercero', titulo: `${N.clave} ${N.nombre} › «${V.texto}»`, detalle: motivo + (V.hc != null ? ` · HC fuente ${V.hc}` : '') + ` · filas ${V.filas.join(', ')}`, opciones: ops, propuesta, bloqueante: ambigua, valor: V.key, elegido: ambigua ? null : propuesta });
+      V.decision = decision(A, { tipo: 'tercero', categoria, titulo: `${N.clave} ${N.nombre} › «${V.texto}»`, detalle: motivo + ` · filas ${V.filas.join(', ')}`, opciones: ops, propuesta, bloqueante, valor: V.key, elegido: bloqueante ? null : propuesta });
     });
   }
 
-  // LOCALIDAD de la fuente: si todas las filas de un nivel comparten una, va al nivel (heredable);
-  // si varían, cada localidad distinta es una decisión (excepción en la asignación / nivel de localidad / solo catálogo).
+  // LOCALIDAD de la fuente, con origen visible:
+  //   común a todo el nivel → localidad del nivel (informativa, sin decisión);
+  //   si varía dentro del nivel, cada localidad es una decisión con tres destinos:
+  //     «asignacion»     → localidad particular de la(s) persona(s) de esas filas;
+  //     «clasificacion»  → clasificación del nivel (subnivel de tipo localidad);
+  //     «catalogo» / «ignorar»; y «igual:X» cuando un nombre contiene a otro (sugerencia, nunca automática).
+  //   Propuesta: persona que aparece una sola vez → asignación; misma persona en varias localidades o fila sin persona → clasificación.
   function proponerLocalidades(A, I) {
     const porNodo = new Map();
     A.filas.forEach((f) => { if (!f.__nodo) return; if (!porNodo.has(f.__nodo)) porNodo.set(f.__nodo, []); porNodo.get(f.__nodo).push(f); });
+    A.locComunes = [];
     porNodo.forEach((filas, key) => {
       const N = A.nodos.get(key);
       const locs = [...new Set(filas.map((f) => f.__loc).filter(Boolean))];
       if (!locs.length) return;
-      const todas = filas.every((f) => f.__loc === locs[0]);
-      if (locs.length === 1 && todas) {
-        if (N.tipo === 'localidad' && normEnc(N.nombre) === normEnc(locs[0])) N.localidad = locs[0];
-        else N.localidad = locs[0];
-        return;
-      }
+      if (locs.length === 1 && filas.every((f) => f.__loc === locs[0])) { N.localidad = locs[0]; A.locComunes.push({ nivel: N.clave + ' ' + N.nombre, localidad: locs[0], filas: filas.map((f) => f.__n) }); return; }
       locs.forEach((L) => {
         const fs = filas.filter((f) => f.__loc === L);
-        decision(A, { tipo: 'localidad', titulo: `${N.clave} ${N.nombre}: localidad «${L}» en ${fs.length} de ${filas.length} filas`, detalle: 'Las filas de este nivel tienen localidades distintas. La localidad no se convierte en nivel salvo que lo indiques.',
-          opciones: [['excepcion', 'Localidad de las personas de esas filas (excepción en su asignación); se registra en el catálogo'], ['nivel', 'Crear un nivel de tipo localidad debajo de ' + N.clave + ' y colocar ahí esas filas'], ['catalogo', 'Solo registrarla en el catálogo de localidades'], ['ignorar', 'Ignorar']],
-          propuesta: 'excepcion', bloqueante: true, nodo: key, localidad: L, filas: fs.map((f) => f.__n) });
+        const vals = fs.map((f) => f.__valor && A.valores.find((v) => v.key === f.__valor));
+        const particular = fs.every((f, i) => vals[i] && vals[i].filas.length === 1 && vals[i].loc.size === 1 && vals[i].decision.categoria !== 'grupo');
+        const similares = locs.filter((o) => o !== L && normEnc(o).length >= 2 && normEnc(L).length >= 2 && (normEnc(o).startsWith(normEnc(L)) || normEnc(L).startsWith(normEnc(o))));
+        const origen = fs.map((f) => `fila ${f.__n}: encargado «${f.__ter || '—'}»${f.__nota ? ' · nota del archivo: ' + f.__nota : ''}`).join(' | ');
+        const opciones = [['asignacion', 'Localidad particular de la(s) persona(s) de esas filas (asignación)'], ['clasificacion', 'Clasificación del nivel: subnivel de tipo localidad debajo de ' + N.clave], ['catalogo', 'Solo registrarla en el catálogo de localidades'], ['ignorar', 'Ignorar (queda en el registro)']]
+          .concat(similares.map((o) => ['igual:' + o, `Es el mismo punto que «${o}» (se usa «${o}» y «${L}» se guarda como nombre alterno)`]));
+        decision(A, { tipo: 'localidad', titulo: `${N.clave} ${N.nombre} · localidad «${L}» (${fs.length} de ${filas.length} filas)`,
+          detalle: `Origen: ${origen}.` + (particular ? ' Una persona con su localidad: se sugiere localidad particular.' : ' La misma persona aparece con varias localidades o la fila no tiene persona: se sugiere clasificación del nivel.') + (similares.length ? ` Posible mismo punto que ${similares.map((o) => '«' + o + '»').join(', ')} — no se fusiona sin tu confirmación.` : ''),
+          opciones, propuesta: particular ? 'asignacion' : 'clasificacion', bloqueante: true, nodo: key, localidad: L, filas: fs.map((f) => f.__n) });
       });
+    });
+  }
+
+  // Empresa operativa por proyecto: obligatoria antes de confirmar; nunca se inventa.
+  function decisionesEmpresa(A, ctx) {
+    const emps = (ctx.empresas || []).filter((e) => e.activo !== false);
+    A.proyectos.forEach((P) => {
+      if (P.empresa_id) return;
+      if (P.existente && P.existente.empresa_id) { P.empresa_id = P.existente.empresa_id; return; }
+      P.decEmpresa = decision(A, { tipo: 'empresa', titulo: `${P.existente ? P.existente.nombre : P.nombre}`, detalle: P.empresaTexto ? `El archivo dice «${P.empresaTexto}», que no está registrada en Empresas.` : 'El archivo no trae empresa operativa para este proyecto.',
+        opciones: emps.map((e) => [e.id, e.nombre]), propuesta: null, bloqueante: true, ref: P.ref });
     });
   }
 
@@ -323,6 +350,7 @@
     }
     pend.forEach((f) => A.errores.push(`Fila ${f.n}: el nivel padre ${f.kp} no existe ni en el archivo ni en BeeHuman.`));
     if (aoaAsig && aoaAsig.length > 1) analizarAsignacionesCanon(A, I, aoaAsig, ctx);
+    decisionesEmpresa(A, ctx);
     return A;
   }
   function analizarAsignacionesCanon(A, I, aoa, ctx) {
@@ -347,35 +375,42 @@
   function pendientes(A) { return A.decisiones.filter((d) => d.bloqueante && !d.elegido); }
 
   // Dos responsables vigentes en un mismo nivel no están permitidos: se revisa con las decisiones actuales.
-  function conflictos(A, ctx) {
-    const I = indiceContexto(ctx); const out = []; const porNodo = new Map();
-    A.valores.forEach((V) => { const e = V.decision.elegido || V.decision.propuesta; if (['responsable', 'responsable_y_trabajador', 'responsable_externo'].includes(e)) { if (!porNodo.has(V.nodo)) porNodo.set(V.nodo, []); porNodo.get(V.nodo).push(V.texto); } });
-    porNodo.forEach((lista, k) => { const N = A.nodos.get(k); if (lista.length > 1) out.push(`${N.clave} ${N.nombre}: ${lista.length} responsables (${lista.join(', ')}). Solo puede haber uno vigente; marca a los demás como trabajadores o grupo.`); });
+  function conflictos(A) {
+    const out = []; const porNodo = new Map();
+    A.valores.forEach((V) => { const e = V.decision.elegido || (V.decision.bloqueante ? null : V.decision.propuesta); if (e === 'responsable' || e === 'responsable_y_trabajador') { if (!porNodo.has(V.nodo)) porNodo.set(V.nodo, []); porNodo.get(V.nodo).push(V.texto); } });
+    porNodo.forEach((lista, k) => { const N = A.nodos.get(k); if (lista.length > 1) out.push(`${N.clave} ${N.nombre}: ${lista.length} responsables (${lista.join(', ')}). Solo puede haber uno vigente; marca a los demás como trabajadores.`); });
     return out;
   }
+
+  const TXT_CAT = { asignacion: 'Asignación de trabajador (con ficha)', pendiente_trabajador: 'Trabajador pendiente de vincular', responsable: 'Responsable del nivel (con ficha)', pendiente_responsable: 'Responsable pendiente de vincular', grupo: 'Grupo sin responsable', subnivel: 'Subnivel / clasificación', nivel: 'Nivel (fila sin encargado o subnivel con clave)', ignorado: 'Ignorado (solo en el registro)', sin_destino: 'SIN DESTINO' };
+  const TXT_LOC = { nivel: 'localidad del nivel', particular: 'localidad particular de la persona', clasificacion: 'clasificación del nivel (subnivel)', catalogo: 'solo en el catálogo', ignorada: 'ignorada' };
 
   function construirPlan(A, ctx, opciones) {
     opciones = opciones || {};
     const I = indiceContexto(ctx);
-    const plan = { archivo: A.archivo, formato: A.formato, filas: A.filas.map((f) => { const o = {}; Object.keys(f).forEach((k) => { if (k === '__n' || !k.startsWith('__')) o[k === '__n' ? 'fila' : k] = f[k]; }); if (f.__hc != null) o.HC = o.HC ?? f.__hc; return o; }), decisiones: [], resumen: { fuente_por_nivel: {}, columnas_monto: A.columnasMonto, pendientes_sin_ficha: [] }, localidades: [], proyectos: [], nodos: [], alias: [], responsables: [], asignaciones: [] };
+    const limpia = (f) => { const o = {}; Object.keys(f).forEach((k) => { if (k === '__n' || !k.startsWith('__')) o[k === '__n' ? 'fila' : k] = f[k]; }); return o; };
+    const plan = { archivo: A.archivo, formato: A.formato, filas: A.filas.map(limpia), decisiones: [], resumen: { fuente_por_nivel: {}, columnas_monto: A.columnasMonto, localidades_comunes: A.locComunes || [], traza: [], conciliacion: {} }, localidades: [], proyectos: [], nodos: [], alias: [], responsables: [], asignaciones: [], pendientes: [] };
     const locRef = new Map();
     const usarLoc = (nombre) => { const k = normEnc(nombre); if (!k) return null; if (!locRef.has(k)) { const r = ref('L'); locRef.set(k, r); plan.localidades.push({ ref: r, nombre: mayus(nombre) }); } return locRef.get(k); };
-    A.decisiones.forEach((d) => plan.decisiones.push({ id: d.id, tipo: d.tipo, titulo: d.titulo, elegido: d.elegido || d.propuesta, confirmada: !!d.elegido }));
-    const elegido = (d) => d ? (d.elegido || d.propuesta) : null;
+    const elegido = (d) => d ? (d.elegido || (d.bloqueante ? d.propuesta : d.propuesta)) : null;
+    A.decisiones.forEach((d) => { const e = d.elegido || d.propuesta; plan.decisiones.push({ id: d.id, tipo: d.tipo, titulo: d.titulo, elegido: e, texto: ((d.opciones || []).find((o) => o[0] === e) || [])[1] || e, confirmada: !!d.elegido }); });
+    const info = new Map(); // ref → {clave, nombre, proyecto}
+    const fuenteNivel = (P, clave) => (P.clave || '') + ' / ' + clave;
 
     // Proyectos
     A.proyectos.forEach((P) => {
       const dist = elegido(P.decision) === 'distinto';
+      const empresa_id = P.empresa_id || (P.decEmpresa ? P.decEmpresa.elegido : null) || null;
+      P._nombreFinal = P.existente && !dist ? P.existente.nombre : P.nombre;
       if (P.existente && !dist) {
-        const cambia = (!P.existente.clave && P.clave) || (P.empresa_id && P.empresa_id !== P.existente.empresa_id);
-        plan.proyectos.push({ ref: P.ref, id: P.existente.id, clave: P.clave, nombre: P.existente.nombre, empresa_id: P.empresa_id, accion: cambia ? 'actualizar' : 'referencia' });
-      } else plan.proyectos.push({ ref: P.ref, clave: dist ? P.clave + '·B' : P.clave, nombre: P.nombre, empresa_id: P.empresa_id, accion: 'crear' });
+        const cambia = (!P.existente.clave && P.clave) || (empresa_id && empresa_id !== P.existente.empresa_id);
+        plan.proyectos.push({ ref: P.ref, id: P.existente.id, clave: P.clave, nombre: P.existente.nombre, empresa_id, accion: cambia ? 'actualizar' : 'referencia' });
+      } else plan.proyectos.push({ ref: P.ref, clave: dist ? P.clave + '·B' : P.clave, nombre: P.nombre, empresa_id, accion: 'crear' });
     });
 
-    // Niveles (padre → hijo), con alias y niveles «distintos» para nombres adicionales.
+    // Niveles del archivo (padre → hijo); misma clave con otro nombre según la decisión (alias / renombrar / distinto)
     const ordenados = [...A.nodos.values()].sort((a, b) => a.nivel - b.nivel);
-    const extra = []; // niveles creados por decisión
-    const refPorKey = new Map();
+    const extra = []; const refPorKey = new Map();
     ordenados.forEach((N) => {
       const P = A.proyectos.get(N.proyKey);
       const padreRef = N.padreKey ? refPorKey.get(N.padreKey) : null;
@@ -385,77 +420,148 @@
       if (N.existente && dEx !== 'distinto') {
         const renombrar = dEx === 'renombrar';
         const cambia = renombrar || (locR && N.existente.localidad_id == null) || (N.tipo && N.tipo !== N.existente.tipo && !N.soloReferencia && A.formato === 'canonico');
-        plan.nodos.push({ ref: N.ref, id: N.existente.id, proyecto_ref: P.ref, clave: N.existente.clave, nombre: renombrar ? nombres[0] : N.existente.nombre, tipo: A.formato === 'canonico' ? N.tipo : null, localidad_ref: N.existente.localidad_id ? null : locR, renombrar, accion: cambia ? 'actualizar' : 'referencia' });
+        const nombre = renombrar ? nombres[0] : N.existente.nombre;
+        plan.nodos.push({ ref: N.ref, id: N.existente.id, proyecto_ref: P.ref, clave: N.existente.clave, nombre, tipo: A.formato === 'canonico' ? N.tipo : null, localidad_ref: N.existente.localidad_id ? null : locR, renombrar, accion: cambia ? 'actualizar' : 'referencia' });
         const alterno = renombrar ? [N.existente.nombre] : [];
-        nombres.forEach((x) => { if (normEnc(x) !== normEnc(renombrar ? nombres[0] : N.existente.nombre)) alterno.push(x); });
+        nombres.forEach((x) => { if (normEnc(x) !== normEnc(nombre)) alterno.push(x); });
         if (dAl === 'distinto') alterno.length = renombrar ? 1 : 0;
         alterno.forEach((t) => plan.alias.push({ nodo_ref: N.ref, texto: t, fuente: A.archivo || 'importación' }));
+        info.set(N.ref, { clave: N.existente.clave, nombre, proyecto: P._nombreFinal });
       } else {
         const clave = N.existente ? N.clave + '·B' : N.clave;
         plan.nodos.push({ ref: N.ref, proyecto_ref: P.ref, padre_ref: padreRef, nivel: N.nivel, clave, nombre: nombres[0], tipo: N.tipo, localidad_ref: locR, accion: 'crear' });
-        if (dAl === 'distinto') nombres.slice(1).forEach((x, i) => { const r = ref('N'); extra.push({ ref: r, proyecto_ref: P.ref, padre_ref: padreRef, nivel: N.nivel, clave: N.clave + '·' + String.fromCharCode(66 + i + (N.existente ? 1 : 0)), nombre: x, tipo: N.tipo, localidad_ref: locR, accion: 'crear' }); });
+        info.set(N.ref, { clave, nombre: nombres[0], proyecto: P._nombreFinal });
+        if (dAl === 'distinto') nombres.slice(1).forEach((x, i) => { const r = ref('N'); const c2 = N.clave + '·' + String.fromCharCode(66 + i + (N.existente ? 1 : 0)); extra.push({ ref: r, proyecto_ref: P.ref, padre_ref: padreRef, nivel: N.nivel, clave: c2, nombre: x, tipo: N.tipo, localidad_ref: locR, accion: 'crear' }); info.set(r, { clave: c2, nombre: x, proyecto: P._nombreFinal }); N._extraPorNombre = N._extraPorNombre || new Map(); N._extraPorNombre.set(x, r); });
         else nombres.slice(1).forEach((x) => plan.alias.push({ nodo_ref: N.ref, texto: x, fuente: A.archivo || 'importación' }));
       }
       if (N.aliasCanon) N.aliasCanon.forEach((t) => plan.alias.push({ nodo_ref: N.ref, texto: t, fuente: A.archivo || 'importación' }));
       refPorKey.set(N.key, N.ref);
-      plan.resumen.fuente_por_nivel[(P.clave || '') + ' / ' + N.clave] = { filas: N.fuente.filas, hc: N.fuente.hc, montos: N.fuente.montos };
+      plan.resumen.fuente_por_nivel[fuenteNivel(P, N.clave)] = { filas: N.fuente.filas, hc: N.fuente.hc, montos: N.fuente.montos };
       if (N.respCanon) {
         const dR = A.decisiones.find((d) => d.tipo === 'responsable_canon' && d.nodo === N.key); const e = elegido(dR);
         if (e === 'ninguno') { /* sin responsable */ }
         else if (e === 'persona') plan.responsables.push({ nodo_ref: N.ref, personal_id: dR.persona, reemplazar: !!opciones.reemplazarResponsables });
-        else plan.responsables.push(Object.assign({ nodo_ref: N.ref, reemplazar: !!opciones.reemplazarResponsables }, N.respCanon.personal_id ? { personal_id: N.respCanon.personal_id } : { externo: N.respCanon.externo }));
+        else if (N.respCanon.personal_id) plan.responsables.push({ nodo_ref: N.ref, personal_id: N.respCanon.personal_id, reemplazar: !!opciones.reemplazarResponsables });
+        else plan.pendientes.push({ nodo_ref: N.ref, texto: N.respCanon.externo, rol: 'responsable', tambien_trabaja: false, filas: [], fuente: [] });
       }
     });
     plan.nodos.push(...extra);
+    const nuevoNodo = (N, clave, nombre, tipo, locR) => {
+      const P = A.proyectos.get(N.proyKey); const r = ref('N');
+      clave = clave.slice(0, 40);
+      plan.nodos.push({ ref: r, proyecto_ref: P.ref, padre_ref: N.ref, nivel: N.nivel + 1, clave, nombre, tipo, localidad_ref: locR || null, accion: 'crear' });
+      info.set(r, { clave, nombre, proyecto: P._nombreFinal }); return r;
+    };
+    const slug = (t) => normEnc(t).replace(/\s+/g, '');
 
-    // Decisiones de localidad (filas con localidades distintas dentro de un nivel)
-    const locFila = new Map(); // n de fila → {loc_ref, nodo_ref}
-    A.decisiones.filter((d) => d.tipo === 'localidad').forEach((d) => {
-      const e = elegido(d); const N = A.nodos.get(d.nodo);
-      if (e === 'ignorar') return;
-      const lr = usarLoc(d.localidad);
-      if (e === 'excepcion') d.filas.forEach((n) => locFila.set(n, { loc_ref: lr }));
-      else if (e === 'nivel') {
-        const r = ref('N'); const clave = N.clave + '-' + normEnc(d.localidad).replace(/\s+/g, '').slice(0, 20);
-        plan.nodos.push({ ref: r, proyecto_ref: A.proyectos.get(N.proyKey).ref, padre_ref: N.ref, nivel: N.nivel + 1, clave, nombre: d.localidad, tipo: 'localidad', localidad_ref: lr, accion: 'crear' });
-        d.filas.forEach((n) => locFila.set(n, { nodo_ref: r }));
+    // Localidades: primero las decisiones directas; después las «igual:X» (usan el destino de X).
+    const locRes = new Map(); const kLoc = (nodo, L) => nodo + '||' + L;
+    const locDecs = A.decisiones.filter((d) => d.tipo === 'localidad');
+    const subLoc = new Map();
+    const aplicar = (d, e, L) => {
+      const N = A.nodos.get(d.nodo);
+      if (e === 'asignacion') return { modo: 'particular', loc_ref: usarLoc(L), nombre: L };
+      if (e === 'clasificacion') {
+        const k = N.key + '|LOC|' + normEnc(L);
+        if (!subLoc.has(k)) { const lr = usarLoc(L); const P = A.proyectos.get(N.proyKey); const clave = N.clave + '-' + slug(L); subLoc.set(k, { r: nuevoNodo(N, clave, L, 'localidad', lr), lr, clave }); plan.resumen.fuente_por_nivel[fuenteNivel(P, clave.slice(0, 40))] = { filas: d.filas.length, hc: null, montos: {} }; }
+        const x = subLoc.get(k); return { modo: 'clasificacion', nodo_ref: x.r, loc_ref: x.lr, nombre: L };
       }
+      if (e === 'catalogo') { usarLoc(L); return { modo: 'catalogo', nombre: L }; }
+      return { modo: 'ignorada', nombre: L };
+    };
+    locDecs.forEach((d) => { const e = elegido(d); if (!String(e).startsWith('igual:')) locRes.set(kLoc(d.nodo, d.localidad), aplicar(d, e, d.localidad)); });
+    locDecs.forEach((d) => {
+      const e = elegido(d); if (!String(e).startsWith('igual:')) return;
+      const X = e.slice(6); const dX = locDecs.find((x) => x.nodo === d.nodo && x.localidad === X);
+      let res = locRes.get(kLoc(d.nodo, X));
+      if (!res) { const eX = elegido(dX); res = aplicar(dX || d, String(eX).startsWith('igual:') ? 'clasificacion' : eX, X); locRes.set(kLoc(d.nodo, X), res); }
+      if (res.nodo_ref) plan.alias.push({ nodo_ref: res.nodo_ref, texto: d.localidad, fuente: A.archivo || 'importación' });
+      locRes.set(kLoc(d.nodo, d.localidad), Object.assign({}, res, { igualA: X, nombre: d.localidad }));
     });
+    const locDeFila = (f) => {
+      if (!f.__loc) return null;
+      const r = locRes.get(kLoc(f.__nodo, f.__loc)); if (r) return r;
+      const N = A.nodos.get(f.__nodo); if (N && N.localidad === f.__loc) return { modo: 'nivel', nombre: f.__loc };
+      return null;
+    };
+
+    // Traza por fila
+    const traza = new Map();
+    A.filas.forEach((f) => {
+      const lf = locDeFila(f); const N = f.__nodo ? A.nodos.get(f.__nodo) : null;
+      const P = N ? A.proyectos.get(N.proyKey) : null;
+      const base = N ? (lf && lf.nodo_ref ? lf.nodo_ref : refPorKey.get(N.key)) : null;
+      traza.set(f.__n, { n: f.__n, proyecto: f.__proy || '', estructura: f.__est || '', encargado: f.__ter || '', loc: f.__loc || '', nota: f.__nota || '', destino: base, cat: N ? 'nivel' : 'sin_destino', persona: '', locTxt: lf ? (lf.igualA ? `${lf.nombre} → «${lf.igualA}» (${TXT_LOC[lf.modo]})` : `${lf.nombre} (${TXT_LOC[lf.modo]})`) : '', decisiones: [], proyFinal: P ? P._nombreFinal : '' });
+    });
+    const marcar = (n, campos) => Object.assign(traza.get(n), campos);
+    locDecs.forEach((d) => d.filas.forEach((n) => traza.get(n) && traza.get(n).decisiones.push(d.id)));
 
     // Valores de III
-    const nuevoHijo = new Map();
+    const hijos = new Map();
     A.valores.forEach((V) => {
-      const e = elegido(V.decision); const N = A.nodos.get(V.nodo);
-      const filaLoc = V.filas.map((n) => locFila.get(n)).find(Boolean) || {};
-      const nodoRef = filaLoc.nodo_ref || N.ref;
-      if (e === 'grupo' || e === 'localidad') {
+      const e = elegido(V.decision); const N = A.nodos.get(V.nodo); const Nref = refPorKey.get(N.key);
+      V.filas.forEach((n) => traza.get(n).decisiones.push(V.decision.id));
+      const filasV = V.filas.map((n) => A.filas.find((f) => f.__n === n));
+      if (e === 'grupo' || e === 'subnivel') {
         const k = N.key + '|' + V.texto;
-        if (!nuevoHijo.has(k)) {
-          const r = ref('N'); nuevoHijo.set(k, r);
-          const clave = (N.clave + '-' + normEnc(V.texto).replace(/\s+/g, '')).slice(0, 40);
-          plan.nodos.push({ ref: r, proyecto_ref: A.proyectos.get(N.proyKey).ref, padre_ref: N.ref, nivel: N.nivel + 1, clave, nombre: V.texto, tipo: e, localidad_ref: e === 'localidad' ? usarLoc(V.texto) : null, accion: 'crear' });
-          plan.resumen.fuente_por_nivel[(A.proyectos.get(N.proyKey).clave || '') + ' / ' + clave] = { filas: V.filas.length, hc: V.hc, montos: {} };
+        if (!hijos.has(k)) {
+          const tipo = e === 'grupo' ? 'grupo' : (I.loc.has(normEnc(V.texto)) || V.loc.has(V.texto) ? 'localidad' : 'actividad');
+          const r = nuevoNodo(N, N.clave + '-' + slug(V.texto), V.texto, tipo, tipo === 'localidad' ? usarLoc(V.texto) : null);
+          hijos.set(k, r);
+          plan.resumen.fuente_por_nivel[fuenteNivel(A.proyectos.get(N.proyKey), info.get(r).clave)] = { filas: V.filas.length, hc: V.hc, montos: {} };
         }
-      } else if (e === 'responsable' || e === 'responsable_y_trabajador') {
-        if (V.persona) plan.responsables.push({ nodo_ref: N.ref, personal_id: V.persona.id, reemplazar: !!opciones.reemplazarResponsables });
-        else plan.responsables.push({ nodo_ref: N.ref, externo: V.texto, reemplazar: !!opciones.reemplazarResponsables });
-      } else if (e === 'responsable_externo') plan.responsables.push({ nodo_ref: N.ref, externo: V.texto, reemplazar: !!opciones.reemplazarResponsables });
-      if ((e === 'trabajador' || e === 'responsable_y_trabajador') && V.persona) {
-        const ya = I.principal.get(V.persona.id);
-        const yaAqui = ya && N.existente && ya.nodo_id === N.existente.id;
-        if (!yaAqui) plan.asignaciones.push({ personal_id: V.persona.id, nodo_ref: nodoRef, tipo: ya && !opciones.cerrarPrincipal ? 'adicional' : 'principal', cerrar_principal: !!opciones.cerrarPrincipal, localidad_ref: filaLoc.loc_ref || null });
+        V.filas.forEach((n) => marcar(n, { destino: hijos.get(k), cat: e === 'grupo' ? 'grupo' : 'subnivel' }));
+        return;
       }
-      if (e === 'trabajador_pendiente' || ((e === 'trabajador') && !V.persona)) plan.resumen.pendientes_sin_ficha.push({ nivel: N.clave, texto: V.texto, filas: V.filas, hc_fuente: V.hc });
+      if (e === 'ignorar') { V.filas.forEach((n) => marcar(n, { cat: 'ignorado' })); return; }
+      if (e === 'responsable' || e === 'responsable_y_trabajador') {
+        const tambien = e === 'responsable_y_trabajador';
+        if (V.persona) {
+          plan.responsables.push({ nodo_ref: Nref, personal_id: V.persona.id, reemplazar: !!opciones.reemplazarResponsables });
+          if (tambien) { const ya = I.principal.get(V.persona.id); if (!(ya && N.existente && ya.nodo_id === N.existente.id)) plan.asignaciones.push({ personal_id: V.persona.id, nodo_ref: Nref, tipo: ya && !opciones.cerrarPrincipal ? 'adicional' : 'principal', cerrar_principal: !!opciones.cerrarPrincipal }); }
+          V.filas.forEach((n) => marcar(n, { cat: 'responsable', persona: V.persona.nombre_completo + (tambien ? ' (también trabaja)' : ''), responsableDe: Nref }));
+        } else {
+          plan.pendientes.push({ nodo_ref: Nref, texto: V.texto, rol: 'responsable', tambien_trabaja: tambien, filas: V.filas, fuente: filasV.map(limpia), hc_fuente: V.hc });
+          V.filas.forEach((n) => marcar(n, { cat: 'pendiente_responsable', persona: 'Pendiente de vincular' + (tambien ? ' (también trabaja)' : ''), responsableDe: Nref }));
+        }
+        return;
+      }
+      // trabajador: agrupado por destino (nivel, o subnivel de clasificación de su localidad)
+      const grupos = new Map();
+      V.filas.forEach((n) => { const t = traza.get(n); const k = t.destino || Nref; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(n); });
+      let primera = true;
+      grupos.forEach((ns, destRef) => {
+        const f0 = A.filas.find((f) => f.__n === ns[0]); const lf = locDeFila(f0);
+        const locR = lf && lf.modo === 'particular' ? lf.loc_ref : null;
+        if (V.persona) {
+          const ya = I.principal.get(V.persona.id);
+          const tipo = !primera ? 'adicional' : (ya && !opciones.cerrarPrincipal ? 'adicional' : 'principal');
+          if (!(ya && N.existente && ya.nodo_id === N.existente.id && primera)) plan.asignaciones.push({ personal_id: V.persona.id, nodo_ref: destRef, tipo, cerrar_principal: !!opciones.cerrarPrincipal && primera, localidad_ref: locR });
+          ns.forEach((n) => marcar(n, { cat: 'asignacion', persona: V.persona.nombre_completo + (tipo === 'adicional' ? ' (adicional)' : '') }));
+        } else {
+          plan.pendientes.push({ nodo_ref: destRef, texto: V.texto, rol: 'trabajador', tambien_trabaja: false, localidad_ref: locR, filas: ns, fuente: ns.map((n) => limpia(A.filas.find((f) => f.__n === n))), hc_fuente: grupos.size === 1 ? V.hc : null });
+          ns.forEach((n) => marcar(n, { cat: 'pendiente_trabajador', persona: 'Pendiente de vincular' }));
+        }
+        primera = false;
+      });
     });
 
     // Asignaciones del formato canónico
     A.asignacionesCanon.forEach((x) => {
-      const nodoRef = refPorKey.get(x.nodo) || (() => { const ex = I.nodo.get(x.nodo); const r = ref('N'); plan.nodos.push({ ref: r, id: ex.id, accion: 'referencia', clave: ex.clave }); refPorKey.set(x.nodo, r); return r; })();
+      const nodoRef = refPorKey.get(x.nodo) || (() => { const ex = I.nodo.get(x.nodo); const r = ref('N'); plan.nodos.push({ ref: r, id: ex.id, accion: 'referencia', clave: ex.clave }); refPorKey.set(x.nodo, r); info.set(r, { clave: ex.clave, nombre: ex.nombre }); return r; })();
       const ya = I.principal.get(x.personal_id);
       plan.asignaciones.push({ personal_id: x.personal_id, nodo_ref: nodoRef, tipo: x.tipo === 'principal' && ya && !opciones.cerrarPrincipal ? 'adicional' : x.tipo, cerrar_principal: !!opciones.cerrarPrincipal, desde: x.desde, hasta: x.hasta, localidad_ref: x.loc ? usarLoc(x.loc) : null });
     });
-    // Un responsable por nivel en el plan (el primero); los demás ya se reportan en conflictos().
     const vistos = new Set(); plan.responsables = plan.responsables.filter((r) => { if (vistos.has(r.nodo_ref)) return false; vistos.add(r.nodo_ref); return true; });
+
+    // Traza final y conciliación
+    const etq = (r) => { const x = info.get(r); return x ? `${x.clave} ${x.nombre}` : ''; };
+    plan.resumen.traza = [...traza.values()].sort((a, b) => a.n - b.n).map((t) => ({
+      'Fila': t.n, 'Proyecto (archivo)': t.proyecto, 'Estructura II (archivo)': t.estructura, 'Encargado III (archivo)': t.encargado, 'Localidad (archivo)': t.loc, 'Nota del archivo': t.nota,
+      'Proyecto en BeeHuman': t.proyFinal, 'Nivel destino en BeeHuman': t.destino ? etq(t.destino) : '', 'Qué se crea': TXT_CAT[t.cat] + (t.responsableDe ? ' de ' + etq(t.responsableDe) : ''), 'Persona': t.persona, 'Localidad en BeeHuman': t.locTxt, 'Decisiones': t.decisiones.join(', ') }));
+    const cuenta = {}; traza.forEach((t) => { cuenta[t.cat] = (cuenta[t.cat] || 0) + 1; });
+    plan.resumen.conciliacion = { filas_archivo: A.filas.length, con_destino: [...traza.values()].filter((t) => t.destino).length, sin_destino: [...traza.values()].filter((t) => !t.destino).length, por_tipo: Object.fromEntries(Object.entries(cuenta).map(([k, v]) => [TXT_CAT[k], v])) };
+    plan._info = info;
     return plan;
   }
 
@@ -463,13 +569,50 @@
     const c = (arr, a) => arr.filter((x) => x.accion === a).length;
     return { proyectosNuevos: c(plan.proyectos, 'crear'), proyectosActualizados: c(plan.proyectos, 'actualizar'), proyectosSinCambio: c(plan.proyectos, 'referencia'),
       nivelesNuevos: c(plan.nodos, 'crear'), nivelesActualizados: c(plan.nodos, 'actualizar'), nivelesSinCambio: c(plan.nodos, 'referencia'),
-      alias: plan.alias.length, localidades: plan.localidades.length, responsables: plan.responsables.length, asignaciones: plan.asignaciones.length, pendientesSinFicha: plan.resumen.pendientes_sin_ficha.length };
+      alias: plan.alias.length, localidades: plan.localidades.length, responsables: plan.responsables.length, asignaciones: plan.asignaciones.length,
+      pendientesTrabajador: plan.pendientes.filter((p) => p.rol === 'trabajador').length, pendientesResponsable: plan.pendientes.filter((p) => p.rol === 'responsable').length,
+      pendientesSinFicha: plan.pendientes.filter((p) => p.rol === 'trabajador').length };
+  }
+
+  // Explicación en lenguaje llano de lo detectado y del resultado (paso 1 de la simulación y hoja «Resumen» del Excel).
+  function explicar(A, plan) {
+    const R = resumenPlan(plan); const out = [];
+    const proy = [...A.proyectos.values()]; const exist = proy.filter((p) => p.existente).length;
+    const niv = [...A.nodos.values()];
+    out.push(`El archivo tiene ${A.filas.length} filas de detalle de ${proy.length} proyecto(s) y ${niv.length} nivel(es) con clave.`);
+    out.push(`Proyectos: ${exist} ya existen en BeeHuman${proy.length - exist ? ` y ${proy.length - exist} son nuevos` : ''}. «Con cambio» significa que se les completa la clave${proy.some((p) => p.decEmpresa) ? ' y la empresa operativa que elijas' : ''}; no se renombran.`);
+    const cats = {}; A.valores.forEach((V) => { cats[V.decision.categoria] = (cats[V.decision.categoria] || 0) + 1; });
+    out.push(`Columna III (encargado): ${A.valores.length} valor(es) distintos → ${Object.entries(cats).map(([k, v]) => `${v} ${CATEGORIAS[k].titulo.toLowerCase()}`).join(', ')}.`);
+    const nDec = A.decisiones.filter((d) => d.tipo === 'localidad').length;
+    out.push(`Localidades: ${(A.locComunes || []).length} son comunes a todo su nivel (se guardan en el nivel y la heredan sus niveles de abajo) y ${nDec} varían dentro de un nivel (tú decides si son de la persona o clasificación del nivel). Catálogo resultante: ${R.localidades} localidad(es); los nombres parecidos no se fusionan.`);
+    const creados = plan.nodos.filter((n) => n.accion === 'crear'); const base = creados.filter((n) => !n.padre_ref).length;
+    out.push(`Niveles nuevos: ${creados.length} = ${base} de la columna II + ${creados.length - base} debajo de ellos (grupos, subniveles o clasificaciones de localidad, según tus decisiones).`);
+    out.push(`Personas: ${R.responsables} responsable(s) y ${R.asignaciones} asignación(es) con ficha; ${R.pendientesTrabajador} trabajador(es) y ${R.pendientesResponsable} responsable(s) quedan pendientes de vincular porque aún no tienen ficha.`);
+    const c = plan.resumen.conciliacion;
+    out.push(`Conciliación: ${c.filas_archivo} filas → ${c.con_destino} con nivel destino, ${c.sin_destino} sin destino. ${Object.entries(c.por_tipo).map(([k, v]) => `${k}: ${v}`).join(' · ')}.`);
+    return out;
+  }
+
+  // Libro de conciliación (SheetJS): Resumen, Traza por fila, Niveles, Pendientes, Localidades, Decisiones.
+  function libroConciliacion(XLSX, A, plan) {
+    const wb = XLSX.utils.book_new(); const info = plan._info || new Map();
+    const etq = (r) => { const x = info.get(r); return x ? `${x.clave} ${x.nombre}` : ''; };
+    const loc = (r) => r ? (plan.localidades.find((l) => l.ref === r) || {}).nombre || '' : '';
+    const proy = (r) => (plan.proyectos.find((p) => p.ref === r) || {}).nombre || '';
+    const hoja = (nombre, filas) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas.length ? filas : [{ '': 'Sin registros' }]), nombre);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Conciliación de la importación de estructura · BeeHuman'], ['Archivo', A.archivo || ''], ['Generado', new Date().toISOString().replace('T', ' ').slice(0, 16)], ['Decisiones por confirmar', pendientes(A).length + (pendientes(A).length ? ' (aún no se puede confirmar)' : ' (listo para confirmar)')], [], ['Qué encontramos y qué se guardará']].concat(explicar(A, plan).map((t) => [t])).concat([[], ['Conciliación por tipo de destino', 'Filas']]).concat(Object.entries(plan.resumen.conciliacion.por_tipo).map(([k, v]) => [k, v])).concat([['Total filas del archivo', plan.resumen.conciliacion.filas_archivo], ['Con nivel destino', plan.resumen.conciliacion.con_destino], ['Sin destino', plan.resumen.conciliacion.sin_destino]])), 'Resumen');
+    hoja('Traza por fila', plan.resumen.traza);
+    hoja('Niveles', plan.nodos.filter((n) => n.accion !== 'referencia' || n.renombrar).map((n) => { const f = plan.resumen.fuente_por_nivel[((plan.proyectos.find((p) => p.ref === n.proyecto_ref) || {}).clave || '') + ' / ' + n.clave] || {}; return Object.assign({ 'Proyecto': proy(n.proyecto_ref), 'Clave': n.clave, 'Nombre': n.nombre, 'Nivel padre': n.padre_ref ? etq(n.padre_ref) : '(debajo del proyecto)', 'Tipo': TIPOS[n.tipo] || n.tipo || '', 'Localidad': loc(n.localidad_ref), 'Acción': { crear: 'Alta', actualizar: 'Cambio', referencia: 'Sin cambio' }[n.accion], 'Filas en la fuente': f.filas ?? '', 'HC en la fuente': f.hc ?? '' }, Object.fromEntries(Object.entries(f.montos || {}).map(([k, v]) => ['Fuente ' + k, v]))); }));
+    hoja('Pendientes de vincular', plan.pendientes.map((p) => ({ 'Nivel': etq(p.nodo_ref), 'Texto original': p.texto, 'Rol': p.rol === 'responsable' ? 'Responsable' + (p.tambien_trabaja ? ' (también trabaja)' : '') : 'Trabajador', 'Filas del archivo': (p.filas || []).join(', '), 'HC en la fuente': p.hc_fuente ?? '', 'Localidad particular': loc(p.localidad_ref) })));
+    hoja('Localidades', (plan.resumen.localidades_comunes || []).map((l) => ({ 'Localidad': l.localidad, 'Nivel': l.nivel, 'Destino': 'Localidad del nivel (común a todas sus filas)', 'Filas': l.filas.join(', ') }))
+      .concat(A.decisiones.filter((d) => d.tipo === 'localidad').map((d) => { const e = d.elegido || d.propuesta; return { 'Localidad': d.localidad, 'Nivel': d.titulo.split(' · ')[0], 'Destino': ((d.opciones.find((o) => o[0] === e) || [])[1] || e) + (d.elegido ? '' : ' (PROPUESTA, sin confirmar)'), 'Filas': d.filas.join(', ') }; })));
+    hoja('Decisiones', plan.decisiones.map((d) => ({ 'Id': d.id, 'Tipo': d.tipo, 'Asunto': d.titulo, 'Decisión': d.texto || '', 'Estado': d.confirmada ? 'Confirmada' : (d.elegido ? 'Propuesta (sin confirmar)' : 'Sin elegir') })));
+    return wb;
   }
 
   // ------------------------------------------------------------- árbol y acumulados
-  // Devuelve { raices:[{tipo:'empresa'|'proyecto'|'nodo', ...hijos}], sinAsignar, total }.
   // HC = personas DISTINTAS con asignación principal vigente en el nivel o debajo (una persona cuenta una vez,
-  // aunque además sea responsable). Adicionales/temporales se cuentan aparte (personas distintas que no son principales ahí).
+  // aunque además sea responsable). Adicionales/temporales aparte. Pendientes de vincular aparte (no son HC).
   function construirArbol(ctx, filtro) {
     filtro = filtro || {};
     const activo = new Set((ctx.personal || []).filter((p) => !p.fecha_baja && p.estatus !== 'Baja').map((p) => p.id));
@@ -480,6 +623,7 @@
     (ctx.nodos || []).forEach((n) => { if (!filtro.inactivos && n.activo === false) return; nodos.set(n.id, Object.assign({}, n, { hijos: [] })); });
     nodos.forEach((n) => { const p = n.padre_id && nodos.get(n.padre_id); if (p) p.hijos.push(n); else { if (!hijos.has(n.proyecto_id)) hijos.set(n.proyecto_id, []); hijos.get(n.proyecto_id).push(n); } });
     const resp = new Map((ctx.responsables || []).filter((r) => !r.hasta).map((r) => [r.nodo_id, r]));
+    const pend = new Map(); (ctx.pendientes || []).filter((p) => p.estado === 'pendiente').forEach((p) => { if (!pend.has(p.nodo_id)) pend.set(p.nodo_id, []); pend.get(p.nodo_id).push(p); });
     const asig = (ctx.asignaciones || []).filter((a) => !a.hasta && activo.has(a.personal_id));
     const principal = new Map(); const otras = new Map();
     asig.forEach((a) => { const m = a.tipo === 'principal' ? principal : otras; if (!m.has(a.nodo_id)) m.set(a.nodo_id, []); m.get(a.nodo_id).push(a); });
@@ -487,40 +631,54 @@
     const textoResp = (r) => r ? (r.personal_id ? (persona.get(r.personal_id) || {}).nombre_completo || 'Persona' : r.externo) : null;
 
     function recorrer(n, respHer, locHer) {
-      const r = resp.get(n.id);
-      const respEf = r ? { texto: textoResp(r), heredado: false, personal_id: r.personal_id || null } : (respHer ? Object.assign({}, respHer, { heredado: true }) : null);
+      const r = resp.get(n.id); const ps = pend.get(n.id) || [];
+      const pr = ps.find((p) => p.rol === 'responsable');
+      const respEf = r ? { texto: textoResp(r), heredado: false, personal_id: r.personal_id || null } : pr ? { texto: pr.texto, pendiente: true, heredado: false } : (respHer ? Object.assign({}, respHer, { heredado: true }) : null);
       const locEf = n.localidad_id ? { id: n.localidad_id, nombre: (loc.get(n.localidad_id) || {}).nombre, heredada: false } : (locHer ? Object.assign({}, locHer, { heredada: true }) : null);
       n.hijos.sort(ordenClave);
       const set = new Set((principal.get(n.id) || []).map((a) => a.personal_id));
       const directos = new Set(set);
       const otrasSet = new Set((otras.get(n.id) || []).map((a) => a.personal_id));
       const personas = (principal.get(n.id) || []).map((a) => ({ id: a.personal_id, nombre: (persona.get(a.personal_id) || {}).nombre_completo, tipo: 'principal', localidad: a.localidad_id ? (loc.get(a.localidad_id) || {}).nombre : (locEf && locEf.nombre) || null, excepcionLocalidad: !!a.localidad_id, esResponsable: !!(r && r.personal_id === a.personal_id) }))
-        .concat((otras.get(n.id) || []).map((a) => ({ id: a.personal_id, nombre: (persona.get(a.personal_id) || {}).nombre_completo, tipo: a.tipo, hasta: a.hasta })));
-      const hijosR = n.hijos.map((h) => recorrer(h, respEf && { texto: respEf.texto, personal_id: respEf.personal_id }, locEf && { id: locEf.id, nombre: locEf.nombre }));
-      hijosR.forEach((h) => { h._set.forEach((x) => set.add(x)); h._otras.forEach((x) => otrasSet.add(x)); });
+        .concat((otras.get(n.id) || []).map((a) => ({ id: a.personal_id, nombre: (persona.get(a.personal_id) || {}).nombre_completo, tipo: a.tipo, hasta: a.hasta })))
+        .concat(ps.map((p) => ({ id: null, pendienteId: p.id, nombre: p.texto, tipo: 'pendiente', rol: p.rol, localidad: p.localidad_id ? (loc.get(p.localidad_id) || {}).nombre : null })));
+      let pendTotal = ps.filter((p) => p.rol === 'trabajador').length;
+      const hijosR = n.hijos.map((h) => recorrer(h, respEf && !respEf.pendiente && { texto: respEf.texto, personal_id: respEf.personal_id }, locEf && { id: locEf.id, nombre: locEf.nombre }));
+      hijosR.forEach((h) => { h._set.forEach((x) => set.add(x)); h._otras.forEach((x) => otrasSet.add(x)); pendTotal += h.pend; });
       set.forEach((x) => otrasSet.delete(x));
-      return { tipo: 'nodo', id: n.id, clave: n.clave, nombre: n.nombre, tipoNivel: n.tipo || 'area', nivel: n.nivel, activo: n.activo !== false, responsable: respEf, localidad: locEf, hcDirecto: directos.size, hc: set.size, otras: otrasSet.size, personas, hijos: hijosR, _set: set, _otras: otrasSet };
+      return { tipo: 'nodo', id: n.id, clave: n.clave, nombre: n.nombre, tipoNivel: n.tipo || 'area', nivel: n.nivel, activo: n.activo !== false, responsable: respEf, localidad: locEf, hcDirecto: directos.size, hc: set.size, otras: otrasSet.size, pend: pendTotal, personas, hijos: hijosR, _set: set, _otras: otrasSet };
     }
     const proyectos = (ctx.proyectos || []).filter((p) => (!filtro.proyecto || p.id === filtro.proyecto) && (!filtro.empresa || (p.empresa_id || '') === (filtro.empresa === 'sin' ? '' : filtro.empresa)));
     const porEmpresa = new Map();
     proyectos.forEach((p) => {
       const hs = (hijos.get(p.id) || []).sort(ordenClave).map((n) => recorrer(n, null, null));
-      const set = new Set(); const ot = new Set(); hs.forEach((h) => { h._set.forEach((x) => set.add(x)); h._otras.forEach((x) => ot.add(x)); }); set.forEach((x) => ot.delete(x));
+      const set = new Set(); const ot = new Set(); let pe = 0; hs.forEach((h) => { h._set.forEach((x) => set.add(x)); h._otras.forEach((x) => ot.add(x)); pe += h.pend; }); set.forEach((x) => ot.delete(x));
       const sep = separarClave(p.nombre);
-      const nodoP = { tipo: 'proyecto', id: p.id, clave: p.clave || sep.clave || '', nombre: p.nombre, hc: set.size, otras: ot.size, hijos: hs, _set: set, _otras: ot, empresa_id: p.empresa_id || null };
+      const nodoP = { tipo: 'proyecto', id: p.id, clave: p.clave || sep.clave || '', nombre: p.nombre, hc: set.size, otras: ot.size, pend: pe, hijos: hs, _set: set, _otras: ot, empresa_id: p.empresa_id || null };
       const k = p.empresa_id || '';
       if (!porEmpresa.has(k)) porEmpresa.set(k, []);
       porEmpresa.get(k).push(nodoP);
     });
     const raices = [...porEmpresa.entries()].map(([k, ps]) => {
       ps.sort(ordenClave);
-      const set = new Set(); ps.forEach((p) => p._set.forEach((x) => set.add(x)));
-      return { tipo: 'empresa', id: k || 'sin', nombre: k ? ((emp.get(k) || {}).nombre || 'Empresa') : 'Sin empresa operativa', hc: set.size, hijos: ps, _set: set };
+      const set = new Set(); let pe = 0; ps.forEach((p) => { p._set.forEach((x) => set.add(x)); pe += p.pend; });
+      return { tipo: 'empresa', id: k || 'sin', nombre: k ? ((emp.get(k) || {}).nombre || 'Empresa') : 'Sin empresa operativa', hc: set.size, pend: pe, hijos: ps, _set: set };
     }).sort((a, b) => (a.id === 'sin') - (b.id === 'sin') || a.nombre.localeCompare(b.nombre, 'es'));
-    const total = new Set(); raices.forEach((r) => r._set.forEach((x) => total.add(x)));
+    const total = new Set(); let pendT = 0; raices.forEach((r) => { r._set.forEach((x) => total.add(x)); pendT += r.pend; });
     const conPrincipal = new Set(asig.filter((a) => a.tipo === 'principal').map((a) => a.personal_id));
     const sinAsignar = [...activo].filter((id) => !conPrincipal.has(id)).length;
-    return { raices, total: total.size, sinAsignar, activos: activo.size };
+    return { raices, total: total.size, sinAsignar, activos: activo.size, pendientes: pendT };
+  }
+
+  // Sugerencias para vincular un pendiente: fichas cuyas palabras contienen las del texto (o viceversa), ordenadas.
+  function sugerencias(texto, personal) {
+    const k = claveNombre(texto).split(' ').filter(Boolean); if (!k.length) return [];
+    return (personal || []).filter((p) => !p.fecha_baja).map((p) => {
+      const w = new Set(claveNombre(p.nombre_completo).split(' '));
+      const comunes = k.filter((x) => w.has(x)).length;
+      const exacto = comunes === k.length && w.size === k.length;
+      return { persona: p, comunes, exacto, todas: comunes === k.length };
+    }).filter((x) => x.comunes > 0).sort((a, b) => b.exacto - a.exacto || b.todas - a.todas || b.comunes - a.comunes).slice(0, 8);
   }
 
   // Personas por localidad efectiva (la de su asignación o la heredada del nivel), en todos los proyectos.
@@ -538,6 +696,6 @@
       .sort((a, b) => (a.localidad === 'Sin localidad') - (b.localidad === 'Sin localidad') || b.hc - a.hc);
   }
 
-  const api = { TIPOS, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
+  const api = { TIPOS, CATEGORIAS, libroConciliacion, explicar, sugerencias, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.BH_estructuraNucleo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

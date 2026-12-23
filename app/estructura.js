@@ -30,6 +30,17 @@
 #panel-estructura .est-tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
 #panel-estructura .est-tabs button,#panel-estructura .est-btn{margin:0;background:#fff;color:#16264A;border:1px solid #E5E9F1;border-radius:9px;padding:7px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
 #panel-estructura .est-tabs button[aria-current="true"]{background:#16264A;color:#fff;border-color:#16264A}
+#panel-estructura .est-tabs .est-tab-imp{margin-left:auto;background:#F5B400;color:#16264A;border-color:#E0A300;font-weight:700}
+#panel-estructura .est-tabs .est-tab-imp[aria-current="true"]{background:#16264A;color:#F5B400;border-color:#16264A}
+#panel-estructura .est-paso{border:1px solid #E5E9F1;border-radius:12px;margin:14px 0;background:#fff}
+#panel-estructura .est-paso>h3{margin:0;padding:12px 14px;background:#F3F5FA;border-radius:12px 12px 0 0;font-size:15px}
+#panel-estructura .est-paso>h3 span{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#16264A;color:#fff;margin-right:8px;font-size:13px}
+#panel-estructura .est-paso>.est-in{padding:12px 14px}
+#panel-estructura .est-ayuda{font-size:13px;color:#45506A;margin:0 0 6px}
+#panel-estructura .est-ej{font-size:12px;color:#5B6680;background:#F7F8FB;border-left:3px solid #C9D2E5;padding:5px 8px;margin:0 0 8px}
+#panel-estructura details.est-det>summary{cursor:pointer;font-size:13px;font-weight:600;color:#22489E;margin:6px 0}
+#panel-estructura .est-ok{color:#1F6B33;font-weight:600}#panel-estructura .est-falta{color:#8A5A00;font-weight:600}
+#panel-estructura .est-pend{color:#8A5A00;font-style:italic}
 #panel-estructura .est-btn.pri{background:#16264A;color:#fff;border-color:#16264A}
 #panel-estructura .est-btn:disabled{opacity:.45;cursor:default}
 #panel-estructura .est-fil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -79,13 +90,13 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ------------------------------------------------------------------ datos
-  const D = { proyectos: [], nodos: [], responsables: [], asignaciones: [], alias: [], localidades: [], empresas: [], niveles: [], centros: [], importaciones: [] };
+  const D = { proyectos: [], nodos: [], responsables: [], asignaciones: [], alias: [], localidades: [], empresas: [], niveles: [], centros: [], importaciones: [], pendientes: [] };
   let cargado = false;
   const abiertos = new Set(); let seleccion = null; let vista = 'arbol';
   const filtro = { empresa: '', proyecto: '', inactivos: false };
   async function q(p) { const r = await p; if (r.error) throw r.error; return r.data || []; }
   async function cargar() {
-    const [pr, no, re, as, al, lo, em, ni, cc] = await Promise.all([
+    const [pr, no, re, as, al, lo, em, ni, cc, pe] = await Promise.all([
       q(sb.from('proyectos').select('*').order('nombre')),
       q(sb.from('estructura_nodos').select('*')),
       q(sb.from('estructura_responsables').select('*')),
@@ -94,11 +105,12 @@
       q(sb.from('localidades').select('*').order('nombre')),
       q(sb.from('empresas').select('id,nombre,razon_social,activo').order('nombre')),
       q(sb.from('estructura_niveles').select('*').order('orden')),
-      q(sb.from('centros_costo').select('id,nombre,activo').order('nombre'))]);
-    Object.assign(D, { proyectos: pr, nodos: no, responsables: re, asignaciones: as, alias: al, localidades: lo, empresas: em, niveles: ni, centros: cc });
+      q(sb.from('centros_costo').select('id,nombre,activo').order('nombre')),
+      q(sb.from('estructura_pendientes').select('*').order('creado_en'))]);
+    Object.assign(D, { proyectos: pr, nodos: no, responsables: re, asignaciones: as, alias: al, localidades: lo, empresas: em, niveles: ni, centros: cc, pendientes: pe });
     cargado = true;
   }
-  const ctx = () => ({ proyectos: D.proyectos, nodos: D.nodos, responsables: D.responsables, asignaciones: D.asignaciones, alias: D.alias, localidades: D.localidades, empresas: D.empresas, personal: (typeof personal !== 'undefined' ? personal : []) });
+  const ctx = () => ({ pendientes: D.pendientes, proyectos: D.proyectos, nodos: D.nodos, responsables: D.responsables, asignaciones: D.asignaciones, alias: D.alias, localidades: D.localidades, empresas: D.empresas, personal: (typeof personal !== 'undefined' ? personal : []) });
   const nombreNivel = (orden) => { const n = D.niveles.find((x) => x.orden === orden); return n ? n.nombre : 'Nivel ' + orden; };
   const nodoPorId = (id) => D.nodos.find((n) => n.id === id);
   const proyPorId = (id) => D.proyectos.find((p) => p.id === id);
@@ -130,11 +142,11 @@
     raiz.innerHTML = `<div class="card"><div class="est-cab"><div><h2 style="margin:0">Estructura</h2>
       <p class="est-sub">Empresa operativa › proyecto › niveles › personal. El HC cuenta personas distintas con asignación principal vigente (el responsable cuenta si también está asignado como trabajador). Los importes de nómina se suman aquí cuando entre el concentrado (E6).</p></div>
       <button type="button" class="est-btn" id="est-recargar">Actualizar</button></div>
-      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${esAdmin() ? t('importar', 'Importar') : ''}</nav>
+      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${t('pendientes', 'Pendientes de vincular' + (D.pendientes.filter((p) => p.estado === 'pendiente').length ? ' (' + D.pendientes.filter((p) => p.estado === 'pendiente').length + ')' : ''))}${esAdmin() ? `<button type="button" class="est-tab-imp" data-v="importar" aria-current="${vista === 'importar'}">⇪ Importar desde Excel</button>` : ''}</nav>
       <div class="est-msg" id="est-msg" role="status"></div><div id="est-cuerpo"></div></div>`;
     $('est-tabs').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; vista = b.dataset.v; pintar(); };
     $('est-recargar').onclick = async () => { cargado = false; await abrirPanel(); };
-    ({ arbol: pintarArbol, localidad: pintarLocalidad, proyectos: pintarProyectos, importar: pintarImportar })[vista]();
+    ({ arbol: pintarArbol, localidad: pintarLocalidad, proyectos: pintarProyectos, importar: pintarImportar, pendientes: pintarPendientes })[vista]();
   }
 
   // ------------------------------------------------------------------ árbol
@@ -150,13 +162,13 @@
       const abierto = abiertos.has(k);
       const tg = tieneHijos ? `<span class="est-tg" data-tg="${k}">${abierto ? '▾' : '▸'}</span>` : '<span class="est-tg"></span>';
       const pad = `padding-left:${8 + prof * 18}px`;
-      if (n.tipo === 'empresa') filas.push(`<tr class="e-emp"><td style="${pad}">${tg}${esc(n.nombre)}</td><td></td><td></td><td class="n">${n.hc}</td><td class="n"></td></tr>`);
-      else if (n.tipo === 'proyecto') filas.push(`<tr class="e-proy"><td style="${pad}">${tg}${esc(n.nombre)}${n.clave ? `<span class="est-chip">clave ${esc(n.clave)}</span>` : ''}</td><td></td><td></td><td class="n">${n.hc}</td><td class="n">${n.otras || ''}</td></tr>`);
+      if (n.tipo === 'empresa') filas.push(`<tr class="e-emp"><td style="${pad}">${tg}${esc(n.nombre)}</td><td></td><td></td><td class="n">${n.hc}</td><td class="n"></td><td class="n">${n.pend || ''}</td></tr>`);
+      else if (n.tipo === 'proyecto') filas.push(`<tr class="e-proy"><td style="${pad}">${tg}${esc(n.nombre)}${n.clave ? `<span class="est-chip">clave ${esc(n.clave)}</span>` : ''}</td><td></td><td></td><td class="n">${n.hc}</td><td class="n">${n.otras || ''}</td><td class="n">${n.pend || ''}</td></tr>`);
       else {
-        const r = n.responsable ? `<span class="${n.responsable.heredado ? 'est-her' : ''}">${esc(n.responsable.texto)}${n.responsable.heredado ? ' (heredado)' : ''}</span>` : '<span class="est-her">Sin responsable</span>';
+        const r = n.responsable ? (n.responsable.pendiente ? `<span class="est-pend">${esc(n.responsable.texto)} (pendiente de vincular)</span>` : `<span class="${n.responsable.heredado ? 'est-her' : ''}">${esc(n.responsable.texto)}${n.responsable.heredado ? ' (heredado)' : ''}</span>`) : '<span class="est-her">Sin responsable</span>';
         const l = n.localidad ? `<span class="${n.localidad.heredada ? 'est-her' : ''}">${esc(n.localidad.nombre)}${n.localidad.heredada ? ' (heredada)' : ''}</span>` : '';
-        filas.push(`<tr class="e-nodo${seleccion === n.id ? ' e-sel' : ''}${n.activo ? '' : ' e-inact'}" data-nodo="${n.id}"><td style="${pad}">${tg}<b>${esc(n.clave)}</b> ${esc(n.nombre)}<span class="est-chip">${esc(NUC.TIPOS[n.tipoNivel] || n.tipoNivel)}</span>${n.activo ? '' : '<span class="est-chip">inactivo</span>'}</td><td>${r}</td><td>${l}</td><td class="n">${n.hc}</td><td class="n">${n.otras || ''}</td></tr>`);
-        if (abierto) n.personas.forEach((p) => filas.push(`<tr><td style="padding-left:${8 + (prof + 1) * 18 + 18}px">• <a href="#" data-persona="${p.id}">${esc(p.nombre || 'Persona')}</a>${p.tipo !== 'principal' ? `<span class="est-chip">${p.tipo}</span>` : ''}${p.esResponsable ? '<span class="est-chip">responsable</span>' : ''}</td><td></td><td>${p.localidad ? esc(p.localidad) + (p.excepcionLocalidad ? ' <span class="est-chip">excepción</span>' : '') : ''}</td><td class="n">${p.tipo === 'principal' ? 1 : ''}</td><td class="n">${p.tipo !== 'principal' ? 1 : ''}</td></tr>`));
+        filas.push(`<tr class="e-nodo${seleccion === n.id ? ' e-sel' : ''}${n.activo ? '' : ' e-inact'}" data-nodo="${n.id}"><td style="${pad}">${tg}<b>${esc(n.clave)}</b> ${esc(n.nombre)}<span class="est-chip">${esc(NUC.TIPOS[n.tipoNivel] || n.tipoNivel)}</span>${n.activo ? '' : '<span class="est-chip">inactivo</span>'}</td><td>${r}</td><td>${l}</td><td class="n">${n.hc}</td><td class="n">${n.otras || ''}</td><td class="n">${n.pend || ''}</td></tr>`);
+        if (abierto) n.personas.forEach((p) => filas.push(p.tipo === 'pendiente' ? `<tr><td style="padding-left:${8 + (prof + 1) * 18 + 18}px" class="est-pend">◦ ${esc(p.nombre)} <span class="est-chip">pendiente de vincular${p.rol === 'responsable' ? ' · responsable' : ''}</span></td><td></td><td>${esc(p.localidad || '')}</td><td></td><td></td><td class="n">${p.rol === 'trabajador' ? 1 : ''}</td></tr>` : `<tr><td style="padding-left:${8 + (prof + 1) * 18 + 18}px">• <a href="#" data-persona="${p.id}">${esc(p.nombre || 'Persona')}</a>${p.tipo !== 'principal' ? `<span class="est-chip">${p.tipo}</span>` : ''}${p.esResponsable ? '<span class="est-chip">responsable</span>' : ''}</td><td></td><td>${p.localidad ? esc(p.localidad) + (p.excepcionLocalidad ? ' <span class="est-chip">excepción</span>' : '') : ''}</td><td class="n">${p.tipo === 'principal' ? 1 : ''}</td><td class="n">${p.tipo !== 'principal' ? 1 : ''}</td><td></td></tr>`));
       }
       (n.hijos || []).forEach((h) => fila(h, prof + 1, abierto));
     };
@@ -165,10 +177,10 @@
       <label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="est-f-inact" style="width:auto;margin:0"${filtro.inactivos ? ' checked' : ''}> Ver inactivos</label>
       <button type="button" class="est-btn" id="est-exp">Expandir todo</button><button type="button" class="est-btn" id="est-con">Contraer todo</button>
       ${esAdmin() ? '<button type="button" class="est-btn pri" id="est-nuevo1">+ Nivel en un proyecto</button>' : ''}</div>
-      <div class="est-kpis"><div class="est-kpi"><b>${A.total}</b><span>HC con asignación principal</span></div><div class="est-kpi"><b>${A.sinAsignar}</b><span>Personas activas sin asignación principal</span></div><div class="est-kpi"><b>${D.nodos.filter((n) => n.activo !== false).length}</b><span>Niveles activos</span></div></div>
+      <div class="est-kpis"><div class="est-kpi"><b>${A.total}</b><span>HC con asignación principal</span></div><div class="est-kpi"><b>${A.sinAsignar}</b><span>Personas activas sin asignación principal</span></div><div class="est-kpi"><b>${D.nodos.filter((n) => n.activo !== false).length}</b><span>Niveles activos</span></div><div class="est-kpi"><b>${A.pendientes}</b><span>Pendientes de vincular (no cuentan en HC)</span></div></div>
       <div id="est-editor"></div>
-      <div style="overflow:auto;max-height:70vh"><table class="est-t"><thead><tr><th>Estructura</th><th>Responsable</th><th>Localidad</th><th class="n">HC</th><th class="n">Adic./temp.</th></tr></thead>
-      <tbody>${filas.join('') || '<tr><td colspan="5">Todavía no hay niveles. Créalos aquí o impórtalos desde Excel.</td></tr>'}<tr class="e-tot"><td>Total general</td><td></td><td></td><td class="n">${A.total}</td><td></td></tr></tbody></table></div>`;
+      <div style="overflow:auto;max-height:70vh"><table class="est-t"><thead><tr><th>Estructura</th><th>Responsable</th><th>Localidad</th><th class="n">HC</th><th class="n">Adic./temp.</th><th class="n">Pend.</th></tr></thead>
+      <tbody>${filas.join('') || '<tr><td colspan="6">Todavía no hay niveles. Créalos aquí o impórtalos desde Excel.</td></tr>'}<tr class="e-tot"><td>Total general</td><td></td><td></td><td class="n">${A.total}</td><td></td><td class="n">${A.pendientes || ''}</td></tr></tbody></table></div>`;
     $('est-f-emp').onchange = (e) => { filtro.empresa = e.target.value; pintarArbol(); };
     $('est-f-proy').onchange = (e) => { filtro.proyecto = e.target.value; pintarArbol(); };
     $('est-f-inact').onchange = (e) => { filtro.inactivos = e.target.checked; pintarArbol(); };
@@ -389,62 +401,141 @@
     msg('imp-msg', 'Simulación lista. Nada se ha guardado todavía.', 'info');
     pintarSimulacion();
   }
-  const ETQ_DEC = { tercero: 'Columna III (encargado): ¿qué es cada valor?', localidad: 'Localidades distintas dentro de un mismo nivel', alias: 'Misma clave con nombres distintos en el archivo', nombre_existente: 'Misma clave con otro nombre en BeeHuman', proyecto_nombre: 'Proyecto con la misma clave y otro nombre', responsable_canon: 'Responsables sin ficha' };
+  const PASO2 = [
+    { tipo: 'empresa', titulo: 'Empresa operativa de cada proyecto', ayuda: 'Obligatorio. Agrupa los proyectos en el árbol (vista Operativo). BeeHuman no la inventa: elige GEMSA o ROSMA para cada uno.', ejemplo: 'Ejemplo: 07. PINTURA → ROSMA.' },
+    { tipo: 'tercero', cat: 'responsable' }, { tipo: 'tercero', cat: 'sin_ficha' }, { tipo: 'tercero', cat: 'con_ficha' }, { tipo: 'tercero', cat: 'grupo' },
+    { tipo: 'localidad', titulo: 'Localidades que cambian dentro de un mismo nivel', ayuda: 'Cada localidad muestra de qué fila viene, qué encargado tiene y la nota de tu archivo. Elige si es de la persona (asignación particular) o una clasificación del nivel (subnivel de tipo localidad). Los nombres parecidos (TEX / TEXCOCO) solo se unen si tú eliges «es el mismo punto»; si no, se conservan los dos.', ejemplo: 'Ejemplo: 4.1 LIMPIEZA › «AVENA 630» de una sola persona → localidad particular; 7.2 › «TEX», «AH»… del mismo encargado → clasificación del nivel.' },
+    { tipo: 'alias', titulo: 'Misma clave con nombres distintos en el archivo', ayuda: 'Ninguna clave se fusiona sola. «Mismo nivel» guarda los demás nombres como alternos (sirven para conciliar la nómina).', ejemplo: 'Ejemplo: 7.2.1 TEX / 7.2.1 TEXCOCO.' },
+    { tipo: 'nombre_existente', titulo: 'Misma clave con otro nombre en BeeHuman', ayuda: 'Elige conservar el nombre actual, renombrar (queda en el historial) o tratarlo como otro nivel.', ejemplo: '' },
+    { tipo: 'proyecto_nombre', titulo: 'Proyecto con la misma clave y otro nombre', ayuda: '', ejemplo: '' },
+    { tipo: 'responsable_canon', titulo: 'Responsables sin ficha (plantilla)', ayuda: '', ejemplo: '' }];
   function pintarSimulacion() {
     const A = imp.A; const plan = NUC.construirPlan(A, ctx(), imp.opc); imp.plan = plan;
-    const R = NUC.resumenPlan(plan); const pend = NUC.pendientes(A); const conf = NUC.conflictos(A, ctx());
-    const grupos = {}; A.decisiones.forEach((d) => { (grupos[d.tipo] = grupos[d.tipo] || []).push(d); });
-    const decHtml = Object.entries(grupos).map(([tipo, ds]) => {
-      const p = ds.filter((d) => d.bloqueante && !d.elegido).length;
-      return `<div class="est-card"><h3>${esc(ETQ_DEC[tipo] || tipo)} <span class="est-chip">${ds.length}</span>${p ? ` <span class="est-chip" style="background:#FFF4D6;color:#8A5A00">${p} por confirmar</span>` : ''}</h3>
-        ${p ? `<div class="est-fil"><button type="button" class="est-btn" data-aplicar="${tipo}">Aceptar la propuesta en las ${p} pendientes de este grupo</button></div>` : ''}
+    const R = NUC.resumenPlan(plan); const pend = NUC.pendientes(A); const conf = NUC.conflictos(A);
+    const tarjeta = (g) => {
+      const ds = A.decisiones.filter((d) => d.tipo === g.tipo && (!g.cat || d.categoria === g.cat)); if (!ds.length) return '';
+      const meta = g.cat ? NUC.CATEGORIAS[g.cat] : g; const p = ds.filter((d) => d.bloqueante && !d.elegido);
+      const conProp = p.filter((d) => d.propuesta != null).length;
+      const id = g.tipo + (g.cat || '');
+      return `<div class="est-card"><h3>${esc(meta.titulo)} <span class="est-chip">${ds.length}</span> ${p.length ? `<span class="est-falta">· ${p.length} por confirmar</span>` : '<span class="est-ok">· listo</span>'}</h3>
+        <p class="est-ayuda">${esc(meta.ayuda || '')}</p>${meta.ejemplo ? `<p class="est-ej">${esc(meta.ejemplo)}</p>` : ''}
+        ${conProp ? `<div class="est-fil"><button type="button" class="est-btn pri" data-aplicar="${id}">${g.cat === 'sin_ficha' ? `Conservar los ${conProp} como pendientes de vincular` : g.cat === 'responsable' ? `Aceptar la sugerencia (responsable) en los ${conProp}` : `Aceptar la propuesta en las ${conProp} pendientes`}</button></div>` : ''}
+        ${g.tipo === 'empresa' ? `<div class="est-fil">${D.empresas.filter((e) => e.activo !== false).map((e) => `<button type="button" class="est-btn" data-emp-todos="${e.id}">Todos los que faltan → ${esc(e.nombre)}</button>`).join('')}</div>` : ''}
+        <details class="est-det"${(p.length && p.length <= 12) || g.tipo === 'empresa' ? ' open' : ''}><summary>Ver ${ds.length === 1 ? 'el caso' : 'los ' + ds.length + ' casos'} uno por uno</summary>
         ${ds.map((d) => `<div class="est-dec${d.bloqueante && !d.elegido ? ' pend' : ''}"><b>${esc(d.titulo)}</b><small>${esc(d.detalle || '')}</small>
-          <select data-dec="${d.id}">${d.bloqueante && !d.elegido ? '<option value="">— Elige (propuesta: ' + esc((d.opciones.find((o) => o[0] === d.propuesta) || [])[1] || d.propuesta) + ') —</option>' : ''}${d.opciones.map(([v, t]) => `<option value="${v}"${(d.elegido || (!d.bloqueante && d.propuesta)) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}</div>`;
-    }).join('');
+          <select data-dec="${d.id}">${!d.elegido ? `<option value="">${d.propuesta != null ? '— Por confirmar (sugerencia: ' + esc((d.opciones.find((o) => o[0] === d.propuesta) || [])[1] || d.propuesta) + ') —' : '— Elige —'}</option>` : ''}${d.opciones.map(([v, t]) => `<option value="${esc(v)}"${d.elegido === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}</details></div>`;
+    };
     const filasPlan = plan.nodos.filter((n) => n.accion !== 'referencia' || n.renombrar).map((n) => {
       const pr = plan.proyectos.find((p) => p.ref === n.proyecto_ref) || {};
       const f = plan.resumen.fuente_por_nivel[(pr.clave || '') + ' / ' + n.clave] || {};
       const montos = Object.entries(f.montos || {}).map(([k, v]) => esc(k) + ' ' + Number(v).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })).join(' · ');
       const loc = n.localidad_ref ? (plan.localidades.find((l) => l.ref === n.localidad_ref) || {}).nombre : '';
-      return `<tr><td>${esc(pr.nombre || '')}</td><td><b>${esc(n.clave)}</b> ${esc(n.nombre || '')}</td><td>${esc(NUC.TIPOS[n.tipo] || n.tipo || '')}</td><td>${esc(loc || '')}</td><td>${{ crear: 'Alta', actualizar: 'Cambio', referencia: 'Sin cambio' }[n.accion]}</td><td class="n">${f.filas || ''}</td><td class="n">${f.hc || ''}</td><td>${montos}</td></tr>`;
+      const padre = n.padre_ref ? (plan._info.get(n.padre_ref) || {}) : null;
+      return `<tr><td>${esc(pr.nombre || '')}</td><td>${padre ? esc(padre.clave) + ' › ' : ''}<b>${esc(n.clave)}</b> ${esc(n.nombre || '')}</td><td>${esc(NUC.TIPOS[n.tipo] || n.tipo || '')}</td><td>${esc(loc || '')}</td><td>${{ crear: 'Alta', actualizar: 'Cambio', referencia: 'Sin cambio' }[n.accion]}</td><td class="n">${f.filas || ''}</td><td class="n">${f.hc || ''}</td><td>${montos}</td></tr>`;
     }).join('');
+    const c = plan.resumen.conciliacion;
     const bloqueo = A.errores.length || pend.length || conf.length;
     $('imp-res').innerHTML = `
-      <div class="est-kpis">${[['Proyectos nuevos', R.proyectosNuevos], ['Proyectos con cambio', R.proyectosActualizados], ['Niveles nuevos', R.nivelesNuevos], ['Niveles con cambio', R.nivelesActualizados], ['Nombres alternos', R.alias], ['Localidades', R.localidades], ['Responsables', R.responsables], ['Asignaciones', R.asignaciones], ['Trabajadores sin ficha (quedan en el registro)', R.pendientesSinFicha]].map(([t, v]) => `<div class="est-kpi"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
       ${A.errores.length ? `<div class="est-msg err" style="display:block"><b>Errores que impiden importar (${A.errores.length}):</b><ul class="est-l">${A.errores.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
-      ${conf.length ? `<div class="est-msg err" style="display:block"><b>Conflictos:</b><ul class="est-l">${conf.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
-      ${A.avisos.length ? `<div class="est-msg info" style="display:block"><b>Avisos:</b><ul class="est-l">${A.avisos.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
-      <div class="est-card"><h3>Opciones</h3>
-        <label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" id="opc-cp" style="width:auto;margin:0"${imp.opc.cerrarPrincipal ? ' checked' : ''}> Si una persona ya tiene asignación principal en otro nivel, cerrarla y dejar la nueva como principal (si no, la nueva queda como adicional).</label>
-        <label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="opc-rr" style="width:auto;margin:0"${imp.opc.reemplazarResponsables ? ' checked' : ''}> Si un nivel ya tiene otro responsable vigente, reemplazarlo (el anterior queda en el historial).</label></div>
-      ${decHtml}
-      <div class="est-card"><h3>Resultado de la simulación</h3><div style="overflow:auto;max-height:50vh"><table class="est-t"><thead><tr><th>Proyecto</th><th>Nivel</th><th>Tipo</th><th>Localidad</th><th>Acción</th><th class="n">Filas fuente</th><th class="n">HC fuente</th><th>Importes fuente</th></tr></thead><tbody>${filasPlan || '<tr><td colspan="8">Sin cambios.</td></tr>'}</tbody></table></div>
-      ${plan.resumen.pendientes_sin_ficha.length ? `<details style="margin-top:8px"><summary>Trabajadores sin ficha (${plan.resumen.pendientes_sin_ficha.length}): se guardan en el registro y se asignan cuando exista su ficha</summary><ul class="est-l">${plan.resumen.pendientes_sin_ficha.map((p) => `<li>${esc(p.nivel)} › ${esc(p.texto)}${p.hc_fuente != null ? ' · HC fuente ' + p.hc_fuente : ''}</li>`).join('')}</ul></details>` : ''}</div>
-      <div class="est-fil"><button type="button" class="est-btn pri" id="imp-ok"${bloqueo ? ' disabled' : ''}>Confirmar importación</button><span class="est-sub">${bloqueo ? `Falta: ${[A.errores.length && A.errores.length + ' error(es)', conf.length && conf.length + ' conflicto(s)', pend.length && pend.length + ' decisión(es) por confirmar'].filter(Boolean).join(', ')}.` : 'Todo resuelto. Se aplica todo o nada.'}</span></div>`;
+      <section class="est-paso"><h3><span>1</span>Qué encontramos en tu archivo</h3><div class="est-in"><ul class="est-l">${NUC.explicar(A, plan).map((t) => '<li>' + esc(t) + '</li>').join('')}</ul>
+        ${A.avisos.length ? `<div class="est-msg info" style="display:block"><b>Avisos:</b><ul class="est-l">${A.avisos.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}</div></section>
+      <section class="est-paso"><h3><span>2</span>Qué decides ${pend.length ? `<span class="est-falta" style="background:none;color:#8A5A00;width:auto">· ${pend.length} por confirmar</span>` : '<span class="est-ok" style="background:none;color:#1F6B33;width:auto">· todo decidido</span>'}</h3><div class="est-in">
+        <p class="est-ayuda">Nada se guarda, se fusiona ni se borra hasta que confirmes. Las sugerencias no cuentan como decisión: acéptalas en bloque o cámbialas una por una.</p>
+        ${conf.length ? `<div class="est-msg err" style="display:block"><b>Conflictos:</b><ul class="est-l">${conf.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
+        ${PASO2.map(tarjeta).join('')}
+        <div class="est-card"><h3>Si ya existen asignaciones o responsables</h3>
+          <label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" id="opc-cp" style="width:auto;margin:0"${imp.opc.cerrarPrincipal ? ' checked' : ''}> Si una persona ya tiene asignación principal en otro nivel, cerrarla y dejar la nueva como principal (si no, la nueva queda como adicional).</label>
+          <label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="opc-rr" style="width:auto;margin:0"${imp.opc.reemplazarResponsables ? ' checked' : ''}> Si un nivel ya tiene otro responsable vigente, reemplazarlo (el anterior queda en el historial).</label></div></div></section>
+      <section class="est-paso"><h3><span>3</span>Qué se guardará</h3><div class="est-in">
+        <div class="est-kpis">${[['Proyectos con cambio', R.proyectosActualizados, 'se completa clave y empresa operativa'], ['Proyectos nuevos', R.proyectosNuevos, ''], ['Niveles nuevos', R.nivelesNuevos, 'columna II + grupos, subniveles y clasificaciones'], ['Nombres alternos', R.alias, 'nombres originales conservados'], ['Localidades', R.localidades, 'en el catálogo'], ['Responsables con ficha', R.responsables, ''], ['Asignaciones con ficha', R.asignaciones, ''], ['Pendientes de vincular', R.pendientesTrabajador + R.pendientesResponsable, `${R.pendientesTrabajador} trabajadores · ${R.pendientesResponsable} responsables`]].map(([t, v, s2]) => `<div class="est-kpi"><b>${v}</b><span>${t}${s2 ? '<br><small>' + esc(s2) + '</small>' : ''}</span></div>`).join('')}</div>
+        <div class="est-msg ${c.sin_destino ? 'err' : 'ok'}" style="display:block"><b>Conciliación:</b> ${c.filas_archivo} filas del archivo → ${c.con_destino} con nivel destino en BeeHuman, ${c.sin_destino} sin destino. ${Object.entries(c.por_tipo).map(([k, v]) => esc(k) + ': ' + v).join(' · ')}. Cada fila se puede rastrear en el Excel de conciliación.</div>
+        <div class="est-fil"><button type="button" class="est-btn" id="imp-excel">⬇ Descargar Excel de conciliación</button></div>
+        <details class="est-det"><summary>Ver los niveles que se crean o cambian (${plan.nodos.filter((n) => n.accion !== 'referencia').length})</summary><div style="overflow:auto;max-height:50vh"><table class="est-t"><thead><tr><th>Proyecto</th><th>Nivel</th><th>Tipo</th><th>Localidad</th><th>Acción</th><th class="n">Filas fuente</th><th class="n">HC fuente</th><th>Importes fuente</th></tr></thead><tbody>${filasPlan || '<tr><td colspan="8">Sin cambios.</td></tr>'}</tbody></table></div></details>
+        <div class="est-fil" style="margin-top:12px"><button type="button" class="est-btn pri" id="imp-ok"${bloqueo ? ' disabled' : ''}>Confirmar importación</button><span class="est-sub">${bloqueo ? `Falta: ${[A.errores.length && A.errores.length + ' error(es)', conf.length && conf.length + ' conflicto(s)', pend.length && pend.length + ' decisión(es) por confirmar'].filter(Boolean).join(', ')}.` : 'Todo decidido. Se aplica todo o nada.'}</span></div></div></section>`;
     $('imp-res').onchange = (e) => {
       const s = e.target.closest('[data-dec]'); if (s) { const d = A.decisiones.find((x) => x.id === s.dataset.dec); d.elegido = s.value || null; pintarSimulacion(); return; }
       if (e.target.id === 'opc-cp') { imp.opc.cerrarPrincipal = e.target.checked; pintarSimulacion(); }
       if (e.target.id === 'opc-rr') { imp.opc.reemplazarResponsables = e.target.checked; pintarSimulacion(); }
     };
     $('imp-res').onclick = async (e) => {
-      const b = e.target.closest('[data-aplicar]'); if (b) { A.decisiones.filter((d) => d.tipo === b.dataset.aplicar && !d.elegido).forEach((d) => { d.elegido = d.propuesta; }); pintarSimulacion(); return; }
+      const b = e.target.closest('[data-aplicar]');
+      if (b) { const g = PASO2.find((x) => x.tipo + (x.cat || '') === b.dataset.aplicar); A.decisiones.filter((d) => d.tipo === g.tipo && (!g.cat || d.categoria === g.cat) && !d.elegido && d.propuesta != null).forEach((d) => { d.elegido = d.propuesta; }); pintarSimulacion(); return; }
+      const be = e.target.closest('[data-emp-todos]');
+      if (be) { A.decisiones.filter((d) => d.tipo === 'empresa' && !d.elegido).forEach((d) => { d.elegido = be.dataset.empTodos; }); pintarSimulacion(); return; }
+      if (e.target.id === 'imp-excel') { const X = await cargarXlsx(); X.writeFile(NUC.libroConciliacion(X, A, NUC.construirPlan(A, ctx(), imp.opc)), 'BeeHuman_conciliacion_estructura.xlsx'); return; }
       if (e.target.id === 'imp-ok') await confirmar();
     };
   }
   async function confirmar() {
     const b = $('imp-ok'); b.disabled = true; b.textContent = 'Importando…';
-    const plan = NUC.construirPlan(imp.A, ctx(), imp.opc);
+    const plan = NUC.construirPlan(imp.A, ctx(), imp.opc); delete plan._info;
     const { data, error } = await sb.rpc('estructura_importar', { p_plan: plan });
     if (error) { b.disabled = false; b.textContent = 'Confirmar importación'; return msg('imp-msg', 'No se importó nada (todo o nada): ' + textoError(error), 'err'); }
     await recargarSilencioso();
     imp = null; $('imp-res').innerHTML = '';
-    msg('imp-msg', `Importación aplicada: ${data.proyectos_nuevos} proyecto(s) nuevo(s), ${data.proyectos_actualizados} con cambio, ${data.niveles_nuevos} nivel(es) nuevo(s), ${data.niveles_actualizados} con cambio, ${data.alias} nombre(s) alterno(s), ${data.localidades} localidad(es) nueva(s), ${data.responsables} responsable(s), ${data.asignaciones} asignación(es). Revisa el árbol.`, 'ok');
+    msg('imp-msg', `Importación aplicada: ${data.proyectos_actualizados} proyecto(s) con cambio, ${data.proyectos_nuevos} nuevo(s), ${data.niveles_nuevos} nivel(es) nuevo(s), ${data.alias} nombre(s) alterno(s), ${data.localidades} localidad(es) nueva(s), ${data.responsables} responsable(s), ${data.asignaciones} asignación(es) y ${data.pendientes} pendiente(s) de vincular. Revisa el Árbol y «Pendientes de vincular».`, 'ok');
   }
   async function historialImportaciones() {
     try {
       const h = await q(sb.from('estructura_importaciones').select('id,archivo,formato,resumen,creado_en').order('creado_en', { ascending: false }).limit(30));
-      $('imp-res').innerHTML = `<div class="est-card"><h3>Importaciones anteriores</h3><table class="est-t"><thead><tr><th>Fecha</th><th>Archivo</th><th>Resultado</th></tr></thead><tbody>${h.map((x) => `<tr><td>${esc(new Date(x.creado_en).toLocaleString('es-MX'))}</td><td>${esc(x.archivo || '')}</td><td>${esc(['niveles_nuevos', 'niveles_actualizados', 'alias', 'responsables', 'asignaciones'].map((k) => k.replace('_', ' ') + ' ' + (x.resumen[k] ?? 0)).join(' · '))}${(x.resumen.pendientes_sin_ficha || []).length ? ' · sin ficha ' + x.resumen.pendientes_sin_ficha.length : ''}</td></tr>`).join('') || '<tr><td colspan="3">Ninguna.</td></tr>'}</tbody></table></div>`;
+      $('imp-res').innerHTML = `<div class="est-card"><h3>Importaciones anteriores</h3><table class="est-t"><thead><tr><th>Fecha</th><th>Archivo</th><th>Resultado</th><th></th></tr></thead><tbody>${h.map((x) => `<tr><td>${esc(new Date(x.creado_en).toLocaleString('es-MX'))}</td><td>${esc(x.archivo || '')}</td><td>${esc(['niveles_nuevos', 'alias', 'responsables', 'asignaciones', 'pendientes'].map((k) => k.replace('_', ' ') + ' ' + (x.resumen[k] ?? 0)).join(' · '))}</td><td>${(x.resumen.traza || []).length ? `<button type="button" class="est-btn" data-traza="${x.id}">⬇ Conciliación</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4">Ninguna.</td></tr>'}</tbody></table></div>`;
+      $('imp-res').onclick = async (e) => {
+        const b = e.target.closest('[data-traza]'); if (!b) return;
+        const x = h.find((y) => y.id === b.dataset.traza); const X = await cargarXlsx(); const wb = X.utils.book_new();
+        X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Conciliación guardada de la importación'], ['Archivo', x.archivo || ''], ['Fecha', new Date(x.creado_en).toLocaleString('es-MX')], []].concat(Object.entries((x.resumen.conciliacion || {}).por_tipo || {}).map(([k, v]) => [k, v])).concat([['Total filas', (x.resumen.conciliacion || {}).filas_archivo], ['Sin destino', (x.resumen.conciliacion || {}).sin_destino]])), 'Resumen');
+        X.utils.book_append_sheet(wb, X.utils.json_to_sheet(x.resumen.traza), 'Traza por fila');
+        const pe = D.pendientes.filter((p) => p.importacion_id === x.id).map((p) => ({ 'Nivel': etiquetaNodo(p.nodo_id), 'Texto original': p.texto, 'Rol': p.rol, 'Filas': (p.filas || []).join(', '), 'Estado': p.estado, 'Vinculado con': p.personal_id ? ((personal.find((y) => y.id === p.personal_id) || {}).nombre_completo || p.personal_id) : '', 'Motivo': p.motivo || '' }));
+        X.utils.book_append_sheet(wb, X.utils.json_to_sheet(pe.length ? pe : [{ '': 'Sin pendientes' }]), 'Pendientes');
+        X.writeFile(wb, 'BeeHuman_conciliacion_guardada.xlsx');
+      };
     } catch (e) { msg('imp-msg', 'No se pudo leer: ' + textoError(e), 'err'); }
+  }
+
+  // ------------------------------------------------------------------ pendientes de vincular
+  const filtroPend = { estado: 'pendiente', texto: '' };
+  function pintarPendientes() {
+    const pers = (typeof personal !== 'undefined' ? personal : []).filter((p) => !p.fecha_baja);
+    const lista = D.pendientes.filter((p) => (filtroPend.estado === 'todos' || p.estado === filtroPend.estado) && (!filtroPend.texto || p.texto.includes(filtroPend.texto.toUpperCase())));
+    const sug = new Map(lista.filter((p) => p.estado === 'pendiente').map((p) => [p.id, NUC.sugerencias(p.texto, pers)]));
+    const exactos = [...sug.entries()].filter(([, s2]) => s2.length && s2[0].exacto && !(s2[1] && s2[1].exacto));
+    const loc = (id) => id ? (D.localidades.find((l) => l.id === id) || {}).nombre : '';
+    $('est-cuerpo').innerHTML = `<div class="est-card"><h3>Pendientes de vincular</h3>
+      <p class="est-ayuda">Trabajadores y responsables que venían en un archivo sin ficha en BeeHuman. Se conservan con su nivel, sus filas originales y su localidad. Al vincularlos con su ficha se crea su asignación (o su responsabilidad) en ese nivel. No cuentan en el HC hasta que se vinculan. Descartar no borra: queda con el motivo.</p>
+      <div class="est-fil"><select id="pd-est" style="width:auto"><option value="pendiente"${filtroPend.estado === 'pendiente' ? ' selected' : ''}>Pendientes</option><option value="vinculado"${filtroPend.estado === 'vinculado' ? ' selected' : ''}>Vinculados</option><option value="descartado"${filtroPend.estado === 'descartado' ? ' selected' : ''}>Descartados</option><option value="todos"${filtroPend.estado === 'todos' ? ' selected' : ''}>Todos</option></select>
+        <input id="pd-txt" placeholder="Buscar texto…" value="${esc(filtroPend.texto)}" style="max-width:220px;margin:0">
+        ${exactos.length ? `<button type="button" class="est-btn pri" id="pd-exactos">Vincular las ${exactos.length} coincidencias exactas</button>` : ''}
+        <label style="font-size:12px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="pd-cp" style="width:auto;margin:0"> Si ya tiene principal en otro nivel, cerrarla</label></div>
+      <div class="est-msg" id="pd-msg"></div>
+      ${pers.length ? '' : '<div class="est-msg info" style="display:block">Todavía no hay personal en este cliente: carga el personal (layout o alta individual) y vuelve aquí para vincular.</div>'}
+      <div style="overflow:auto;max-height:65vh"><table class="est-t"><thead><tr><th>Nivel</th><th>Texto original</th><th>Rol</th><th>Filas del archivo</th><th class="n">HC fuente</th><th>Localidad</th><th>Vincular con / estado</th></tr></thead><tbody>
+      ${lista.map((p) => { const s2 = sug.get(p.id) || []; return `<tr><td>${esc(etiquetaNodo(p.nodo_id))}</td><td><b>${esc(p.texto)}</b></td><td>${p.rol === 'responsable' ? 'Responsable' + (p.tambien_trabaja ? ' (también trabaja)' : '') : 'Trabajador'}</td><td>${esc((p.filas || []).join(', '))}</td><td class="n">${p.hc_fuente ?? ''}</td><td>${esc(loc(p.localidad_id) || '')}</td>
+        <td>${p.estado === 'pendiente' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-pd-sel="${p.id}" style="margin:0;min-width:220px"><option value="">— Elige la ficha —</option>${s2.map((x) => `<option value="${x.persona.id}">${esc(x.persona.nombre_completo)}${x.exacto ? ' (exacta)' : ` (${x.comunes} palabra(s))`}</option>`).join('')}${s2.length ? '<option disabled>──────────</option>' : ''}${pers.filter((x) => !s2.some((y) => y.persona.id === x.id)).map((x) => `<option value="${x.id}">${esc(x.nombre_completo)}</option>`).join('')}</select><button type="button" class="est-btn" data-pd-vin="${p.id}">Vincular</button><button type="button" class="est-btn" data-pd-des="${p.id}">Descartar</button></span>`
+          : p.estado === 'vinculado' ? `<span class="est-ok">Vinculado con ${esc((pers.find((x) => x.id === p.personal_id) || {}).nombre_completo || 'ficha')}</span>` : `<span class="est-her">Descartado: ${esc(p.motivo || '')}</span>`}</td></tr>`; }).join('') || '<tr><td colspan="7">Sin registros.</td></tr>'}</tbody></table></div></div>`;
+    $('pd-est').onchange = (e) => { filtroPend.estado = e.target.value; pintarPendientes(); };
+    $('pd-txt').onchange = (e) => { filtroPend.texto = e.target.value.trim(); pintarPendientes(); };
+    const resolver = async (id, accion, personaId, motivo) => {
+      const { error } = await sb.rpc('estructura_resolver_pendiente', { p_id: id, p_accion: accion, p_personal: personaId || null, p_cerrar_principal: $('pd-cp').checked, p_reemplazar: false, p_motivo: motivo || null, p_desde: hoy() });
+      return error;
+    };
+    $('est-cuerpo').onclick = async (e) => {
+      const bv = e.target.closest('[data-pd-vin]'), bd = e.target.closest('[data-pd-des]');
+      if (bv) {
+        const sel = document.querySelector(`[data-pd-sel="${bv.dataset.pdVin}"]`).value; if (!sel) return msg('pd-msg', 'Elige la ficha con la que se vincula.', 'err');
+        const er = await resolver(bv.dataset.pdVin, 'vincular', sel); if (er) return msg('pd-msg', 'No se vinculó: ' + textoError(er), 'err');
+        await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Vinculado: se creó su asignación en el nivel.', 'ok'); return;
+      }
+      if (bd) {
+        const fila = bd.closest('tr'); if (!fila.querySelector('.pd-mot')) { bd.insertAdjacentHTML('beforebegin', '<input class="pd-mot" placeholder="Motivo para descartar" style="margin:0;max-width:200px">'); bd.textContent = 'Confirmar descarte'; return; }
+        const mot = fila.querySelector('.pd-mot').value.trim(); if (!mot) return msg('pd-msg', 'Escribe el motivo para descartar.', 'err');
+        const er = await resolver(bd.dataset.pdDes, 'descartar', null, mot); if (er) return msg('pd-msg', 'No se descartó: ' + textoError(er), 'err');
+        await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Descartado (queda en el registro con el motivo).', 'ok'); return;
+      }
+      if (e.target.id === 'pd-exactos') {
+        let ok2 = 0; const errs = [];
+        for (const [id, s2] of exactos) { const er = await resolver(id, 'vincular', s2[0].persona.id); if (er) errs.push(textoError(er)); else ok2++; }
+        await recargarSilencioso(); pintarPendientes(); msg('pd-msg', `Vinculados ${ok2}.` + (errs.length ? ` ${errs.length} no se pudieron: ${errs[0]}` : ''), errs.length ? 'err' : 'ok');
+      }
+    };
   }
   async function descargarPlantilla() {
     const X = await cargarXlsx(); const wb = X.utils.book_new();

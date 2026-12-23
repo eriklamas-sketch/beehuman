@@ -48,16 +48,16 @@ ok(A.nodos.get('7|7.2').fuente.hc === 22, 'T9 el HC de 7.2 en la fuente acumula 
 const v = (t) => A.valores.find((x) => x.texto === t);
 ok(v('PERSONA UNO RESPONSABLE').decision.propuesta === 'trabajador' && v('PERSONA UNO RESPONSABLE').persona.id === 'per1', 'T10 8.3: la persona con HC 1 se propone como trabajador (luego puede marcarse responsable y trabajador)');
 ok(v('SOLDADORES').decision.propuesta === 'grupo' && !v('SOLDADORES').decision.bloqueante, 'T11 «SOLDADORES» se propone como grupo sin responsable');
-ok(v('PERSONA SIN FICHA').decision.bloqueante && v('PERSONA SIN FICHA').decision.propuesta === 'trabajador_pendiente', 'T12 persona sin ficha: ambigua, propuesta «trabajador sin ficha» (no se inventa responsable)');
-ok(v('CANCUN').decision.propuesta === 'grupo' || v('CANCUN').decision.bloqueante, 'T13 «CANCUN» no se convierte solo en persona');
+ok(v('PERSONA SIN FICHA').decision.bloqueante && v('PERSONA SIN FICHA').decision.propuesta === 'trabajador' && v('PERSONA SIN FICHA').decision.categoria === 'sin_ficha', 'T12 persona sin ficha: categoría «trabajadores sin ficha», por confirmar (no se inventa responsable)');
+ok(v('CANCUN').decision.bloqueante && !v('CANCUN').decision.elegido, 'T13 «CANCUN» (HC 21) solo se SUGIERE; nada se decide solo');
 ok(N.pendientes(A).length > 0, 'T14 hay decisiones pendientes: la importación no se puede confirmar todavía');
 ok(A.proyectos.get('7').existente && A.proyectos.get('7').existente.id === 'p7' && A.proyectos.get('7').empresa_id === 'eR', 'T15 «7. PINTURA» = «07. PINTURA» existente (clave 7 = 07) y toma la empresa operativa ROSMA');
 
 // Decisiones: 8.3 responsable y trabajador; alias «mismo»; CANCUN/COZUMEL localidad; demás propuesta
 A.decisiones.forEach((d) => { if (!d.elegido) d.elegido = d.propuesta; });
 v('PERSONA UNO RESPONSABLE').decision.elegido = 'responsable_y_trabajador';
-v('CANCUN').decision.elegido = 'localidad'; v('COZUMEL').decision.elegido = 'localidad';
-ok(N.conflictos(A, ctx0).length === 0, 'T16 sin conflictos de responsables');
+v('CANCUN').decision.elegido = 'subnivel'; v('COZUMEL').decision.elegido = 'subnivel';
+ok(N.conflictos(A).length === 0, 'T16 sin conflictos de responsables');
 const plan = N.construirPlan(A, ctx0, {});
 const R = N.resumenPlan(plan);
 ok(plan.alias.filter((a) => ['TEXCOCO', 'AHR', 'TLAHUAC'].includes(a.texto)).length === 3, 'T17 con «mismo nivel» confirmado: los segundos nombres quedan como nombres alternos');
@@ -65,9 +65,9 @@ ok(plan.responsables.length === 1 && plan.responsables[0].personal_id === 'per1'
 const asig1 = plan.asignaciones.find((a) => a.personal_id === 'per1');
 ok(asig1 && asig1.tipo === 'principal', 'T19 …y además queda asignada como trabajadora (contará una vez en el HC)');
 ok(plan.asignaciones.some((a) => a.personal_id === 'per2') && plan.asignaciones.some((a) => a.personal_id === 'per3') && !plan.responsables.some((r) => plan.nodos.find((n) => n.ref === r.nodo_ref).clave === '8.5'), 'T20 trabajadores sueltos de 8.5 sin inventar responsable');
-ok(plan.nodos.some((n) => n.clave === '8.5-VIGILANCIA' && n.tipo === 'grupo') && plan.nodos.some((n) => n.clave === '8.4-CANCUN' && n.tipo === 'localidad'), 'T21 grupos y localidades como niveles solo por decisión');
-ok(plan.resumen.pendientes_sin_ficha.length === 1 && plan.resumen.pendientes_sin_ficha[0].texto === 'PERSONA SIN FICHA', 'T22 trabajador sin ficha queda en el registro de la importación');
-ok(plan.filas.length === 15 && plan.resumen.fuente_por_nivel['7 / 7.2'].hc === 22, 'T23 el plan lleva la fuente íntegra (filas, HC e importes por nivel)');
+ok(plan.nodos.some((n) => n.clave === '8.5-VIGILANCIA' && n.tipo === 'grupo') && plan.nodos.some((n) => n.clave === '8.4-CANCUN'), 'T21 grupos y localidades como niveles solo por decisión');
+ok(plan.pendientes.length === 1 && plan.pendientes[0].texto === 'PERSONA SIN FICHA' && plan.pendientes[0].rol === 'trabajador' && plan.pendientes[0].fuente[0]['III. ENCARGADO'] === 'PERSONA SIN FICHA', 'T22 trabajador sin ficha → pendiente de vincular con su fila original íntegra');
+ok(plan.filas.length === 15 && plan.resumen.fuente_por_nivel['07 / 7.2'].hc === 22, 'T23 el plan lleva la fuente íntegra (filas, HC e importes por nivel)');
 // «distinto» en vez de «mismo»: se crea otro nivel, nada se fusiona
 dAlias[0].elegido = 'distinto';
 const plan2 = N.construirPlan(A, ctx0, {});
@@ -136,6 +136,52 @@ if (ruta) {
   AE.decisiones.forEach((d) => { if (!d.elegido) d.elegido = d.propuesta; });
   const pe = N.construirPlan(AE, ctxE, {}); const re = N.resumenPlan(pe);
   ok(re.proyectosNuevos === 0 && re.proyectosActualizados === 10 && re.nivelesNuevos >= 27, 'E7 plan: 0 proyectos nuevos, 10 completan su clave, ' + re.nivelesNuevos + ' niveles nuevos');
+}
+
+// --- EJ-012c: comportamientos nuevos
+{
+  const XLSX = require(process.env.XLSX_MOD || 'xlsx');
+  const ruta2 = process.argv[2];
+  if (ruta2) {
+    const ae = XLSX.utils.sheet_to_json(XLSX.readFile(ruta2).Sheets['Clasificación propuesta'], { header: 1, defval: '' });
+    const ctxE = { proyectos: ['01. OPERACIÓN', '02. EVENTOS ESPECIALES', '03. CARPINTERIA', '04. PERSONAL ESPECIAL', '05. SOLDADORES', '06. TALLER TLAHUAC', '07. PINTURA', '08. OBRA', '09. OPERADORES SAMA', '10. OPERADORES NUBA'].map((n, i) => ({ id: 'P' + i, nombre: n })), nodos: [], personal: [], localidades: [], empresas: [{ id: 'g', nombre: 'GEMSA' }, { id: 'r', nombre: 'ROSMA' }] };
+    const B = N.analizarTablaDinamica(ae, 0, ctxE, 'codificado.xlsx');
+    const dEmp = B.decisiones.filter((d) => d.tipo === 'empresa');
+    ok(dEmp.length === 10 && dEmp.every((d) => d.bloqueante && d.propuesta === null && !d.elegido), 'C1 empresa operativa: 10 proyectos por decidir, sin propuesta inventada (SAMA y NUBA incluidos)');
+    ok(N.construirPlan(B, ctxE).proyectos.every((p) => !p.empresa_id), 'C2 sin elegir, ningún proyecto recibe empresa');
+    const p72 = B.valores.find((x) => x.nodo === '7|7.2');
+    ok(p72 && p72.decision.propuesta === 'responsable' && p72.decision.bloqueante && !p72.decision.elegido, 'C3 nombre repetido en 7.2: SUGIERE responsable, queda por confirmar');
+    ok(N.construirPlan(B, ctxE).proyectos.find((p) => p.id === 'P0').clave === '01', 'C4 la clave respeta el formato de BeeHuman («01», no «1»)');
+    const locs = B.decisiones.filter((d) => d.tipo === 'localidad');
+    const dl = (L) => locs.find((d) => d.localidad === L);
+    ok(dl('AVENA 630').propuesta === 'asignacion' && dl('BÚNKER (AUTÓDROMO)').propuesta === 'clasificacion' && dl('TEX').propuesta === 'clasificacion', 'C5 localidades: persona única → particular; fila sin persona o misma persona con varias → clasificación del nivel');
+    ok(/fila \d+: encargado/.test(dl('TEX').detalle) && /Localidad inferida de clave/.test(dl('TEX').detalle), 'C6 cada localidad muestra su origen (fila, encargado y nota del archivo)');
+    ok(dl('TEX').opciones.some((o) => o[0] === 'igual:TEXCOCO') && dl('AH').opciones.some((o) => o[0] === 'igual:AHR') && !dl('AH').opciones.some((o) => o[0] === 'igual:TLAHUAC'), 'C7 TEX/TEXCOCO y AH/AHR se ofrecen como «posible mismo punto» (no AH/TLAHUAC)');
+    B.decisiones.forEach((d) => { if (!d.elegido) d.elegido = d.tipo === 'empresa' ? (d.titulo.match(/0[1-5]\./) ? 'g' : 'r') : d.propuesta; });
+    let pb = N.construirPlan(B, ctxE);
+    ok(pb.nodos.some((n) => n.clave === '7.2-TEX') && pb.nodos.some((n) => n.clave === '7.2-TEXCOCO') && !pb.alias.some((a) => a.texto === 'TEX'), 'C8 sin confirmar «mismo punto», TEX y TEXCOCO se conservan por separado (sin fusión)');
+    ok(pb.proyectos.every((p) => p.empresa_id), 'C9 con empresa elegida en cada proyecto, todos la llevan');
+    ok(pb.pendientes.filter((p) => p.rol === 'trabajador').length === 44 && pb.pendientes.every((p) => p.filas.length && p.fuente.length === p.filas.length), 'C10 «conservar como pendientes» en bloque: 44 trabajadores, cada uno con sus filas originales');
+    ok(pb.pendientes.filter((p) => p.rol === 'responsable').length === 2, 'C11 responsables sugeridos y aceptados sin ficha → 2 responsables pendientes de vincular');
+    const c = pb.resumen.conciliacion;
+    ok(c.filas_archivo === 56 && c.sin_destino === 0 && Object.values(c.por_tipo).reduce((a, b) => a + b, 0) === 56, 'C12 conciliación: 56 filas, 0 sin destino, la suma por tipo cuadra');
+    ok(pb.resumen.traza.length === 56 && pb.resumen.traza.every((t) => t['Nivel destino en BeeHuman']), 'C13 traza: cada fila del Excel tiene su nivel destino');
+    ok(pb.nodos.some((n) => n.clave === '5.5') && pb.nodos.some((n) => n.clave === '5.5-BECARIOS'), 'C14 5.5 BECARIOS › BECARIOS: se conserva la repetición');
+    dl('TEX').elegido = 'igual:TEXCOCO';
+    pb = N.construirPlan(B, ctxE);
+    const trTex = pb.resumen.traza.find((t) => t['Localidad (archivo)'] === 'TEX');
+    ok(!pb.nodos.some((n) => n.clave === '7.2-TEX') && pb.alias.some((a) => a.texto === 'TEX') && /TEXCOCO/.test(trTex['Localidad en BeeHuman']), 'C15 al confirmar «mismo punto», TEX se guarda como nombre alterno de TEXCOCO y la traza lo muestra');
+    const wb = N.libroConciliacion(XLSX, B, pb);
+    ok(['Resumen', 'Traza por fila', 'Niveles', 'Pendientes de vincular', 'Localidades', 'Decisiones'].every((h) => wb.SheetNames.includes(h)) && XLSX.utils.sheet_to_json(wb.Sheets['Traza por fila']).length === 56, 'C16 Excel de conciliación con 6 hojas y 56 filas de traza');
+  }
+  // Árbol con pendientes y sugerencias
+  const ctxP = { proyectos: [{ id: 'p', nombre: '07. PINTURA', clave: '07' }], empresas: [], localidades: [], personal: [P('x1', 'JUAN PEREZ LOPEZ'), P('x2', 'JUAN PEREZ')],
+    nodos: [{ id: 'n', proyecto_id: 'p', padre_id: null, nivel: 1, clave: '7.2', nombre: 'PINTURA', activo: true }, { id: 'm', proyecto_id: 'p', padre_id: 'n', nivel: 2, clave: '7.2-TEX', nombre: 'TEX', activo: true }],
+    responsables: [], asignaciones: [], pendientes: [{ id: 'q1', nodo_id: 'n', texto: 'COORDINADOR AB12', rol: 'responsable', estado: 'pendiente' }, { id: 'q2', nodo_id: 'm', texto: 'PERSONA 30', rol: 'trabajador', estado: 'pendiente' }, { id: 'q3', nodo_id: 'm', texto: 'PERSONA 31', rol: 'trabajador', estado: 'vinculado' }] };
+  const TP = N.construirArbol(ctxP, {}); const n72 = TP.raices[0].hijos[0].hijos[0];
+  ok(n72.responsable.pendiente && n72.pend === 1 && n72.hc === 0 && TP.pendientes === 1, 'C17 árbol: responsable pendiente visible, pendientes contados aparte (no en HC); los vinculados ya no cuentan');
+  const sg = N.sugerencias('PEREZ JUAN', ctxP.personal);
+  ok(sg[0].persona.id === 'x2' && sg[0].exacto && sg[1].persona.id === 'x1' && !sg[1].exacto, 'C18 sugerencias para vincular: exacta primero, luego parcial');
 }
 console.log(`RESUMEN|PASA ${pasa}|FALLA ${falla}`);
 process.exit(falla ? 1 : 0);

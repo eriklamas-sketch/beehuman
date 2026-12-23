@@ -29,7 +29,7 @@
   <div class="tarjeta">
     <h2>Cómo funciona</h2>
     <ol class="nota" style="margin:0;padding-left:18px">
-      <li>Eliges tu archivo con el layout de importación de BeeHuman (.xlsx o .csv, con los encabezados de la plantilla).</li>
+      <li>Eliges tu archivo: el layout de importación de BeeHuman o tu base de nómina (BD_TABLERO, BASE, BASE_INC, CALENDARIO…). Se transforma cada hoja reconocida.</li>
       <li>Escribes una <b>frase secreta</b> que solo tú conoces. Con la misma frase, la misma persona recibe siempre la misma identidad ficticia: así puedes transformar las cargas de cada periodo y todo cuadra, sin guardar ninguna tabla de equivalencias.</li>
       <li>Descargas el archivo transformado y el informe. Ese archivo es el que se carga en BeeHuman.</li>
     </ol>
@@ -91,15 +91,24 @@
   $('procesar').addEventListener('click', async () => {
     $('procesar').disabled = true; $('estado').textContent = 'Transformando…';
     try {
-      const hoja = libro.Sheets[libro.SheetNames[0]];
-      const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
-      const r = await BHTransformar.transformar(filas, {
-        frase: $('frase').value, factor: Number($('factor').value) || 1, desfaseDias: Math.trunc(Number($('desfase').value) || 0),
-        conservarNumeroInterno: $('conservarNumInt').checked
-      });
-      salida = r; informe = r.informe;
-      $('resumen').innerHTML = `<b>${r.filas.length - 1}</b> personas transformadas · <b>${r.eliminadas.length}</b> columnas eliminadas · factor <b>${r.opciones.factor}</b> · desfase <b>${r.opciones.desfaseDias}</b> días.`
-        + (r.avisos.length ? `<br><span class="err">${r.avisos.length} aviso(s): revisa el informe.</span>` : '');
+      const opciones = { frase: $('frase').value, factor: Number($('factor').value) || 1, desfaseDias: Math.trunc(Number($('desfase').value) || 0),
+        conservarNumeroInterno: $('conservarNumInt').checked };
+      // Se transforma cada hoja con encabezados reconocidos (layout de personal o base de nómina con varias hojas).
+      // Las hojas que no se reconocen NO pasan al resultado.
+      const hojas = [], omitidas = [];
+      for (const nombre of libro.SheetNames) {
+        const filas = XLSX.utils.sheet_to_json(libro.Sheets[nombre], { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+        try { hojas.push({ nombre, r: await BHTransformar.transformar(filas, opciones) }); }
+        catch (e) { if (/12 caracteres|factor|desfase/.test(e.message)) throw e; omitidas.push(nombre); }
+      }
+      if (!hojas.length) throw new Error('Ninguna hoja tiene encabezados reconocidos (layout de personal o base de nómina).');
+      const r = hojas[0].r;
+      salida = { hojas };
+      informe = hojas.map(x => `===== Hoja «${x.nombre}» =====\n` + x.r.informe).join('\n\n') + (omitidas.length ? `\n\nHojas NO incluidas (sin encabezados reconocidos): ${omitidas.join(', ')}` : '');
+      const totalFilas = hojas.reduce((a, x) => a + x.r.filas.length - 1, 0), avisos = hojas.reduce((a, x) => a + x.r.avisos.length, 0);
+      $('resumen').innerHTML = `<b>${hojas.length}</b> hoja(s) transformada(s) · <b>${totalFilas}</b> filas · <b>${hojas.reduce((a, x) => a + x.r.eliminadas.length, 0)}</b> columnas eliminadas · factor <b>${r.opciones.factor}</b> · desfase <b>${r.opciones.desfaseDias}</b> días.`
+        + (omitidas.length ? `<br>Hojas no incluidas: ${esc(omitidas.join(', '))}` : '')
+        + (avisos ? `<br><span class="err">${avisos} aviso(s): revisa el informe.</span>` : '');
       $('tablaColumnas').querySelector('tbody').innerHTML = r.columnas.map(c => `<tr><td>${esc(c.titulo)}</td><td class="${c.eliminada ? 'err' : ''}">${esc(c.tratamiento)}</td></tr>`).join('');
       const muestra = r.filas.slice(0, 6);
       $('tablaMuestra').innerHTML = muestra.map((f, i) => `<tr>${f.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join('')}</tr>`).join('');
@@ -108,8 +117,9 @@
     listo();
   });
   $('descargar').addEventListener('click', () => {
-    const ws = XLSX.utils.aoa_to_sheet(salida.filas); const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Personal'); XLSX.writeFile(wb, `${nombreArchivo}_EJERCICIO.xlsx`);
+    const wb = XLSX.utils.book_new();
+    salida.hojas.forEach(x => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(x.r.filas), x.nombre.slice(0, 31)));
+    XLSX.writeFile(wb, `${nombreArchivo}_EJERCICIO.xlsx`);
   });
   $('descargarInforme').addEventListener('click', () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([informe], { type: 'text/plain;charset=utf-8' }));

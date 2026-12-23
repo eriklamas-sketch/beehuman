@@ -41,5 +41,17 @@ const real = [
   ok(/12 caracteres/.test(err), 'T18 rechaza una frase de menos de 12 caracteres');
   const fecha = v(f1,'CURP').slice(4,10); const dias = Math.abs((Date.UTC(2000+ +fecha.slice(0,2) - (+fecha.slice(0,2) > 30 ? 100 : 0), +fecha.slice(2,4)-1, +fecha.slice(4,6)) - Date.UTC(1985,2,15))/86400000);
   ok(dias <= 180 && v(f1,'CURP').slice(4,10) !== '850315', 'T19 fecha de nacimiento desplazada y dentro de ±180 días');
+
+  // Base de nómina (carátula ejecutiva): misma identidad que en el layout de personal, encabezados en la fila 3.
+  const nom = [['GRUPO','',''],[],['TIPO','SEMANA','PATRON','PARA RESUMEN GENERAL','I. PROYECTO','II. ESTRUCTURA','III. ENCARGADO','NOMBRE','ESTATUS','NETO NOMINA IMSS','NETO NOMINA EFECTIVO','NETO NOMINA TRANSFER','NETO NOMINA','SUBTOTAL DE INCIDENCIAS','PAGA_INCIDENCIA','CUENTA BANCO'],
+    ['SEMANAL','51','GEMSA','GEMSA','OBRA NORTE','7.2 COD01','maria real coord','PEREZ LOPEZ JUAN CARLOS','ACTIVO','1000','200','0','1200','150','SI','0021800']];
+  const rn = await T.transformar(nom, { frase: 'frase de prueba larga 123', factor: 1.06, desfaseDias: 0 });
+  const hn = rn.filas[0], fn = rn.filas[1], vn = (t) => fn[hn.indexOf(t)];
+  ok(hn[0] === 'TIPO' && !hn.includes('CUENTA BANCO'), 'N1 encabezados detectados en la fila 3; columna no reconocida eliminada');
+  ok(vn('NOMBRE') === `${v(f1,'Primer apellido *')} ${v(f1,'Segundo apellido')} ${v(f1,'Nombres *')}`, 'N2 la persona de la nómina recibe el MISMO nombre ficticio que en el layout de personal');
+  ok(vn('III. ENCARGADO') === v(f1,'Coordinador'), 'N3 el encargado de la nómina recibe el mismo código que el coordinador del layout');
+  ok(vn('NETO NOMINA') === 1272 && vn('NETO NOMINA IMSS') === 1060 && vn('SUBTOTAL DE INCIDENCIAS') === 159, 'N4 importes de nómina × factor');
+  ok(vn('PATRON') === 'GEMSA' && vn('SEMANA') === '51' && vn('PAGA_INCIDENCIA') === 'SI' && vn('II. ESTRUCTURA') === '7.2 COD01', 'N5 datos de periodo y organización se conservan');
+  ok(rn.columnas.find(c => c.titulo === 'II. ESTRUCTURA').tratamiento.includes('AVISO'), 'N6 la estructura lleva aviso por posibles nombres de personas');
   console.log(`RESUMEN|PASA ${pasa}|FALLA ${falla}`);
 })();

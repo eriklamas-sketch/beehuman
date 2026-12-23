@@ -601,6 +601,11 @@ body{background:var(--v21-fondo);color:var(--v21-texto);font-family:'Inter',-app
 .app-sidebar .sidebar-nav button.active .nav-icon,.app-sidebar .sidebar-nav button.active .nav-chevron{color:#fff}
 .app-sidebar .nav-icon{color:var(--v21-navy)}
 .app-sidebar .nav-chevron{color:var(--v21-texto-3);margin-left:auto}
+/* EJ-002 · grupos y subapartados del menú */
+.app-sidebar .sidebar-nav .nav-grupo{margin:10px 14px 2px;font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--v21-texto-3)}
+.app-sidebar .sidebar-nav .nav-grupo[hidden]{display:none}
+.app-sidebar .sidebar-nav button.nav-sub{padding-left:34px}
+@media(max-width:900px){.app-sidebar .sidebar-nav .nav-grupo{display:none}.app-sidebar .sidebar-nav button.nav-sub{padding-left:8px}}
 .app-sidebar .sidebar-bottom{border-top:1px solid var(--v21-borde-2);padding-top:14px;gap:2px}
 .app-sidebar .company-switch{background:var(--v21-fondo);border:1px solid var(--v21-borde);border-radius:12px;margin-top:12px;padding:10px 12px;color:var(--v21-navy)}
 .app-sidebar .company-switch b{color:var(--v21-navy);font-weight:700}
@@ -1741,15 +1746,17 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       </a>
       <nav class="tabs sidebar-nav" aria-label="Navegación principal">
         <button class="active" data-tab="resumen"><span class="nav-icon">⌂</span>Resumen</button>
-        <button data-tab="lista"><span class="nav-icon">♧</span>Personal</button>
-        <button data-tab="expedientes"><span class="nav-icon">▤</span>Expedientes</button>
         <button data-tab="alta"><span class="nav-icon">＋</span>Alta de personal</button>
+        <button data-tab="lista"><span class="nav-icon">♧</span>Personal</button>
+        <button data-tab="expedientes" class="nav-sub"><span class="nav-icon">▤</span>Expedientes</button>
         <button data-tab="empresas"><span class="nav-icon">▦</span>Empresas</button>
-        <button data-tab="catalogos"><span class="nav-icon">◉</span>Catálogos <span class="nav-chevron">›</span></button>
+        <button data-tab="catalogos"><span class="nav-icon">◉</span>Catálogos</button>
         <button data-tab="equipo"><span class="nav-icon">♧</span>Mi equipo</button>
-        <button data-tab="incidencias"><span class="nav-icon">◷</span>Incidencias</button>
+        <div class="nav-grupo" data-grupo="prenomina" role="presentation">Prenómina</div>
+        <button data-tab="incidencias" class="nav-sub"><span class="nav-icon">◷</span>Incidencias</button>
         <button data-tab="vacaciones"><span class="nav-icon">☀</span>Vacaciones</button>
-        <button data-tab="idse"><span class="nav-icon">⇪</span>IDSE</button>
+        <div class="nav-grupo" data-grupo="imss" role="presentation">IMSS</div>
+        <button data-tab="idse" class="nav-sub"><span class="nav-icon">⇪</span>IDSE</button>
         <button data-tab="usuarios"><span class="nav-icon">⚿</span>Usuarios</button>
       </nav>
       <div class="sidebar-bottom">
@@ -2926,8 +2933,11 @@ async function cargarTodo() {
 
   if (fallidos.length) {
     setStatus('No se pudo cargar: ' + fallidos.join(', ') + '. Recarga la página para reintentar.','err');
-  } else if (empresas.length===0 || proyectos.length===0) {
-    setStatus('Conectado. Aún no hay empresas o proyectos: créalos en las pestañas Empresas y Catálogos.','ok');
+  } else if (empresas.length===0) {
+    setStatus('Conectado. Aún no hay empresas: créalas en la pestaña Empresas.','ok');
+  } else if (proyectos.length===0) {
+    // EJ-001: las empresas ya existen; lo que falta (si se usan) son los proyectos.
+    setStatus(`Conectado. ${empresas.length === 1 ? 'Hay 1 empresa registrada' : `Hay ${empresas.length} empresas registradas`}; todavía no hay proyectos. Si los usas, créalos en Catálogos › Proyectos.`,'ok');
   } else {
     setStatus('Información cargada correctamente.','ok');
   }
@@ -7841,9 +7851,38 @@ function abrirModalEmpresa(id){
 
   document.getElementById('toast-empresa').style.display = 'none';
   document.getElementById('modal-empresa-overlay').style.display = 'block';
+  empresaModalEstado = estadoCampos(camposModalEmpresa());
 }
 
+// EJ-002: una etiqueta de grupo se oculta si ninguno de sus apartados es visible para el rol o las banderas.
+function ajustarGruposMenu(){
+  document.querySelectorAll('.sidebar-nav .nav-grupo').forEach(g => {
+    let hijo = g.nextElementSibling, visible = false;
+    while (hijo && hijo.classList.contains('nav-sub')) { if (getComputedStyle(hijo).display !== 'none') visible = true; hijo = hijo.nextElementSibling; }
+    g.hidden = !visible;
+  });
+}
+new MutationObserver(ajustarGruposMenu).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+document.addEventListener('DOMContentLoaded', ajustarGruposMenu);
+
+// EJ-010: ESC cierra la ventana abierta. Sin cambios cierra directo; con cambios pregunta (nunca guarda solo).
+let empresaModalEstado = null;
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+  const visible = id => { const el = document.getElementById(id); return el && el.style.display !== 'none' && el.style.display !== ''; };
+  if (visible('modal-noi-overlay')) { ev.preventDefault(); cerrarExportarNOI(); return; }
+  if (visible('modal-empresa-overlay')) {
+    ev.preventDefault();
+    const cambios = empresaModalEstado !== null && estadoCampos(camposModalEmpresa()) !== empresaModalEstado;
+    if (cambios && !confirm('Hay cambios sin guardar en esta empresa.\n\n¿Salir y descartar los cambios?')) return;
+    cerrarModalEmpresa(); return;
+  }
+  if (visible('modal-overlay')) { ev.preventDefault(); cerrarDetalle(); }
+});
+function camposModalEmpresa(){ return [...document.querySelectorAll('#modal-empresa-overlay input, #modal-empresa-overlay select, #modal-empresa-overlay textarea')]; }
+
 function cerrarModalEmpresa(){
+  empresaModalEstado = null;
   document.getElementById('modal-empresa-overlay').style.display = 'none';
   empresaModalId = null;
 }

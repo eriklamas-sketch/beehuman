@@ -494,6 +494,11 @@ body.rol-sin-acceso #aviso-rol { display:block; }
 /* V2.0 M2: Consulta sin directorio de empresas, catálogos ni compensación */
 body.rol-consulta nav.tabs button[data-tab="empresas"],
 body.rol-consulta nav.tabs button[data-tab="catalogos"],
+body.rol-consulta nav.tabs button[data-tab="estructura"],
+body:not(.estructura-activa) [data-tab="estructura"],
+body:not(.estructura-activa) [data-detail-tab="asignaciones"],
+body.rol-consulta [data-detail-tab="asignaciones"],
+body.rol-coordinador [data-detail-tab="asignaciones"],
 body.rol-consulta #panel-empresas,
 body.rol-consulta #panel-catalogos,
 body.rol-consulta .sidebar-bottom > button:first-of-type,
@@ -1751,6 +1756,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button data-tab="expedientes" class="nav-sub"><span class="nav-icon">▤</span>Expedientes</button>
         <button data-tab="empresas"><span class="nav-icon">▦</span>Empresas</button>
         <button data-tab="catalogos"><span class="nav-icon">◉</span>Catálogos</button>
+        <button data-tab="estructura" class="nav-sub"><span class="nav-icon">⌥</span>Estructura</button>
         <button data-tab="equipo"><span class="nav-icon">♧</span>Mi equipo</button>
         <div class="nav-grupo" data-grupo="prenomina" role="presentation">Prenómina</div>
         <button data-tab="incidencias" class="nav-sub"><span class="nav-icon">◷</span>Incidencias</button>
@@ -2237,6 +2243,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
 
   <section class="panel" id="panel-idse"><div id="idse-raiz"></div></section>
   <section class="panel" id="panel-usuarios"><div id="usr-raiz"></div></section>
+  <section class="panel" id="panel-estructura"><div id="est-raiz"></div></section>
   <section class="panel" id="panel-catalogos">
     <!-- @@V21_NAV_INICIO -->
     <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a><a href="#" class="catnav-item" data-catnav="documentos" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-documentos'), true);return false;">Documentos</a></span></nav>
@@ -2475,6 +2482,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button type="button" data-detail-tab="historia" onclick="cambiarSeccionDetalle('historia')"><span>08</span>Historia laboral</button>
         <button type="button" data-detail-tab="expediente" onclick="cambiarSeccionDetalle('expediente')"><span>09</span>Expediente</button>
         <button type="button" data-detail-tab="vacaciones" onclick="cambiarSeccionDetalle('vacaciones')"><span>10</span>Vacaciones</button>
+        <button type="button" data-detail-tab="asignaciones" onclick="cambiarSeccionDetalle('asignaciones')"><span>11</span>Asignaciones</button>
       </nav>
 
       <section class="detail-section active" data-detail-section="personal"><h3>Datos personales</h3>
@@ -2669,6 +2677,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       </section><section class="detail-section" data-detail-section="historia"><div id="hl-raiz"></div>
       </section><section class="detail-section" data-detail-section="expediente"><div id="exp-raiz"></div>
       </section><section class="detail-section" data-detail-section="vacaciones"><div id="vacf-raiz"></div>
+      </section><section class="detail-section" data-detail-section="asignaciones"><div id="asigf-raiz"></div>
       </section><section class="detail-section" data-detail-section="movimientos"><h3>Movimientos</h3>
       <p class="hint" id="d-historial-alcance" style="margin:0 0 10px;">Línea de tiempo de la ficha: cada cambio con su fecha efectiva (puesto, proyecto, área, departamento, centro de costo, localidad, jefe y coordinador) o su fecha de registro (los demás datos), quién lo hizo y el motivo. Los ingresos, bajas, salario, esquemas de pago y movimientos IMSS se consultan en <a href="#" onclick="cambiarSeccionDetalle('historia');return false;">Historia laboral</a>; los envíos al IMSS, en la bandeja IDSE.</p>
       <div id="d-historial">
@@ -2717,6 +2726,9 @@ const PENDIENTES_DOC_ACTIVO = true;
 // Cierre B6 (Vacaciones): requiere la migración 20261215000000 (tablas y funciones vac_*). Antes de publicar en producción
 // debe quedar en false hasta aplicar allí la migración.
 const VACACIONES_ACTIVO = true;
+// EJ-012b (Estructura organizacional, SOLO rama ejercicio/operacion-integral contra beehuman-pruebas): requiere las migraciones
+// supabase/ejercicio/20261223000000 y 20261223010000. No existe en la candidata ni en producción.
+const ESTRUCTURA_ACTIVA = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 // B9 · D16: enlaces nuevos con «token_hash» (los arma la Edge Function admin-usuarios; también sirven para las plantillas
@@ -4484,6 +4496,7 @@ function cambiarPestana(tab){
   const panel=document.getElementById('panel-'+tab);
   if(panel) panel.classList.add('active');
   if (tab === 'catalogos' && typeof cerrarCatalogos === 'function') cerrarCatalogos();
+  if (tab === 'estructura' && window.BH_estructura) BH_estructura.abrirPanel();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 // Catálogos: acordeón de apertura individual (solo presentación; no cambia formularios, tablas ni datos).
@@ -5369,6 +5382,7 @@ async function abrirDetalle(id, seccionInicial = 'personal'){
   if (window.BH_laboral) BH_laboral.alAbrirDetalle(p); // Etapa 1: historia laboral y bloqueo de campos controlados
   if (window.BH_expediente) BH_expediente.alAbrirDetalle(p); // B3: expediente documental (Administrador y Nómina)
   if (window.BH_vacaciones) BH_vacaciones.alAbrirDetalle(p); // Cierre B6: vacaciones (Administrador y Nómina)
+  if (window.BH_estructura) BH_estructura.alAbrirDetalle(p); // EJ-012b: asignaciones en la estructura (Administrador y Nómina)
   pintarAvisoNumeroInterno('d', null);
   revisarNumeroInterno('d'); // V2.0 M1: aviso informativo si el número se repite fuera de su RP
 
@@ -5397,7 +5411,7 @@ function cambiarSeccionDetalle(seccion){
   const savebar = document.getElementById('detail-savebar');
   // Con !important: una regla de estilo del modal fija display:flex!important y
   // anulaba el ocultado (el botón general se veía en Compensación e Historia laboral).
-  if (savebar) savebar.style.setProperty('display', ['compensacion','movimientos','historia','expediente'].includes(seccion) ? 'none' : 'flex', 'important');
+  if (savebar) savebar.style.setProperty('display', ['compensacion','movimientos','historia','expediente','asignaciones'].includes(seccion) ? 'none' : 'flex', 'important');
   document.querySelectorAll('[data-detail-tab]').forEach(btn=>{
     const activo=btn.dataset.detailTab===seccion;
     btn.classList.toggle('active',activo);
@@ -8498,6 +8512,13 @@ if (EXPEDIENTE_ACTIVO && PENDIENTES_DOC_ACTIVO) {
 if (VACACIONES_ACTIVO) {
   document.body.classList.add('vacaciones-activo');
   const s8 = document.createElement('script'); s8.src = 'vacaciones.js'; document.body.appendChild(s8);
+}
+// EJ-012b: estructura organizacional (núcleo + pantalla). Solo en la rama del ejercicio.
+if (ESTRUCTURA_ACTIVA) {
+  document.body.classList.add('estructura-activa');
+  const s9a = document.createElement('script'); s9a.src = 'estructura_nucleo.js';
+  s9a.onload = () => { const s9 = document.createElement('script'); s9.src = 'estructura.js'; document.body.appendChild(s9); };
+  document.body.appendChild(s9a);
 }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {

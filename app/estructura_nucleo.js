@@ -34,32 +34,65 @@
   const esTotal = (t) => /^TOTAL\b/i.test(limpiar(t));
   const numero = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/[$,\s]/g, ''); return s && !isNaN(Number(s)) ? Number(s) : null; };
 
-  // ------------------------------------------------------------- lectura de la hoja
-  const ENC = {
-    empresa: (h) => /^PARA R/.test(h) || h === 'EMPRESA' || h === 'EMPRESA OPERATIVA',
-    proyecto: (h) => /PROYECTO/.test(h) && !/CLAVE/.test(h),
-    estructura: (h) => /ESTRUCTURA/.test(h),
-    tercero: (h) => /ENCARGADO/.test(h),
-    localidad: (h) => /LOCALIDAD/.test(h),
-    clasificacion: (h) => /CLASIFIC/.test(h) && !/LOCALIDAD/.test(h),
-    validacion: (h) => /VALIDACI/.test(h)
-  };
-  // Detecta formato y encabezados en las primeras 30 filas.
-  function detectarFormato(aoa) {
-    for (let i = 0; i < Math.min(aoa.length, 30); i++) {
-      const h = (aoa[i] || []).map(normEnc);
-      if (h.includes('CLAVE') && h.includes('NOMBRE') && (h.includes('PROYECTO CLAVE') || h.includes('PROYECTO'))) return { formato: 'canonico', fila: i };
-      if (h.some(ENC.proyecto) && h.some(ENC.estructura)) return { formato: 'tabla_dinamica', fila: i };
-    }
-    return null;
+  // ------------------------------------------------------------- reconocimiento de columnas (sinónimos + contenido + reglas del cliente)
+  // El orden importa: «CLASIFICACIÓN / NOTA» es clasificación; «LOCALIDAD / CLASIFICACIÓN» es localidad; «NÚM. EMPLEADO» es número.
+  const SINONIMOS = [
+    ['numero', (h) => /\b(NUM|NO|NUMERO|CLAVE|ID)\b.*\b(EMPLEADO|NOMINA|TRABAJADOR|COLABORADOR|PERSONAL)\b/.test(h) || /^(NUM|NO) (EMP|NOM)/.test(h) || h === 'FICHA' || h === 'NOMINA'],
+    ['empresa', (h) => /^PARA R/.test(h) || /\bEMPRESA\b/.test(h) || /RAZON SOCIAL/.test(h) || /\bPATRON\b/.test(h)],
+    ['proyecto', (h) => (/PROYECTO|\bOBRA\b|\bCLIENTE\b|\bCUENTA\b/.test(h)) && !/CLAVE/.test(h)],
+    ['localidad', (h) => /LOCALIDAD|SUCURSAL|\bSEDE\b|\bPLAZA\b|UBICACION|CENTRO DE TRABAJO/.test(h)],
+    ['clasificacion', (h) => /CLASIFIC/.test(h)],
+    ['estructura', (h) => /ESTRUCTURA|\bAREA\b|DEPARTAMENTO|ACTIVIDAD|DIVISION/.test(h)],
+    ['tercero', (h) => /ENCARGADO|\bJEFE\b|SUPERVISOR|COORDINADOR|RESPONSABLE/.test(h)],
+    ['validacion', (h) => /VALIDACI|\bNOTA\b|OBSERVACION/.test(h)],
+    ['puesto', (h) => /PUESTO|\bCARGO\b|CATEGORIA/.test(h)],
+    ['persona', (h) => /^NOMBRE\b|NOMBRE COMPLETO|^EMPLEADO$|^COLABORADOR$|^TRABAJADOR$|^PERSONA$/.test(h)],
+    ['hc', (h) => h === 'HC' || h === 'HEADCOUNT' || h === 'PLANTILLA']
+  ];
+  const ETQ_CAMPO = { numero: 'Número de empleado', empresa: 'Empresa', proyecto: 'Proyecto u obra', localidad: 'Localidad o sucursal', clasificacion: 'Clasificación', estructura: 'Área', tercero: 'Encargado o jefe', validacion: 'Nota', puesto: 'Puesto', persona: 'Persona', hc: 'HC' };
+  function campoDe(h, reglasCol) {
+    const n = normEnc(h); if (!n || /BEEHUMAN/.test(n) || n === 'FILA' || n === 'DECISIONES' || /^QUE SE CREA/.test(n)) return null;
+    if (reglasCol && reglasCol.has(n)) return reglasCol.get(n);
+    const s = SINONIMOS.find(([, f]) => f(n)); return s ? s[0] : null;
   }
+  // Reconoce una hoja: fila de encabezados, columna de cada campo, tipo (tabla / lista / canonico) y columnas sin usar.
+  function reconocerHoja(aoa, opciones) {
+    opciones = opciones || {}; const reglasCol = opciones.reglasCol || new Map(); const mapeo = opciones.mapeo || {};
+    let mejor = null;
+    for (let i = 0; i < Math.min(aoa.length, 30); i++) {
+      const fila = aoa[i] || []; const h = fila.map(normEnc);
+      if (h.includes('CLAVE') && h.includes('NOMBRE') && h.includes('PROYECTO CLAVE') && h.includes('CLAVE PADRE')) return { tipo: 'canonico', fila: i, col: {}, sinUso: [] };
+      const col = {}; fila.forEach((x, j) => { const c = campoDe(x, reglasCol); if (c && col[c] == null) col[c] = j; });
+      Object.entries(mapeo).forEach(([campo, enc]) => { const j = fila.findIndex((x) => normEnc(x) === normEnc(enc)); if (j >= 0) col[campo] = j; });
+      const n = Object.keys(col).length;
+      if ((col.proyecto != null || col.estructura != null || col.persona != null) && n >= 2 && (!mejor || n > mejor.n)) mejor = { fila: i, col, n };
+    }
+    if (!mejor) return null;
+    const enc = (aoa[mejor.fila] || []).map(limpiar); const cuerpo = aoa.slice(mejor.fila + 1).filter((r) => r && r.some((v) => v !== '' && v != null));
+    const valores = (j) => cuerpo.map((r) => limpiar(r[j])).filter(Boolean);
+    const col = mejor.col;
+    // Por contenido: «7.2 PINTURA» → área; «7. PINTURA» → proyecto.
+    const libres = enc.map((h, j) => j).filter((j) => !Object.values(col).includes(j));
+    if (col.estructura == null) { const j = libres.find((x) => { const v = valores(x); return v.length && v.filter((t) => /^\d+(\.\d+)+\s+\S/.test(t)).length / v.length >= 0.6; }); if (j != null) col.estructura = j; }
+    if (col.proyecto == null) { const j = libres.find((x) => x !== col.estructura && (() => { const v = valores(x); return v.length && v.filter((t) => /^\d+\.?\s+\D/.test(t)).length / v.length >= 0.6; })()); if (j != null) col.proyecto = j; }
+    // Una columna «Persona» que no trae nombres (p. ej. «Pendiente de vincular») no es una lista de personal.
+    // y los nombres de persona tienen al menos dos palabras sin números (nombre y apellido) en la mayoría de las filas.
+    if (col.persona != null) { const v = valores(col.persona); if (v.length < cuerpo.length * 0.5 || v.filter((t) => /^PENDIENTE/i.test(t)).length > v.length * 0.3 || v.filter((t) => t.split(/\s+/).length >= 2 && !/\d/.test(t)).length < v.length * 0.6) delete col.persona; }
+    const usadas = new Set(Object.values(col));
+    const montos = enc.filter((h, j) => h && !usadas.has(j) && (() => { const v = cuerpo.map((r) => r[j]).filter((x) => x !== '' && x != null); return v.length && v.filter((x) => numero(x) != null).length / v.length > 0.8; })());
+    const sinUso = enc.filter((h, j) => h && !usadas.has(j) && !montos.includes(h) && valores(j).length);
+    const tipo = col.persona != null ? 'lista' : 'tabla';
+    if (tipo === 'tabla' && col.estructura == null && col.tercero == null) return null;   // sin área ni encargado no es una tabla de estructura
+    const faltan = tipo === 'tabla' ? (col.estructura == null ? ['estructura'] : []) : (col.estructura == null && col.proyecto == null ? ['estructura'] : []);
+    return { tipo, fila: mejor.fila, col, encabezados: enc, montos, sinUso, faltan };
+  }
+  // Compatibilidad: detectarFormato devuelve {formato, fila}.
+  function detectarFormato(aoa) { const r = reconocerHoja(aoa); return r ? { formato: r.tipo === 'canonico' ? 'canonico' : (r.tipo === 'lista' ? 'lista' : 'tabla_dinamica'), fila: r.fila } : null; }
 
   // ------------------------------------------------------------- contexto (lo que ya existe)
-  // ctx: { proyectos:[{id,nombre,clave,empresa_id}], nodos:[{id,proyecto_id,padre_id,nivel,clave,nombre,tipo,localidad_id,activo}],
-  //        alias:[{nodo_id,texto}], responsables:[{nodo_id,personal_id,externo,hasta}], asignaciones:[...],
-  //        personal:[{id,nombre_completo,numero_interno_trabajador,fecha_baja,estatus}], localidades:[{id,nombre}], empresas:[{id,nombre,razon_social}] }
+  // ctx: { proyectos, nodos, alias, responsables, asignaciones, personal, localidades, empresas, pendientes, reglas }
   function indiceContexto(ctx) {
-    const I = { proy: new Map(), nodo: new Map(), persona: new Map(), personaPalabras: [], loc: new Map(), emp: new Map(), resp: new Map(), principal: new Map() };
+    const I = { proy: new Map(), nodo: new Map(), persona: new Map(), personaPalabras: [], numero: new Map(), loc: new Map(), emp: new Map(), resp: new Map(), principal: new Map(), alias: new Map(), reglas: new Map(), reglasCol: new Map(), pend: new Set(), asig: new Set() };
     (ctx.proyectos || []).forEach((p) => {
       const sep = separarClave(p.nombre);
       const k = claveComparable(p.clave || sep.clave || p.nombre);
@@ -71,7 +104,9 @@
       const kp = claveComparable(p.clave || separarClave(p.nombre).clave || p.nombre);
       I.nodo.set(kp + '|' + claveComparable(n.clave), n);
     });
+    (ctx.alias || []).forEach((a) => { if (!I.alias.has(a.nodo_id)) I.alias.set(a.nodo_id, new Set()); I.alias.get(a.nodo_id).add(normEnc(a.texto)); });
     (ctx.personal || []).forEach((p) => {
+      if (p.numero_interno_trabajador) I.numero.set(String(p.numero_interno_trabajador).trim(), p);
       const k = claveNombre(p.nombre_completo);
       if (!k) return;
       if (!I.persona.has(k)) I.persona.set(k, []);
@@ -81,11 +116,15 @@
     (ctx.localidades || []).forEach((l) => I.loc.set(normEnc(l.nombre), l));
     (ctx.empresas || []).forEach((e) => { [e.nombre, e.razon_social].filter(Boolean).forEach((t) => I.emp.set(normEnc(t), e)); });
     (ctx.responsables || []).filter((r) => !r.hasta).forEach((r) => I.resp.set(r.nodo_id, r));
-    (ctx.asignaciones || []).filter((a) => !a.hasta && a.tipo === 'principal').forEach((a) => I.principal.set(a.personal_id, a));
+    (ctx.asignaciones || []).filter((a) => !a.hasta).forEach((a) => { if (a.tipo === 'principal') I.principal.set(a.personal_id, a); I.asig.add(a.personal_id + '|' + a.nodo_id); });
+    (ctx.pendientes || []).filter((p) => p.estado !== 'descartado').forEach((p) => I.pend.add(p.nodo_id + '|' + normEnc(p.texto) + '|' + p.rol));
+    (ctx.reglas || []).filter((r) => r.activo !== false).forEach((r) => { if (r.tipo === 'columna') I.reglasCol.set(r.origen, r.destino.campo); else I.reglas.set(r.tipo + '|' + r.contexto + '|' + r.origen, r.destino); });
     return I;
   }
+  const regla = (I, tipo, contexto, origen) => I.reglas.get(tipo + '|' + (contexto || '') + '|' + origen);
   // Persona por nombre: exacto (palabras ordenadas) o, si es único, el nombre de la fuente contenido en el de la ficha (p. ej. dos palabras de un nombre de cuatro).
-  function buscarPersona(I, texto) {
+  function buscarPersona(I, texto, numeroInterno) {
+    if (numeroInterno && I.numero.has(String(numeroInterno).trim())) return { estado: 'si', persona: I.numero.get(String(numeroInterno).trim()), por: 'numero' };
     const k = claveNombre(texto); if (!k) return { estado: 'no' };
     const ex = I.persona.get(k);
     if (ex && ex.length === 1) return { estado: 'si', persona: ex[0] };
@@ -101,11 +140,12 @@
   let _ref = 0; const ref = (p) => p + (++_ref);
 
   function nuevoAnalisis(formato, archivo) {
-    return { formato, archivo, filas: [], errores: [], avisos: [], proyectos: new Map(), nodos: new Map(), valores: [], filasLoc: [], decisiones: [], asignacionesCanon: [], columnasMonto: [] };
+    return { formato, archivo, filas: [], errores: [], avisos: [], proyectos: new Map(), nodos: new Map(), valores: [], jefes: [], decisiones: [], asignacionesCanon: [], columnasMonto: [], hojas: [], preguntas: [], pares: [], mapeoAplicado: {} };
   }
   function decision(A, d) { d.id = d.id || ('D' + (A.decisiones.length + 1)); d.elegido = d.elegido ?? null; A.decisiones.push(d); return d; }
 
   // Proyecto de la fuente → existente o nuevo. Misma clave con otro nombre = decisión.
+  // Empresa: del archivo si existe en el catálogo (o por una regla del cliente); si no existe, queda «por completar» con su texto.
   function registrarProyecto(A, I, texto, empresaTexto, claveExplicita) {
     const sep = separarClave(texto);
     const clave = claveExplicita ? limpiar(claveExplicita) : (sep.clave || sep.nombre);
@@ -113,7 +153,7 @@
     let P = A.proyectos.get(k);
     if (!P) {
       const ex = I.proy.get(k) || [...I.proy.values()].find((p) => normEnc(p.nombreLimpio) === normEnc(sep.nombre) && !p.clave && !separarClave(p.nombre).clave);
-      P = { key: k, ref: ref('P'), clave: ex ? (ex.clave || separarClave(ex.nombre).clave || sep.clave || clave) : (sep.clave || clave), nombre: claveExplicita ? mayus(texto) : (sep.clave ? limpiar(texto).toUpperCase() : sep.nombre), nombreLimpio: sep.nombre, existente: ex || null, empresaTexto: null, empresa_id: null, nombres: new Set([sep.nombre]) };
+      P = { key: k, ref: ref('P'), clave: ex ? (ex.clave || separarClave(ex.nombre).clave || sep.clave || clave) : (sep.clave || clave), nombre: claveExplicita ? mayus(texto) : (sep.clave ? limpiar(texto).toUpperCase() : sep.nombre), nombreLimpio: sep.nombre, existente: ex || null, empresaTexto: null, empresa_id: null, empresaPendiente: null, nombres: new Set([sep.nombre]) };
       A.proyectos.set(k, P);
       if (ex && normEnc(ex.nombreLimpio) !== normEnc(sep.nombre)) {
         P.decision = decision(A, { tipo: 'proyecto_nombre', titulo: `Proyecto ${clave}: «${ex.nombre}» en BeeHuman y «${limpiar(texto)}» en el archivo`, detalle: 'Misma clave con otro nombre.',
@@ -122,26 +162,27 @@
     } else { P.nombres.add(sep.nombre); }
     if (empresaTexto && !P.empresaTexto) {
       P.empresaTexto = mayus(empresaTexto);
-      const e = I.emp.get(normEnc(empresaTexto));
-      if (e) P.empresa_id = e.id;
-      else if (!A.avisos.some((a) => a.includes('«' + P.empresaTexto + '»'))) A.avisos.push(`Empresa operativa «${P.empresaTexto}» no está registrada en Empresas: los proyectos que la usan quedan sin empresa operativa (regístrala y vuelve a importar, o asígnala en pantalla).`);
+      const e = I.emp.get(normEnc(empresaTexto)); const rg = regla(I, 'empresa', '', normEnc(empresaTexto));
+      if (e) P.empresa_id = e.id; else if (rg && rg.empresa_id) P.empresa_id = rg.empresa_id;
+      else P.empresaPendiente = P.empresaTexto;
     }
     return P;
   }
 
-  // Nivel de la fuente. La identidad es (proyecto, clave). Mismo par con otro nombre = decisión (alias / distinto).
+  // Nivel de la fuente. La identidad es (proyecto, clave). Mismo par con otro nombre = decisión, salvo que el nombre ya sea alterno conocido.
   function registrarNodo(A, I, P, clave, nombre, padreKey, nivel, tipo, generado) {
     const kc = claveComparable(clave);
     const key = P.key + '|' + kc;
     let N = A.nodos.get(key);
+    const conocido = (ex, nom) => ex && (normEnc(ex.nombre) === normEnc(nom) || (I.alias.get(ex.id) || new Set()).has(normEnc(nom)));
     if (!N) {
       const ex = I.nodo.get(key) || null;
       N = { key, ref: ref('N'), proyKey: P.key, clave, nombre, nombres: new Set([nombre]), padreKey, nivel, tipo: tipo || 'area', generado: !!generado, existente: ex, localidad: null, fuente: { filas: 0, hc: 0, montos: {} } };
       A.nodos.set(key, N);
-      if (ex && normEnc(ex.nombre) !== normEnc(nombre)) {
+      if (ex && !conocido(ex, nombre)) {
         N.decExistente = decision(A, { tipo: 'nombre_existente', titulo: `Nivel ${clave}: «${ex.nombre}» en BeeHuman y «${nombre}» en el archivo`, detalle: 'Misma clave con otro nombre. No se fusiona sin tu confirmación.',
           opciones: [['conservar', 'Mismo nivel: conservar el nombre de BeeHuman y guardar el del archivo como nombre alterno'], ['renombrar', 'Mismo nivel: renombrar (queda en el historial) y guardar el anterior como alterno'], ['distinto', 'Son niveles distintos (se crea con clave ' + clave + '·B)']],
-          propuesta: 'conservar', bloqueante: true, nodo: key });
+          propuesta: 'conservar', bloqueante: true, nodo: key, par: [ex.nombre, nombre] });
       }
       if (ex && padreKey) {
         const exPadre = ex.padre_id; const nPadre = A.nodos.get(padreKey);
@@ -151,10 +192,10 @@
       if (N.padreKey !== padreKey) A.errores.push(`La clave ${clave} aparece con dos niveles padre distintos en el archivo.`);
       if (!N.nombres.has(nombre)) {
         N.nombres.add(nombre);
-        if (!N.decAlias) {
+        if (!(N.existente && conocido(N.existente, nombre) && conocido(N.existente, [...N.nombres][0])) && !N.decAlias) {
           N.decAlias = decision(A, { tipo: 'alias', titulo: `Clave ${clave}: nombres distintos en el archivo`, detalle: '', opciones: [['mismo', 'Mismo nivel: el primer nombre queda como nombre y los demás como nombres alternos'], ['distinto', 'Son niveles distintos (cada nombre adicional se crea con clave ' + clave + '·B, ·C…)']], propuesta: 'mismo', bloqueante: true, nodo: key });
         }
-        N.decAlias.detalle = 'Nombres: ' + [...N.nombres].map((x) => '«' + x + '»').join(', ') + '. No se fusiona sin tu confirmación.';
+        if (N.decAlias) { N.decAlias.detalle = 'Nombres: ' + [...N.nombres].map((x) => '«' + x + '»').join(', ') + '. No se fusiona sin tu confirmación.'; N.decAlias.par = [...N.nombres]; }
       }
     }
     return N;
@@ -168,33 +209,77 @@
 
   const PALABRAS_GRUPO = new Set(['BECARIOS', 'VIGILANCIA', 'SOLDADORES', 'OPERADORES', 'LIMPIEZA', 'PINTORES', 'AYUDANTES', 'CHOFERES', 'ARMADORES', 'ELECTRICOS', 'CARPINTEROS']);
 
-  // Formato «tabla dinámica» (I. PROYECTO / II. ESTRUCTURA / III. ENCARGADO / LOCALIDAD …)
-  function analizarTablaDinamica(aoa, filaEnc, ctx, archivo) {
-    _ref = 0;
-    const A = nuevoAnalisis('tabla_dinamica', archivo); const I = indiceContexto(ctx);
-    const enc = (aoa[filaEnc] || []).map((h) => limpiar(h));
-    const encN = enc.map(normEnc);
-    const col = {}; Object.keys(ENC).forEach((k) => { const i = encN.findIndex(ENC[k]); if (i >= 0) col[k] = i; });
-    const iHC = encN.findIndex((h) => h === 'HC');
-    const usadas = new Set(Object.values(col).concat(iHC >= 0 ? [iHC] : []));
-    // Columnas de importes: las demás con valores numéricos (se conservan tal cual).
-    const cuerpo = aoa.slice(filaEnc + 1);
-    enc.forEach((h, i) => { if (!h || usadas.has(i)) return; const vals = cuerpo.map((r) => r && r[i]).filter((v) => v !== '' && v != null); if (vals.length && vals.filter((v) => numero(v) != null).length / vals.length > 0.8) A.columnasMonto.push(h); });
-    let ultimo = { empresa: '', proyecto: '', estructura: '' };
-    cuerpo.forEach((r, idx) => {
+  // ------------------------------------------------------------- libro completo (varias hojas)
+  // hojas: [{nombre, aoa}]. opciones: {usar:[nombres] (forzar hojas), mapeo:{hoja:{campo:encabezado}}}
+  function analizarLibro(hojas, ctx, archivo, opciones) {
+    opciones = opciones || {}; _ref = 0;
+    const I = indiceContexto(ctx);
+    const recs = hojas.map((h) => ({ nombre: h.nombre, aoa: h.aoa, rec: reconocerHoja(h.aoa, { reglasCol: I.reglasCol, mapeo: (opciones.mapeo || {})[h.nombre] }) }));
+    const canon = recs.find((x) => x.rec && x.rec.tipo === 'canonico');
+    if (canon) {
+      const asig = hojas.find((h) => normEnc(h.nombre) === 'ASIGNACIONES');
+      const A = analizarCanonico(canon.aoa, canon.rec.fila, ctx, archivo, asig ? asig.aoa : null);
+      A.hojas = recs.map((x) => ({ nombre: x.nombre, tipo: x === canon ? 'plantilla BeeHuman' : (asig && x.nombre === asig.nombre ? 'asignaciones' : 'no se usó'), usada: x === canon || !!(asig && x.nombre === asig.nombre) }));
+      construirPreguntas(A, I);
+      return A;
+    }
+    const A = nuevoAnalisis('tabla_dinamica', archivo);
+    A.reglasColumnaNuevas = {}; Object.values(opciones.mapeo || {}).forEach((m) => Object.entries(m).forEach(([c, e]) => { A.reglasColumnaNuevas[e] = c; }));
+    // Hojas reconocidas; las que repiten el contenido de otra (otra versión) no se usan salvo que se pida.
+    const firma = (x) => { const c = x.rec.col; return new Set(x.aoa.slice(x.rec.fila + 1).map((r) => [c.proyecto, c.estructura, c.tercero, c.persona].map((j) => j == null ? '' : normEnc(r[j])).join('|')).filter((s) => s.replace(/\|/g, ''))); };
+    const elegidas = [];
+    recs.forEach((x) => {
+      if (!x.rec) { A.hojas.push({ nombre: x.nombre, tipo: 'sin columnas reconocidas', usada: false }); return; }
+      const f = firma(x); x.firma = f;
+      const igual = elegidas.find((y) => { const inter = [...f].filter((s) => y.firma.has(s)).length; return inter / Math.max(1, Math.min(f.size, y.firma.size)) >= 0.8; });
+      const forzada = (opciones.usar || []).includes(x.nombre);
+      if (igual && !forzada) { A.hojas.push({ nombre: x.nombre, tipo: (x.rec.tipo === 'lista' ? 'lista de personal' : 'tabla por proyecto') + ` (parece otra versión de «${igual.nombre}»)`, usada: false, rec: x.rec }); return; }
+      elegidas.push(x);
+      A.hojas.push({ nombre: x.nombre, tipo: x.rec.tipo === 'lista' ? 'lista de personal' : 'tabla por proyecto', usada: true, rec: x.rec });
+    });
+    if (elegidas.length && elegidas.every((x) => x.rec.tipo === 'lista')) A.formato = 'lista';
+    let offset = 0;
+    elegidas.forEach((x, hi) => {
+      A.mapeoAplicado[x.nombre] = Object.fromEntries(Object.entries(x.rec.col).map(([c, j]) => [c, x.rec.encabezados[j]]));
+      x.rec.montos.forEach((m) => { if (!A.columnasMonto.includes(m)) A.columnasMonto.push(m); });
+      if (x.rec.faltan.length) { A.faltan = A.faltan || []; A.faltan.push({ hoja: x.nombre, campos: x.rec.faltan, encabezados: x.rec.encabezados.filter(Boolean) }); }
+      if (x.rec.tipo === 'lista') procesarLista(A, I, x, offset, elegidas.length > 1); else procesarTabla(A, I, x, offset, elegidas.length > 1);
+      offset += 100000;
+    });
+    if (!elegidas.length) A.errores.push('Ninguna hoja tiene columnas reconocibles (proyecto u obra, área, encargado o jefe, persona).');
+    proponerValores(A, I);
+    proponerLocalidades(A, I);
+    decisionesEmpresa(A, ctx);
+    aplicarReglas(A, I);
+    construirPreguntas(A, I);
+    return A;
+  }
+  // Compatibilidad con la versión anterior (una hoja).
+  function analizarTablaDinamica(aoa, filaEnc, ctx, archivo) { return analizarLibro([{ nombre: 'Hoja', aoa }], ctx, archivo); }
+  const etFila = (f) => (f.__hoja ? f.__hoja + ' · ' : '') + 'fila ' + f.__fila;
+
+  // Tabla por proyecto (tabla dinámica o lista por niveles): I / II / III / localidad …
+  function procesarTabla(A, I, x, offset, multi) {
+    const { aoa, rec } = x; const col = rec.col; const enc = rec.encabezados; const filaEnc = rec.fila;
+    let ultimo = { empresa: '', proyecto: '', estructura: '' }; const vistos = new Map();
+    aoa.slice(filaEnc + 1).forEach((r, idx) => {
       if (!r || r.every((v) => v === '' || v == null)) return;
       const crudo = {}; enc.forEach((h, i) => { if (h) crudo[h] = r[i] ?? ''; });
       const val = (k) => col[k] != null ? limpiar(r[col[k]]) : '';
-      if (['empresa', 'proyecto', 'estructura', 'tercero'].some((k) => esTotal(val(k)))) return;   // renglones de totales de la tabla dinámica
-      const fila = Object.assign({ __n: filaEnc + idx + 2 }, crudo);
-      if (iHC >= 0) fila.__hc = numero(r[iHC]);
-      // Relleno hacia abajo (celdas vacías de la tabla dinámica)
+      if (['empresa', 'proyecto', 'estructura', 'tercero'].some((k) => esTotal(val(k)))) return;
+      const nFila = filaEnc + idx + 2;
+      const fila = Object.assign({ __n: offset + nFila, __fila: nFila, __hoja: multi ? x.nombre : '' }, crudo);
+      if (col.hc != null) fila.__hc = numero(r[col.hc]);
       const e = val('empresa') || ultimo.empresa, pr = val('proyecto') || ultimo.proyecto, es = val('estructura') || (val('proyecto') ? '' : ultimo.estructura);
       ultimo = { empresa: e, proyecto: pr, estructura: es };
+      const firmaFila = JSON.stringify(r);
       A.filas.push(fila);
-      if (!pr) { A.errores.push(`Fila ${fila.__n}: sin proyecto.`); return; }
-      const P = registrarProyecto(A, I, pr, e);
-      if (!es) { A.errores.push(`Fila ${fila.__n}: sin estructura (II).`); return; }
+      if (vistos.has(firmaFila)) { fila.__duplicada = vistos.get(firmaFila); A.avisos.push(`${etFila(fila)} es idéntica a la fila ${vistos.get(firmaFila)}: se conserva en el registro y se cuenta una vez.`); return; }
+      vistos.set(firmaFila, nFila);
+      if (!pr && !es) { A.errores.push(`${etFila(fila)}: sin proyecto ni área; queda fuera y se reporta.`); return; }
+      const P = registrarProyecto(A, I, pr || 'GENERAL', e);
+      if (!pr) A.avisos.push(`${etFila(fila)}: sin proyecto; se agrupa en «GENERAL».`);
+      if (!es) { A.errores.push(`${etFila(fila)}: sin área (columna ${ETQ_CAMPO.estructura}); queda fuera y se reporta.`); return; }
       const sE = separarClave(es);
       const claveE = sE.clave || sE.nombre;
       const NE = registrarNodo(A, I, P, claveE, sE.nombre, null, 1, 'area', !sE.clave);
@@ -203,30 +288,62 @@
       if (t) {
         const sT = separarClave(t);
         if (sT.clave && claveComparable(sT.clave).startsWith(claveComparable(claveE) + '.')) {
-          // Subnivel con clave propia (7.2.1 TEX, 8.1.2 MEZZANINE)
           const segP = claveComparable(sT.clave).split('.'); segP.pop();
           const kPadre = P.key + '|' + segP.join('.');
           const padre = A.nodos.get(kPadre) || NE;
-          if (padre === NE && segP.join('.') !== claveComparable(claveE)) A.avisos.push(`Fila ${fila.__n}: ${sT.clave} no tiene su nivel intermedio en el archivo; se coloca debajo de ${claveE}.`);
+          if (padre === NE && segP.join('.') !== claveComparable(claveE)) A.avisos.push(`${etFila(fila)}: ${sT.clave} no tiene su nivel intermedio en el archivo; se coloca debajo de ${claveE}.`);
           destino = registrarNodo(A, I, P, sT.clave, sT.nombre, padre.key, padre.nivel + 1, I.loc.has(normEnc(sT.nombre)) ? 'localidad' : 'grupo', false);
         } else {
-          // Valor de III que no es subnivel: se acumula por (estructura, texto) para proponer qué es.
           const kv = NE.key + '|' + normEnc(t);
-          let V = A.valores.find((x) => x.key === kv);
+          let V = A.valores.find((y) => y.key === kv);
           if (!V) { V = { key: kv, nodo: NE.key, texto: mayus(t), filas: [], hc: null, loc: new Set(), cla: new Set() }; A.valores.push(V); }
           V.filas.push(fila.__n); if (fila.__hc != null) V.hc = (V.hc || 0) + fila.__hc;
           if (loc) V.loc.add(mayus(loc)); if (cla) V.cla.add(mayus(cla));
           fila.__valor = kv;
         }
       }
-      fila.__nodo = destino.key; fila.__ne = NE.key; fila.__loc = loc ? mayus(loc) : ''; fila.__ter = t ? mayus(t) : ''; fila.__nota = val('validacion'); fila.__est = mayus(es); fila.__proy = mayus(pr);
+      fila.__nodo = destino.key; fila.__ne = NE.key; fila.__loc = loc ? mayus(loc) : ''; fila.__ter = t ? mayus(t) : ''; fila.__nota = val('validacion'); fila.__est = mayus(es); fila.__proy = mayus(pr || 'GENERAL');
       sumarFuente(destino, fila, A);
       if (destino !== NE) sumarFuente(NE, Object.assign({}, fila, { __soloTotal: true }), A);
     });
-    proponerValores(A, I);
-    proponerLocalidades(A, I);
-    decisionesEmpresa(A, ctx);
-    return A;
+  }
+
+  // Lista de personal: una fila por persona, con proyecto/obra, área, jefe y localidad como atributos.
+  //   Persona → asignación si tiene ficha (número o nombre exacto); si no, pendiente de vincular (automático).
+  //   Jefe → responsable del área solo si se confirma el patrón (una pregunta). Si el jefe también aparece como persona, también trabaja.
+  //   Localidad → común a todas las personas del área: del área; distinta: localidad particular de la persona (automático).
+  function procesarLista(A, I, x, offset, multi) {
+    const { aoa, rec } = x; const col = rec.col; const enc = rec.encabezados; const filaEnc = rec.fila; const vistos = new Map();
+    aoa.slice(filaEnc + 1).forEach((r, idx) => {
+      if (!r || r.every((v) => v === '' || v == null)) return;
+      const crudo = {}; enc.forEach((h, i) => { if (h) crudo[h] = r[i] ?? ''; });
+      const val = (k) => col[k] != null ? limpiar(r[col[k]]) : '';
+      const nFila = filaEnc + idx + 2;
+      const fila = Object.assign({ __n: offset + nFila, __fila: nFila, __hoja: multi ? x.nombre : '' }, crudo);
+      A.filas.push(fila);
+      const firmaFila = JSON.stringify(r);
+      if (vistos.has(firmaFila)) { fila.__duplicada = vistos.get(firmaFila); A.avisos.push(`${etFila(fila)} es idéntica a la fila ${vistos.get(firmaFila)}: se conserva en el registro y se cuenta una vez.`); return; }
+      vistos.set(firmaFila, nFila);
+      const persona = val('persona'); const num = val('numero');
+      if (!persona && !num) { A.avisos.push(`${etFila(fila)}: sin nombre ni número de empleado; se conserva en el registro.`); fila.__sinPersona = true; }
+      const pr = val('proyecto') || 'GENERAL'; const es = val('estructura') || 'GENERAL';
+      if (!val('proyecto') && !A.avisos.some((a) => a.startsWith('Sin columna de proyecto'))) A.avisos.push('Sin columna de proyecto u obra en ' + x.nombre + ': las áreas se agrupan en el proyecto «GENERAL».');
+      const P = registrarProyecto(A, I, pr, val('empresa'));
+      const sE = separarClave(es);
+      const NE = registrarNodo(A, I, P, sE.clave || sE.nombre, sE.nombre, null, 1, 'area', !sE.clave);
+      const loc = val('localidad'); const jefe = val('jefe') || val('tercero');
+      fila.__nodo = NE.key; fila.__ne = NE.key; fila.__loc = loc ? mayus(loc) : ''; fila.__ter = jefe ? mayus(jefe) : ''; fila.__nota = val('validacion'); fila.__est = mayus(es); fila.__proy = mayus(pr); fila.__persona = mayus(persona); fila.__num = num;
+      sumarFuente(NE, fila, A);
+      if (persona || num) {
+        const b = buscarPersona(I, persona, num);
+        const V = { key: NE.key + '|P|' + (num || normEnc(persona)) + '|' + nFila, nodo: NE.key, texto: mayus(persona || ('NÚM. ' + num)), numero: num, filas: [fila.__n], hc: 1, loc: new Set(loc ? [mayus(loc)] : []), cla: new Set(), esPersonaLista: true, persona: (b.estado === 'si') ? b.persona : null, coincidencia: b.estado };
+        A.valores.push(V); fila.__valor = V.key;
+      }
+      if (jefe) { let J = A.jefes.find((j) => j.nodo === NE.key && normEnc(j.texto) === normEnc(jefe)); if (!J) { J = { nodo: NE.key, texto: mayus(jefe), filas: [] }; A.jefes.push(J); } J.filas.push(fila.__n); }
+    });
+    // Localidad en lista: común al área → del área; si varía → particular de cada persona (sin pregunta).
+    const porNodo = new Map(); A.filas.filter((f) => f.__persona != null && f.__nodo).forEach((f) => { if (!porNodo.has(f.__nodo)) porNodo.set(f.__nodo, []); porNodo.get(f.__nodo).push(f); });
+    porNodo.forEach((fs, k) => { const ls = [...new Set(fs.map((f) => f.__loc))]; if (ls.length === 1 && ls[0]) { A.nodos.get(k).localidad = ls[0]; A.locComunes = A.locComunes || []; A.locComunes.push({ nivel: A.nodos.get(k).clave, localidad: ls[0], filas: fs.map((f) => f.__fila) }); } else fs.forEach((f) => { if (f.__loc) f.__locParticular = true; }); });
   }
 
   // Categorías de la columna III para presentar y aceptar en bloque.
@@ -241,8 +358,12 @@
   function proponerValores(A, I) {
     A.valores.forEach((V) => {
       const N = A.nodos.get(V.nodo);
+      if (V.esPersonaLista) {
+        V.decision = decision(A, { tipo: 'tercero', categoria: 'persona_lista', titulo: `${N.clave} ${N.nombre} › «${V.texto}»`, detalle: V.persona ? `Ficha: ${V.persona.nombre_completo}` : (V.coincidencia === 'parcial' || V.coincidencia === 'varias' ? 'Coincidencia no exacta con fichas: queda pendiente de vincular (con sugerencias).' : 'Sin ficha: queda pendiente de vincular.'), opciones: [['trabajador', 'Trabajador del área'], ['ignorar', 'Ignorar']], propuesta: 'trabajador', bloqueante: false, valor: V.key, elegido: 'trabajador' });
+        return;
+      }
       const b = buscarPersona(I, V.texto);
-      V.persona = (b.estado === 'si' || b.estado === 'parcial') ? b.persona : null;
+      V.persona = (b.estado === 'si') ? b.persona : null;
       const esLoc = V.loc.has(V.texto) || I.loc.has(normEnc(V.texto));
       const esGrupo = V.cla.has(V.texto) || PALABRAS_GRUPO.has(normEnc(V.texto));
       const sf = V.persona ? '' : ' — sin ficha: queda pendiente de vincular';
@@ -259,11 +380,12 @@
         motivo = `Aparece en ${V.filas.length} fila(s)${V.hc != null ? ', HC fuente ' + V.hc : ''}${V.loc.size > 1 ? ', con localidades ' + [...V.loc].join(', ') : ''}. Sugerencia: responsable. Confírmalo.` + (V.persona ? ` Ficha: ${V.persona.nombre_completo}.` : ' No tiene ficha.');
       } else {
         propuesta = 'trabajador'; categoria = V.persona ? 'con_ficha' : 'sin_ficha';
-        bloqueante = !(V.persona && b.estado === 'si');
-        motivo = V.persona ? `Coincide con ${V.persona.nombre_completo}${b.estado === 'parcial' ? ' (coincidencia parcial: revisa)' : ''}.` : (b.estado === 'varias' ? 'Coincide con varias fichas: queda pendiente para elegir al vincular.' : 'Una sola fila; no hay ficha con ese nombre.');
+        bloqueante = false;   // lo seguro: con ficha → asignación; sin ficha (o coincidencia dudosa) → pendiente de vincular
+        motivo = V.persona ? `Coincide con ${V.persona.nombre_completo}.` : (b.estado === 'varias' || b.estado === 'parcial' ? 'Coincidencia no exacta con fichas: queda pendiente de vincular, con sugerencias.' : 'Una sola fila; no hay ficha con ese nombre: queda pendiente de vincular.');
       }
-      V.decision = decision(A, { tipo: 'tercero', categoria, titulo: `${N.clave} ${N.nombre} › «${V.texto}»`, detalle: motivo + ` · filas ${V.filas.join(', ')}`, opciones: ops, propuesta, bloqueante, valor: V.key, elegido: bloqueante ? null : propuesta });
+      V.decision = decision(A, { tipo: 'tercero', categoria, titulo: `${N.clave} ${N.nombre} › «${V.texto}»`, detalle: motivo + ` · filas ${V.filas.map((n) => (A.filas.find((f) => f.__n === n) || {}).__fila || n).join(', ')}`, opciones: ops, propuesta, bloqueante, valor: V.key, elegido: bloqueante ? null : propuesta });
     });
+    (A.jefes || []).forEach((J) => { const N = A.nodos.get(J.nodo); J.decision = decision(A, { tipo: 'jefe', nodo: J.nodo, texto: J.texto, titulo: `${N.clave} ${N.nombre} › jefe «${J.texto}»`, detalle: `${J.filas.length} persona(s) lo tienen como jefe.`, opciones: [['responsable', 'Encabeza el área'], ['ignorar', 'Ignorar (queda en el registro)']], propuesta: 'responsable', bloqueante: true }); });
   }
 
   // LOCALIDAD de la fuente, con origen visible:
@@ -275,8 +397,8 @@
   //   Propuesta: persona que aparece una sola vez → asignación; misma persona en varias localidades o fila sin persona → clasificación.
   function proponerLocalidades(A, I) {
     const porNodo = new Map();
-    A.filas.forEach((f) => { if (!f.__nodo) return; if (!porNodo.has(f.__nodo)) porNodo.set(f.__nodo, []); porNodo.get(f.__nodo).push(f); });
-    A.locComunes = [];
+    A.filas.forEach((f) => { if (!f.__nodo || f.__persona != null || f.__duplicada) return; if (!porNodo.has(f.__nodo)) porNodo.set(f.__nodo, []); porNodo.get(f.__nodo).push(f); });
+    A.locComunes = A.locComunes || [];
     porNodo.forEach((filas, key) => {
       const N = A.nodos.get(key);
       const locs = [...new Set(filas.map((f) => f.__loc).filter(Boolean))];
@@ -287,12 +409,12 @@
         const vals = fs.map((f) => f.__valor && A.valores.find((v) => v.key === f.__valor));
         const particular = fs.every((f, i) => vals[i] && vals[i].filas.length === 1 && vals[i].loc.size === 1 && vals[i].decision.categoria !== 'grupo');
         const similares = locs.filter((o) => o !== L && normEnc(o).length >= 2 && normEnc(L).length >= 2 && (normEnc(o).startsWith(normEnc(L)) || normEnc(L).startsWith(normEnc(o))));
-        const origen = fs.map((f) => `fila ${f.__n}: encargado «${f.__ter || '—'}»${f.__nota ? ' · nota del archivo: ' + f.__nota : ''}`).join(' | ');
+        const origen = fs.map((f) => `${etFila(f)}: encargado «${f.__ter || '—'}»${f.__nota ? ' · nota del archivo: ' + f.__nota : ''}`).join(' | ');
         const opciones = [['asignacion', 'Localidad particular de la(s) persona(s) de esas filas (asignación)'], ['clasificacion', 'Clasificación del nivel: subnivel de tipo localidad debajo de ' + N.clave], ['catalogo', 'Solo registrarla en el catálogo de localidades'], ['ignorar', 'Ignorar (queda en el registro)']]
           .concat(similares.map((o) => ['igual:' + o, `Es el mismo punto que «${o}» (se usa «${o}» y «${L}» se guarda como nombre alterno)`]));
         decision(A, { tipo: 'localidad', titulo: `${N.clave} ${N.nombre} · localidad «${L}» (${fs.length} de ${filas.length} filas)`,
           detalle: `Origen: ${origen}.` + (particular ? ' Una persona con su localidad: se sugiere localidad particular.' : ' La misma persona aparece con varias localidades o la fila no tiene persona: se sugiere clasificación del nivel.') + (similares.length ? ` Posible mismo punto que ${similares.map((o) => '«' + o + '»').join(', ')} — no se fusiona sin tu confirmación.` : ''),
-          opciones, propuesta: particular ? 'asignacion' : 'clasificacion', bloqueante: true, nodo: key, localidad: L, filas: fs.map((f) => f.__n) });
+          opciones, similares, propuesta: particular ? 'asignacion' : 'clasificacion', bloqueante: true, nodo: key, localidad: L, filas: fs.map((f) => f.__n) });
       });
     });
   }
@@ -301,12 +423,97 @@
   function decisionesEmpresa(A, ctx) {
     const emps = (ctx.empresas || []).filter((e) => e.activo !== false);
     A.proyectos.forEach((P) => {
-      if (P.empresa_id) return;
+      if (P.empresa_id || P.empresaPendiente) return;
       if (P.existente && P.existente.empresa_id) { P.empresa_id = P.existente.empresa_id; return; }
       P.decEmpresa = decision(A, { tipo: 'empresa', titulo: `${P.existente ? P.existente.nombre : P.nombre}`, detalle: P.empresaTexto ? `El archivo dice «${P.empresaTexto}», que no está registrada en Empresas.` : 'El archivo no trae empresa operativa para este proyecto.',
         opciones: emps.map((e) => [e.id, e.nombre]), propuesta: null, bloqueante: true, ref: P.ref });
     });
   }
+
+  // Contexto estable de una regla: clave del proyecto | clave del nivel (de la fuente, comparables).
+  const ctxNodo = (A, nodoKey) => nodoKey;
+
+  // Aplica lo que el cliente ya decidió en importaciones anteriores (solo sus reglas: llegan filtradas por cliente).
+  function aplicarReglas(A, I) {
+    A.decisiones.forEach((d) => {
+      let rg = null;
+      if (d.tipo === 'tercero') { const V = A.valores.find((v) => v.key === d.valor); rg = V && regla(I, 'tercero', V.nodo, normEnc(V.texto)); if (rg && d.opciones.some((o) => o[0] === rg.decision)) { d.excepcion = rg.decision; d.elegido = rg.decision; d.porRegla = true; } }
+      else if (d.tipo === 'jefe') { rg = regla(I, 'tercero', d.nodo, 'JEFE|' + normEnc(d.texto)); if (rg) { d.excepcion = rg.decision; d.elegido = rg.decision; d.porRegla = true; } }
+      else if (d.tipo === 'localidad') { rg = regla(I, 'localidad', d.nodo, normEnc(d.localidad)); if (rg && (d.opciones.some((o) => o[0] === rg.decision))) { d.excepcion = rg.decision; d.elegido = rg.decision; d.porRegla = true; } }
+      else if (d.tipo === 'alias' || d.tipo === 'nombre_existente') { const par = (d.par || []).map(normEnc).sort().join('|'); rg = regla(I, 'par', d.nodo, par); if (rg) { d.excepcion = rg.mismo ? (d.tipo === 'alias' ? 'mismo' : 'conservar') : 'distinto'; d.elegido = d.excepcion; d.porRegla = true; } }
+    });
+    // Pares de localidades parecidas ya respondidos
+    A.decisiones.filter((d) => d.tipo === 'localidad').forEach((d) => (d.similares || []).forEach((o) => { const rg = regla(I, 'par', d.nodo, [normEnc(d.localidad), normEnc(o)].sort().join('|')); if (rg) { d.parResp = d.parResp || {}; d.parResp[o] = !!rg.mismo; } }));
+  }
+
+  // Preguntas por patrón (máximo una por tipo). Las decisiones individuales quedan como excepciones.
+  function construirPreguntas(A, I) {
+    A.preguntas = []; A.pares = [];
+    const sinResolver = (d) => !d.porRegla && d.bloqueante;
+    (A.faltan || []).forEach((f, i) => A.preguntas.push({ id: 'Q-col-' + i, tipo: 'columna', hoja: f.hoja, campos: f.campos, titulo: `En «${f.hoja}», ¿qué columna indica el área?`, ayuda: 'No encontramos una columna de área, departamento o estructura. Elige cuál es; BeeHuman lo recordará para la próxima vez.', opciones: f.encabezados.map((h) => [h, h]), respuesta: null }));
+    const emp = A.decisiones.filter((d) => d.tipo === 'empresa');
+    if (emp.length) A.preguntas.push({ id: 'Q-empresa', tipo: 'empresa', titulo: '¿A qué empresa pertenece cada proyecto?', ayuda: 'Tu archivo no trae la empresa de estos proyectos. Elige una para cada uno (o «todos los que faltan»). Se guarda en el proyecto y no se vuelve a preguntar.', miembros: emp.map((d) => d.id), respuesta: 'individual' });
+    const resp = A.decisiones.filter((d) => d.tipo === 'tercero' && d.categoria === 'responsable' && sinResolver(d));
+    if (resp.length) A.preguntas.push({ id: 'Q-resp', tipo: 'patron', titulo: `¿Los nombres que se repiten dentro de un área son quienes la encabezan?`, ayuda: `Encontramos ${resp.length} nombre(s) que aparecen en varias filas de su área (p. ej. ${resp.slice(0, 2).map((d) => d.titulo).join('; ')}). Si dices que sí, quedan como responsables (si no tienen ficha, pendientes de vincular).`, opciones: [['responsable', 'Sí, son quienes encabezan su área'], ['trabajador', 'No, son trabajadores'], ['uno', 'Revisar uno por uno']], miembros: resp.map((d) => d.id), respuesta: null });
+    const jef = A.decisiones.filter((d) => d.tipo === 'jefe' && sinResolver(d));
+    if (jef.length) A.preguntas.push({ id: 'Q-jefe', tipo: 'patron', titulo: '¿La columna de jefe indica quién encabeza cada área?', ayuda: `${jef.length} jefe(s) en tu lista. Si dices que sí, cada uno queda como responsable de su área (si también aparece como persona, también trabaja ahí).`, opciones: [['responsable', 'Sí'], ['ignorar', 'No (se conserva solo en el registro)'], ['uno', 'Revisar uno por uno']], miembros: jef.map((d) => d.id), respuesta: null });
+    const locM = A.decisiones.filter((d) => d.tipo === 'localidad' && d.propuesta === 'clasificacion' && sinResolver(d));
+    if (locM.length) A.preguntas.push({ id: 'Q-locM', tipo: 'patron', titulo: 'Cuando un mismo encargado aparece con varias localidades (o la fila no tiene persona), ¿son puntos de trabajo dentro del área?', ayuda: `${locM.length} caso(s), p. ej. ${locM.slice(0, 3).map((d) => d.localidad).join(', ')}. Sí: se crean como puntos dentro del área. No: solo se registran en el catálogo de localidades.`, opciones: [['clasificacion', 'Sí, son puntos dentro del área'], ['catalogo', 'No, solo registrar la localidad'], ['uno', 'Revisar uno por uno']], miembros: locM.map((d) => d.id), respuesta: null });
+    const locU = A.decisiones.filter((d) => d.tipo === 'localidad' && d.propuesta === 'asignacion' && sinResolver(d));
+    if (locU.length) A.preguntas.push({ id: 'Q-locU', tipo: 'patron', titulo: 'Cuando una persona tiene su propia localidad, distinta a la del resto de su área, ¿es solo de esa persona?', ayuda: `${locU.length} caso(s), p. ej. ${locU.slice(0, 3).map((d) => d.localidad).join(', ')}.`, opciones: [['asignacion', 'Sí, es solo de esa persona'], ['clasificacion', 'No, es un punto dentro del área'], ['uno', 'Revisar uno por uno']], miembros: locU.map((d) => d.id), respuesta: null });
+    // Pares «¿es lo mismo?» (misma clave con otro nombre, nombres que empiezan igual): una sola pregunta con un sí/no por par.
+    A.decisiones.filter((d) => (d.tipo === 'alias' || d.tipo === 'nombre_existente') && sinResolver(d)).forEach((d) => A.pares.push({ id: 'PR-' + d.id, tipo: d.tipo, decision: d.id, nodo: d.nodo, a: d.par[0], b: d.par.slice(1).join(' / '), nombres: d.par, respuesta: null }));
+    const hechos = new Set();
+    A.decisiones.filter((d) => d.tipo === 'localidad').forEach((d) => (d.similares || []).forEach((o) => {
+      const k = d.nodo + '|' + [d.localidad, o].sort().join('|'); if (hechos.has(k)) return; hechos.add(k);
+      const dO = A.decisiones.find((x) => x.tipo === 'localidad' && x.nodo === d.nodo && x.localidad === o);
+      const ya = d.parResp && d.parResp[o] != null;
+      if (!ya) A.pares.push({ id: 'PR-' + d.id + '-' + normEnc(o).replace(/\s+/g, ''), tipo: 'localidad', decision: d.id, otra: dO && dO.id, nodo: d.nodo, a: d.localidad, b: o, nombres: [d.localidad, o], respuesta: null });
+    }));
+    if (A.pares.length) A.preguntas.push({ id: 'Q-pares', tipo: 'pares', titulo: '¿Estos nombres son lo mismo?', ayuda: 'Nombres distintos con la misma clave o que empiezan igual. BeeHuman no los une si no lo confirmas; si dices que sí, se guarda uno y el otro queda como nombre alterno (no se pierde).', pares: A.pares.map((p) => p.id), respuesta: 'individual' });
+    resolver(A);
+  }
+
+  // Aplica las respuestas: patrón → miembros (salvo excepciones individuales); pares → «mismo» o «distinto».
+  function resolver(A) {
+    A.preguntas.forEach((q) => {
+      if (q.tipo !== 'patron') return;
+      q.miembros.forEach((id) => { const d = A.decisiones.find((x) => x.id === id); d.elegido = d.excepcion != null ? d.excepcion : (q.respuesta && q.respuesta !== 'uno' ? q.respuesta : null); });
+    });
+    A.pares.forEach((p) => {
+      const d = A.decisiones.find((x) => x.id === p.decision);
+      if (p.tipo === 'alias') d.elegido = p.respuesta == null ? null : (p.respuesta ? 'mismo' : 'distinto');
+      else if (p.tipo === 'nombre_existente') d.elegido = p.respuesta == null ? null : (p.respuesta ? 'conservar' : 'distinto');
+      else if (p.tipo === 'localidad') { [[d, p.b], [A.decisiones.find((x) => x.id === p.otra), p.a]].forEach(([dx, o]) => { if (!dx) return; dx.parResp = dx.parResp || {}; if (p.respuesta != null) dx.parResp[o] = p.respuesta; else delete dx.parResp[o]; }); }
+    });
+    // Localidad con par confirmado como «mismo»: la más corta se une a la más larga (la más larga se conserva).
+    A.decisiones.filter((d) => d.tipo === 'localidad' && d.parResp).forEach((d) => Object.entries(d.parResp).forEach(([o, mismo]) => { if (mismo && normEnc(d.localidad).length <= normEnc(o).length) d.elegido = 'igual:' + o; }));
+  }
+  function responder(A, preguntaId, valor, extra) {
+    const q = A.preguntas.find((x) => x.id === preguntaId); if (!q) return;
+    if (q.tipo === 'pares') { const p = A.pares.find((x) => x.id === extra); if (p) p.respuesta = valor; }
+    else if (q.tipo === 'empresa') { const d = A.decisiones.find((x) => x.id === extra); if (d) d.elegido = valor || null; }
+    else if (q.tipo === 'columna') q.respuesta = valor;
+    else q.respuesta = valor;
+    resolver(A);
+  }
+  function excepcion(A, decisionId, valor) { const d = A.decisiones.find((x) => x.id === decisionId); if (d) { d.excepcion = valor || null; resolver(A); } }
+
+  // Lo que falta para confirmar: preguntas sin contestar y, en «uno por uno», los casos sin elegir.
+  function pendientes(A) {
+    const falta = [];
+    A.preguntas.forEach((q) => {
+      if (q.tipo === 'columna') { if (!q.respuesta) falta.push(q); return; }
+      if (q.tipo === 'empresa') { q.miembros.forEach((id) => { const d = A.decisiones.find((x) => x.id === id); if (!d.elegido) falta.push(d); }); return; }
+      if (q.tipo === 'pares') { A.pares.forEach((p) => { if (p.respuesta == null) falta.push(p); }); return; }
+      if (!q.respuesta) { falta.push(q); return; }
+      if (q.respuesta === 'uno') q.miembros.forEach((id) => { const d = A.decisiones.find((x) => x.id === id); if (!d.elegido) falta.push(d); });
+    });
+    const enPregunta = new Set(A.preguntas.flatMap((q) => q.miembros || []).concat(A.pares.map((p) => p.decision)));
+    A.decisiones.forEach((d) => { if (d.bloqueante && !d.elegido && !d.porRegla && !enPregunta.has(d.id) && d.tipo !== 'localidad') falta.push(d); });
+    return falta;
+  }
+  function numPreguntas(A) { return A.preguntas.length; }
 
   // Formato canónico (hoja «Estructura» + opcional «Asignaciones»)
   function analizarCanonico(aoa, filaEnc, ctx, archivo, aoaAsig) {
@@ -372,7 +579,6 @@
   function aIso(t) { const s = limpiar(t); if (!s) return null; let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; return null; }
 
   // ------------------------------------------------------------- validación y plan
-  function pendientes(A) { return A.decisiones.filter((d) => d.bloqueante && !d.elegido); }
 
   // Dos responsables vigentes en un mismo nivel no están permitidos: se revisa con las decisiones actuales.
   function conflictos(A) {
@@ -382,7 +588,7 @@
     return out;
   }
 
-  const TXT_CAT = { asignacion: 'Asignación de trabajador (con ficha)', pendiente_trabajador: 'Trabajador pendiente de vincular', responsable: 'Responsable del nivel (con ficha)', pendiente_responsable: 'Responsable pendiente de vincular', grupo: 'Grupo sin responsable', subnivel: 'Subnivel / clasificación', nivel: 'Nivel (fila sin encargado o subnivel con clave)', ignorado: 'Ignorado (solo en el registro)', sin_destino: 'SIN DESTINO' };
+  const TXT_CAT = { duplicada: 'Fila duplicada (se cuenta una vez)', asignacion: 'Asignación de trabajador (con ficha)', pendiente_trabajador: 'Trabajador pendiente de vincular', responsable: 'Responsable del nivel (con ficha)', pendiente_responsable: 'Responsable pendiente de vincular', grupo: 'Grupo sin responsable', subnivel: 'Subnivel / clasificación', nivel: 'Nivel (fila sin encargado o subnivel con clave)', ignorado: 'Ignorado (solo en el registro)', sin_destino: 'SIN DESTINO' };
   const TXT_LOC = { nivel: 'localidad del nivel', particular: 'localidad particular de la persona', clasificacion: 'clasificación del nivel (subnivel)', catalogo: 'solo en el catálogo', ignorada: 'ignorada' };
 
   function construirPlan(A, ctx, opciones) {
@@ -403,9 +609,10 @@
       const empresa_id = P.empresa_id || (P.decEmpresa ? P.decEmpresa.elegido : null) || null;
       P._nombreFinal = P.existente && !dist ? P.existente.nombre : P.nombre;
       if (P.existente && !dist) {
-        const cambia = (!P.existente.clave && P.clave) || (empresa_id && empresa_id !== P.existente.empresa_id);
-        plan.proyectos.push({ ref: P.ref, id: P.existente.id, clave: P.clave, nombre: P.existente.nombre, empresa_id, accion: cambia ? 'actualizar' : 'referencia' });
-      } else plan.proyectos.push({ ref: P.ref, clave: dist ? P.clave + '·B' : P.clave, nombre: P.nombre, empresa_id, accion: 'crear' });
+        const pendEmp = !empresa_id && !P.existente.empresa_id ? P.empresaPendiente : null;
+        const cambia = (!P.existente.clave && P.clave) || (empresa_id && empresa_id !== P.existente.empresa_id) || (pendEmp && pendEmp !== P.existente.empresa_pendiente);
+        plan.proyectos.push({ ref: P.ref, id: P.existente.id, clave: P.clave, nombre: P.existente.nombre, empresa_id, empresa_pendiente: pendEmp, accion: cambia ? 'actualizar' : 'referencia' });
+      } else plan.proyectos.push({ ref: P.ref, clave: dist ? P.clave + '·B' : P.clave, nombre: P.nombre, empresa_id, empresa_pendiente: empresa_id ? null : P.empresaPendiente, accion: 'crear' });
     });
 
     // Niveles del archivo (padre → hijo); misma clave con otro nombre según la decisión (alias / renombrar / distinto)
@@ -426,7 +633,7 @@
         nombres.forEach((x) => { if (normEnc(x) !== normEnc(nombre)) alterno.push(x); });
         if (dAl === 'distinto') alterno.length = renombrar ? 1 : 0;
         alterno.forEach((t) => plan.alias.push({ nodo_ref: N.ref, texto: t, fuente: A.archivo || 'importación' }));
-        info.set(N.ref, { clave: N.existente.clave, nombre, proyecto: P._nombreFinal });
+        info.set(N.ref, { clave: N.existente.clave, nombre, proyecto: P._nombreFinal, id: N.existente.id });
       } else {
         const clave = N.existente ? N.clave + '·B' : N.clave;
         plan.nodos.push({ ref: N.ref, proyecto_ref: P.ref, padre_ref: padreRef, nivel: N.nivel, clave, nombre: nombres[0], tipo: N.tipo, localidad_ref: locR, accion: 'crear' });
@@ -449,6 +656,8 @@
     const nuevoNodo = (N, clave, nombre, tipo, locR) => {
       const P = A.proyectos.get(N.proyKey); const r = ref('N');
       clave = clave.slice(0, 40);
+      const ex = I.nodo.get(P.key + '|' + claveComparable(clave));
+      if (ex) { plan.nodos.push({ ref: r, id: ex.id, proyecto_ref: P.ref, clave: ex.clave, nombre: ex.nombre, accion: 'referencia' }); info.set(r, { clave: ex.clave, nombre: ex.nombre, proyecto: P._nombreFinal, id: ex.id }); return r; }
       plan.nodos.push({ ref: r, proyecto_ref: P.ref, padre_ref: N.ref, nivel: N.nivel + 1, clave, nombre, tipo, localidad_ref: locR || null, accion: 'crear' });
       info.set(r, { clave, nombre, proyecto: P._nombreFinal }); return r;
     };
@@ -480,6 +689,7 @@
     });
     const locDeFila = (f) => {
       if (!f.__loc) return null;
+      if (f.__locParticular) return { modo: 'particular', loc_ref: usarLoc(f.__loc), nombre: f.__loc };
       const r = locRes.get(kLoc(f.__nodo, f.__loc)); if (r) return r;
       const N = A.nodos.get(f.__nodo); if (N && N.localidad === f.__loc) return { modo: 'nivel', nombre: f.__loc };
       return null;
@@ -491,7 +701,7 @@
       const lf = locDeFila(f); const N = f.__nodo ? A.nodos.get(f.__nodo) : null;
       const P = N ? A.proyectos.get(N.proyKey) : null;
       const base = N ? (lf && lf.nodo_ref ? lf.nodo_ref : refPorKey.get(N.key)) : null;
-      traza.set(f.__n, { n: f.__n, proyecto: f.__proy || '', estructura: f.__est || '', encargado: f.__ter || '', loc: f.__loc || '', nota: f.__nota || '', destino: base, cat: N ? 'nivel' : 'sin_destino', persona: '', locTxt: lf ? (lf.igualA ? `${lf.nombre} → «${lf.igualA}» (${TXT_LOC[lf.modo]})` : `${lf.nombre} (${TXT_LOC[lf.modo]})`) : '', decisiones: [], proyFinal: P ? P._nombreFinal : '' });
+      traza.set(f.__n, { n: f.__n, fila: f.__fila || f.__n, hoja: f.__hoja || '', dup: f.__duplicada, persona0: f.__persona, proyecto: f.__proy || '', estructura: f.__est || '', encargado: f.__ter || '', loc: f.__loc || '', nota: f.__nota || '', destino: base, cat: N ? 'nivel' : 'sin_destino', persona: '', locTxt: lf ? (lf.igualA ? `${lf.nombre} → «${lf.igualA}» (${TXT_LOC[lf.modo]})` : `${lf.nombre} (${TXT_LOC[lf.modo]})`) : '', decisiones: [], proyFinal: P ? P._nombreFinal : '' });
     });
     const marcar = (n, campos) => Object.assign(traza.get(n), campos);
     locDecs.forEach((d) => d.filas.forEach((n) => traza.get(n) && traza.get(n).decisiones.push(d.id)));
@@ -546,6 +756,18 @@
       });
     });
 
+    // Jefes (lista de personal): responsable del área solo si se confirmó; si hay varios en un área, el más frecuente.
+    const porNodoJ = new Map(); (A.jefes || []).forEach((J) => { if (elegido(J.decision) !== 'responsable') return; if (!porNodoJ.has(J.nodo)) porNodoJ.set(J.nodo, []); porNodoJ.get(J.nodo).push(J); });
+    porNodoJ.forEach((js, k) => {
+      js.sort((a, b) => b.filas.length - a.filas.length); const J = js[0]; const N = A.nodos.get(k); const Nref = refPorKey.get(k);
+      if (js.length > 1) A.avisos.push(`${N.clave} ${N.nombre}: ${js.length} jefes distintos; se toma «${J.texto}» (el más frecuente). Los demás quedan en el registro.`);
+      const b = buscarPersona(I, J.texto);
+      if (b.estado === 'si') plan.responsables.push({ nodo_ref: Nref, personal_id: b.persona.id, reemplazar: !!opciones.reemplazarResponsables });
+      else plan.pendientes.push({ nodo_ref: Nref, texto: J.texto, rol: 'responsable', tambien_trabaja: false, filas: J.filas, fuente: J.filas.map((n) => limpia(A.filas.find((f) => f.__n === n))) });
+      js.forEach((Jx) => Jx.filas.forEach((n) => { const t = traza.get(n); if (t) t.jefe = Jx.texto + (Jx === J ? (b.estado === 'si' ? ' (responsable)' : ' (responsable pendiente de vincular)') : ' (no se tomó)'); }));
+    });
+    // Filas duplicadas: mismo destino que su original, contadas una vez.
+    traza.forEach((t) => { if (t.dup == null) return; const o = [...traza.values()].find((x) => x.hoja === t.hoja && x.fila === t.dup); if (o) Object.assign(t, { destino: o.destino, cat: 'duplicada', persona: o.persona, locTxt: o.locTxt }); });
     // Asignaciones del formato canónico
     A.asignacionesCanon.forEach((x) => {
       const nodoRef = refPorKey.get(x.nodo) || (() => { const ex = I.nodo.get(x.nodo); const r = ref('N'); plan.nodos.push({ ref: r, id: ex.id, accion: 'referencia', clave: ex.clave }); refPorKey.set(x.nodo, r); info.set(r, { clave: ex.clave, nombre: ex.nombre }); return r; })();
@@ -557,10 +779,28 @@
     // Traza final y conciliación
     const etq = (r) => { const x = info.get(r); return x ? `${x.clave} ${x.nombre}` : ''; };
     plan.resumen.traza = [...traza.values()].sort((a, b) => a.n - b.n).map((t) => ({
-      'Fila': t.n, 'Proyecto (archivo)': t.proyecto, 'Estructura II (archivo)': t.estructura, 'Encargado III (archivo)': t.encargado, 'Localidad (archivo)': t.loc, 'Nota del archivo': t.nota,
-      'Proyecto en BeeHuman': t.proyFinal, 'Nivel destino en BeeHuman': t.destino ? etq(t.destino) : '', 'Qué se crea': TXT_CAT[t.cat] + (t.responsableDe ? ' de ' + etq(t.responsableDe) : ''), 'Persona': t.persona, 'Localidad en BeeHuman': t.locTxt, 'Decisiones': t.decisiones.join(', ') }));
+      'Hoja': t.hoja, 'Fila': t.fila, 'Persona (archivo)': t.persona0 || '', 'Proyecto (archivo)': t.proyecto, 'Estructura II (archivo)': t.estructura, 'Encargado III (archivo)': t.encargado, 'Localidad (archivo)': t.loc, 'Nota del archivo': t.nota,
+      'Proyecto en BeeHuman': t.proyFinal, 'Nivel destino en BeeHuman': t.destino ? etq(t.destino) : '', 'Qué se crea': TXT_CAT[t.cat] + (t.responsableDe ? ' de ' + etq(t.responsableDe) : ''), 'Persona': t.persona, 'Responsable del área': t.jefe || '', 'Localidad en BeeHuman': t.locTxt, 'Decisiones': t.decisiones.join(', ') }));
     const cuenta = {}; traza.forEach((t) => { cuenta[t.cat] = (cuenta[t.cat] || 0) + 1; });
     plan.resumen.conciliacion = { filas_archivo: A.filas.length, con_destino: [...traza.values()].filter((t) => t.destino).length, sin_destino: [...traza.values()].filter((t) => !t.destino).length, por_tipo: Object.fromEntries(Object.entries(cuenta).map(([k, v]) => [TXT_CAT[k], v])) };
+    // Lo que ya existe no se vuelve a crear (reimportación sin cambios = 0 cambios).
+    const idDe = (r) => (info.get(r) || {}).id;
+    plan.pendientes = plan.pendientes.filter((p) => { const id = idDe(p.nodo_ref); return !(id && I.pend.has(id + '|' + normEnc(p.texto) + '|' + p.rol)); });
+    plan.responsables = plan.responsables.filter((r) => { const id = idDe(r.nodo_ref); const ex = id && I.resp.get(id); return !(ex && ex.personal_id && ex.personal_id === r.personal_id); });
+    plan.asignaciones = plan.asignaciones.filter((a) => { const id = idDe(a.nodo_ref); return !(id && I.asig.has(a.personal_id + '|' + id)); });
+    const yaAlias = (r, t) => { const id = idDe(r); return id && (I.alias.get(id) || new Set()).has(normEnc(t)); };
+    plan.alias = plan.alias.filter((a) => !yaAlias(a.nodo_ref, a.texto));
+    // Lo que el cliente decidió en esta importación se recuerda (solo para este cliente).
+    plan.reglas = [];
+    const addR = (tipo, contexto, origen, destino) => plan.reglas.push({ tipo, contexto, origen, destino });
+    A.decisiones.forEach((d) => {
+      if (d.porRegla || !d.elegido) return;
+      if (d.tipo === 'tercero' && d.categoria === 'responsable') { const V = A.valores.find((v) => v.key === d.valor); addR('tercero', V.nodo, normEnc(V.texto), { decision: d.elegido }); }
+      if (d.tipo === 'jefe') addR('tercero', d.nodo, 'JEFE|' + normEnc(d.texto), { decision: d.elegido });
+      if (d.tipo === 'localidad') addR('localidad', d.nodo, normEnc(d.localidad), { decision: d.elegido });
+    });
+    A.pares.forEach((p) => { if (p.respuesta != null) addR('par', p.nodo, p.nombres.map(normEnc).sort().join('|'), { mismo: !!p.respuesta }); });
+    Object.entries(A.reglasColumnaNuevas || {}).forEach(([enc, campo]) => addR('columna', '', normEnc(enc), { campo }));
     plan._info = info;
     return plan;
   }
@@ -571,25 +811,31 @@
       nivelesNuevos: c(plan.nodos, 'crear'), nivelesActualizados: c(plan.nodos, 'actualizar'), nivelesSinCambio: c(plan.nodos, 'referencia'),
       alias: plan.alias.length, localidades: plan.localidades.length, responsables: plan.responsables.length, asignaciones: plan.asignaciones.length,
       pendientesTrabajador: plan.pendientes.filter((p) => p.rol === 'trabajador').length, pendientesResponsable: plan.pendientes.filter((p) => p.rol === 'responsable').length,
-      pendientesSinFicha: plan.pendientes.filter((p) => p.rol === 'trabajador').length };
+      pendientesSinFicha: plan.pendientes.filter((p) => p.rol === 'trabajador').length, reglas: (plan.reglas || []).length,
+      proyectosEmpresaPendiente: plan.proyectos.filter((p) => !p.empresa_id && p.empresa_pendiente).length };
   }
 
   // Explicación en lenguaje llano de lo detectado y del resultado (paso 1 de la simulación y hoja «Resumen» del Excel).
   function explicar(A, plan) {
     const R = resumenPlan(plan); const out = [];
+    const usadas = (A.hojas || []).filter((h) => h.usada), otras = (A.hojas || []).filter((h) => !h.usada);
+    if (A.hojas && A.hojas.length) out.push(`Hojas: usamos ${usadas.map((h) => `«${h.nombre}» (${h.tipo})`).join(', ') || 'ninguna'}${otras.length ? `; no usamos ${otras.map((h) => `«${h.nombre}» (${h.tipo})`).join(', ')}` : ''}.`);
+    Object.entries(A.mapeoAplicado || {}).forEach(([hoja, m]) => out.push(`Columnas reconocidas en «${hoja}»: ${Object.entries(m).map(([c, e]) => `${ETQ_CAMPO[c] || c} ← «${e}»`).join(', ')}.`));
+    const sinUso = usadas.flatMap((h) => (h.rec && h.rec.sinUso) || []); if (sinUso.length) out.push(`Columnas que se conservan en el registro sin usarse: ${sinUso.map((x) => '«' + x + '»').join(', ')}.`);
     const proy = [...A.proyectos.values()]; const exist = proy.filter((p) => p.existente).length;
-    const niv = [...A.nodos.values()];
-    out.push(`El archivo tiene ${A.filas.length} filas de detalle de ${proy.length} proyecto(s) y ${niv.length} nivel(es) con clave.`);
-    out.push(`Proyectos: ${exist} ya existen en BeeHuman${proy.length - exist ? ` y ${proy.length - exist} son nuevos` : ''}. «Con cambio» significa que se les completa la clave${proy.some((p) => p.decEmpresa) ? ' y la empresa operativa que elijas' : ''}; no se renombran.`);
-    const cats = {}; A.valores.forEach((V) => { cats[V.decision.categoria] = (cats[V.decision.categoria] || 0) + 1; });
-    out.push(`Columna III (encargado): ${A.valores.length} valor(es) distintos → ${Object.entries(cats).map(([k, v]) => `${v} ${CATEGORIAS[k].titulo.toLowerCase()}`).join(', ')}.`);
-    const nDec = A.decisiones.filter((d) => d.tipo === 'localidad').length;
-    out.push(`Localidades: ${(A.locComunes || []).length} son comunes a todo su nivel (se guardan en el nivel y la heredan sus niveles de abajo) y ${nDec} varían dentro de un nivel (tú decides si son de la persona o clasificación del nivel). Catálogo resultante: ${R.localidades} localidad(es); los nombres parecidos no se fusionan.`);
+    out.push(`${A.filas.length} filas de ${proy.length} proyecto(s) (${exist} ya existen en BeeHuman${proy.length - exist ? `, ${proy.length - exist} nuevos` : ''}) y ${A.nodos.size} área(s).`);
+    const pend = proy.filter((p) => p.empresaPendiente && !p.empresa_id); const deArchivo = proy.filter((p) => p.empresaTexto && p.empresa_id).length;
+    if (deArchivo || pend.length) out.push(`Empresa operativa: ${deArchivo} proyecto(s) la toman del archivo${pend.length ? `; ${pend.length} quedan «por completar» porque ${[...new Set(pend.map((p) => '«' + p.empresaPendiente + '»'))].join(', ')} no está registrada en Empresas (no se inventa y no se bloquea lo demás)` : ''}.`);
+    const conFicha = A.valores.filter((v) => v.persona && (v.decision.elegido === 'trabajador' || v.esPersonaLista)).length;
+    const auto = A.valores.filter((v) => !v.persona && ['sin_ficha', 'persona_lista'].includes(v.decision.categoria)).length;
+    const grupos = A.valores.filter((v) => v.decision.categoria === 'grupo').length;
+    out.push(`Personas: ${conFicha} con ficha (se asignan solas) y ${auto} sin ficha (quedan pendientes de vincular, sin preguntar). Grupos reconocidos: ${grupos}.`);
+    const porRegla = A.decisiones.filter((d) => d.porRegla).length; if (porRegla) out.push(`Ya lo sabíamos: ${porRegla} decisión(es) se tomaron de importaciones anteriores de este cliente.`);
+    out.push(`Preguntas para ti: ${A.preguntas.length}${A.preguntas.length ? ' (' + A.preguntas.map((q) => q.titulo.replace(/\?.*$/, '?')).join(' · ') + ')' : ''}.`);
     const creados = plan.nodos.filter((n) => n.accion === 'crear'); const base = creados.filter((n) => !n.padre_ref).length;
-    out.push(`Niveles nuevos: ${creados.length} = ${base} de la columna II + ${creados.length - base} debajo de ellos (grupos, subniveles o clasificaciones de localidad, según tus decisiones).`);
-    out.push(`Personas: ${R.responsables} responsable(s) y ${R.asignaciones} asignación(es) con ficha; ${R.pendientesTrabajador} trabajador(es) y ${R.pendientesResponsable} responsable(s) quedan pendientes de vincular porque aún no tienen ficha.`);
+    out.push(`Se crearán ${creados.length} área(s) (${base} principales y ${creados.length - base} dentro de ellas), ${R.localidades} localidad(es) en el catálogo, ${R.responsables} responsable(s) y ${R.asignaciones} asignación(es) con ficha, y ${R.pendientesTrabajador + R.pendientesResponsable} pendiente(s) de vincular.`);
     const c = plan.resumen.conciliacion;
-    out.push(`Conciliación: ${c.filas_archivo} filas → ${c.con_destino} con nivel destino, ${c.sin_destino} sin destino. ${Object.entries(c.por_tipo).map(([k, v]) => `${k}: ${v}`).join(' · ')}.`);
+    out.push(`Conciliación: ${c.filas_archivo} filas → ${c.con_destino} con destino en BeeHuman, ${c.sin_destino} sin destino${c.sin_destino ? ' (reportadas como errores)' : ''}.`);
     return out;
   }
 
@@ -606,6 +852,7 @@
     hoja('Pendientes de vincular', plan.pendientes.map((p) => ({ 'Nivel': etq(p.nodo_ref), 'Texto original': p.texto, 'Rol': p.rol === 'responsable' ? 'Responsable' + (p.tambien_trabaja ? ' (también trabaja)' : '') : 'Trabajador', 'Filas del archivo': (p.filas || []).join(', '), 'HC en la fuente': p.hc_fuente ?? '', 'Localidad particular': loc(p.localidad_ref) })));
     hoja('Localidades', (plan.resumen.localidades_comunes || []).map((l) => ({ 'Localidad': l.localidad, 'Nivel': l.nivel, 'Destino': 'Localidad del nivel (común a todas sus filas)', 'Filas': l.filas.join(', ') }))
       .concat(A.decisiones.filter((d) => d.tipo === 'localidad').map((d) => { const e = d.elegido || d.propuesta; return { 'Localidad': d.localidad, 'Nivel': d.titulo.split(' · ')[0], 'Destino': ((d.opciones.find((o) => o[0] === e) || [])[1] || e) + (d.elegido ? '' : ' (PROPUESTA, sin confirmar)'), 'Filas': d.filas.join(', ') }; })));
+    hoja('Lo aprendido', (plan.reglas || []).map((r) => ({ 'Tipo': r.tipo, 'Dónde': r.contexto, 'Texto del archivo': r.origen, 'Decisión': JSON.stringify(r.destino) })));
     hoja('Decisiones', plan.decisiones.map((d) => ({ 'Id': d.id, 'Tipo': d.tipo, 'Asunto': d.titulo, 'Decisión': d.texto || '', 'Estado': d.confirmada ? 'Confirmada' : (d.elegido ? 'Propuesta (sin confirmar)' : 'Sin elegir') })));
     return wb;
   }
@@ -696,6 +943,6 @@
       .sort((a, b) => (a.localidad === 'Sin localidad') - (b.localidad === 'Sin localidad') || b.hc - a.hc);
   }
 
-  const api = { TIPOS, CATEGORIAS, libroConciliacion, explicar, sugerencias, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
+  const api = { analizarLibro, reconocerHoja, responder, excepcion, resolver, numPreguntas, ETQ_CAMPO, TIPOS, CATEGORIAS, libroConciliacion, explicar, sugerencias, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.BH_estructuraNucleo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

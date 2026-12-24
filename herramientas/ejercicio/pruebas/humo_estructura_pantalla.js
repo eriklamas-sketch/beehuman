@@ -11,7 +11,7 @@ const datos = {
   estructura_responsables: [{ id: 'r1', nodo_id: 'a', personal_id: 'per1', hasta: null, desde: '2026-12-01' }],
   personal_asignaciones: [{ id: 'x1', personal_id: 'per1', nodo_id: 'a', tipo: 'principal', hasta: null, desde: '2026-12-01' }, { id: 'x2', personal_id: 'per2', nodo_id: 'b', tipo: 'principal', hasta: null, desde: '2026-12-01' }],
   estructura_alias: [{ nodo_id: 'a', texto: 'HUATULCO OBRA', fuente: 'x' }], localidades: [{ id: 'lH', nombre: 'HUATULCO', activo: true }], empresas: [{ id: 'eR', nombre: 'ROSMA' }, { id: 'eG', nombre: 'GEMSA' }],
-  estructura_niveles: [], centros_costo: [], estructura_nodos_historial: [], estructura_importaciones: [], estructura_pendientes: [{ id: 'q1', nodo_id: 'b', texto: 'PERSONA DOS', rol: 'trabajador', estado: 'pendiente', filas: [7], creado_en: '2026-12-23' }]
+  estructura_niveles: [], centros_costo: [], estructura_nodos_historial: [], estructura_importaciones: [], importacion_reglas: [{ id: 'r1', tipo: 'par', contexto: '7|7.2.1', origen: 'TEX|TEXCOCO', destino: { mismo: true }, activo: true, creado_en: '2026-12-24' }], estructura_pendientes: [{ id: 'q1', nodo_id: 'b', texto: 'PERSONA DOS', rol: 'trabajador', estado: 'pendiente', filas: [7], creado_en: '2026-12-23' }]
 };
 const qb = (t) => { const r = { data: datos[t] || [], error: null }; const o = { select: () => o, order: () => o, eq: () => o, limit: () => o, single: () => o, insert: () => o, update: () => o, then: (f, g) => Promise.resolve(r).then(f, g) }; return o; };
 w.sb = { from: qb, rpc: async () => ({ data: {}, error: null }) };
@@ -35,7 +35,7 @@ const esperar = () => new Promise((r) => setTimeout(r, 50));
   d.querySelector('tr.e-nodo').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await esperar();
   console.log('editor:', d.getElementById('ed-guardar') && /HUATULCO OBRA/.test(txt()) ? 'OK' : 'FALLA');
   console.log('columna Pend.:', /Pend\./.test(txt()) && /pendiente de vincular/.test(txt()) ? 'OK' : 'FALLA');
-  for (const v of ['localidad', 'proyectos', 'pendientes', 'importar']) { d.querySelector(`#est-tabs [data-v="${v}"]`).click(); await esperar(); console.log('vista', v, txt().length > 100 ? 'OK' : 'FALLA'); if (v === 'pendientes') console.log('pendientes: sugerencia exacta y botón masivo', /exacta/.test(txt()) && d.getElementById('pd-exactos') ? 'OK' : 'FALLA'); }
+  for (const v of ['localidad', 'proyectos', 'pendientes', 'importar']) { d.querySelector(`#est-tabs [data-v="${v}"]`).click(); await esperar(); console.log('vista', v, txt().length > 100 ? 'OK' : 'FALLA'); if (v === 'pendientes') console.log('por completar: proyectos sin empresa + personas con sugerencia exacta', /Proyectos sin empresa operativa/.test(txt()) && /exacta/.test(txt()) && d.getElementById('pd-exactos') ? 'OK' : 'FALLA'); }
   console.log('pestaña Importar destacada a la derecha:', d.querySelector('#est-tabs .est-tab-imp') ? 'OK' : 'FALLA');
   // Simulación con la réplica de la captura (sin pasar por el selector de archivo)
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['I. PROYECTO', 'II. ESTRUCTURA', 'III. ENCARGADO', 'HC'], ['7. PINTURA', '7.2 PINTURA', '7.2.1 TEX', 5], ['', '', '7.2.1 TEXCOCO', 4], ['8. OBRA', '8.3 HUATULCO', 'PERSONA UNO', 1], ['', '', 'SOLDADORES', 10], ['', '8.5 TRACTOS', 'PERSONA NUEVA', 1]]), 'Hoja1');
@@ -45,18 +45,18 @@ const esperar = () => new Promise((r) => setTimeout(r, 50));
   inp.dispatchEvent(new w.Event('change')); await esperar(); await esperar();
   d.getElementById('imp-sim').click(); await esperar(); await esperar();
   const conf = d.getElementById('imp-ok');
-  console.log('simulación:', conf && conf.disabled && /por confirmar/.test(txt()) ? 'OK (bloqueada con decisiones pendientes)' : 'FALLA');
-  console.log('3 pasos:', d.querySelectorAll('.est-paso').length === 3 && /Qué encontramos/.test(txt()) && /Qué decides/.test(txt()) && /Qué se guardará/.test(txt()) ? 'OK' : 'FALLA');
-  console.log('botón conservar pendientes en bloque:', /Conservar los 1 como pendientes/.test(txt()) ? 'OK' : 'FALLA');
+  console.log('simulación:', conf && conf.disabled && /faltan/.test(txt()) ? 'OK (bloqueada con decisiones pendientes)' : 'FALLA');
+  console.log('3 pasos:', d.querySelectorAll('.est-paso').length === 3 && /Esto entendimos/.test(txt()) && /Qué se guardará/.test(txt()) ? 'OK' : 'FALLA');
+  console.log('pocas preguntas (empresa + nada más; TEX/TEXCOCO ya lo sabíamos):', /Solo una pregunta/.test(txt()) && /ya lo sabíamos/.test(txt()) ? 'OK' : 'FALLA: ' + (txt().match(/Solo [^·]*|No hay nada[^·]*/) || [''])[0]);
   const be = d.querySelector('[data-emp-todos="eR"]'); if (be) be.click(); await esperar();
-  d.querySelectorAll('[data-aplicar]').forEach((b) => b.click()); await esperar();
-  d.querySelectorAll('[data-aplicar]').forEach((b) => b.click()); await esperar();
   console.log('conciliación visible:', /0 sin destino/.test(txt()) ? 'OK' : 'FALLA');
   d.getElementById('imp-excel').click(); await esperar(); await esperar();
   console.log('Excel de conciliación descargado:', require('fs').existsSync('BeeHuman_conciliacion_estructura.xlsx') ? 'OK' : 'FALLA');
   console.log('tras aceptar propuestas, confirmar habilitado:', d.getElementById('imp-ok').disabled ? 'NO: ' + d.getElementById('imp-ok').nextElementSibling.textContent : 'OK');
   // Ficha
   await w.BH_estructura.alAbrirDetalle({ id: 'per1' }); await esperar();
+  d.querySelector('#est-tabs [data-v="importar"]').click(); await esperar(); d.getElementById('imp-reglas').click(); await esperar();
+  console.log('lo que BeeHuman recuerda:', /Lo que BeeHuman recuerda/.test(txt()) && /TEX\|TEXCOCO/.test(txt()) && d.querySelector('[data-desact]') ? 'OK' : 'FALLA');
   console.log('ficha:', /Es responsable de/.test(d.getElementById('asigf-raiz').textContent) && /principal/.test(d.getElementById('asigf-raiz').textContent) ? 'OK' : 'FALLA');
   console.log('errores JS:', errores.length ? errores : 'ninguno');
 })();

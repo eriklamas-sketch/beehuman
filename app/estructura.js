@@ -90,13 +90,13 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ------------------------------------------------------------------ datos
-  const D = { proyectos: [], nodos: [], responsables: [], asignaciones: [], alias: [], localidades: [], empresas: [], niveles: [], centros: [], importaciones: [], pendientes: [] };
+  const D = { proyectos: [], nodos: [], responsables: [], asignaciones: [], alias: [], localidades: [], empresas: [], niveles: [], centros: [], importaciones: [], pendientes: [], reglas: [] };
   let cargado = false;
   const abiertos = new Set(); let seleccion = null; let vista = 'arbol';
   const filtro = { empresa: '', proyecto: '', inactivos: false };
   async function q(p) { const r = await p; if (r.error) throw r.error; return r.data || []; }
   async function cargar() {
-    const [pr, no, re, as, al, lo, em, ni, cc, pe] = await Promise.all([
+    const [pr, no, re, as, al, lo, em, ni, cc, pe, rg] = await Promise.all([
       q(sb.from('proyectos').select('*').order('nombre')),
       q(sb.from('estructura_nodos').select('*')),
       q(sb.from('estructura_responsables').select('*')),
@@ -106,11 +106,12 @@
       q(sb.from('empresas').select('id,nombre,razon_social,activo').order('nombre')),
       q(sb.from('estructura_niveles').select('*').order('orden')),
       q(sb.from('centros_costo').select('id,nombre,activo').order('nombre')),
-      q(sb.from('estructura_pendientes').select('*').order('creado_en'))]);
-    Object.assign(D, { proyectos: pr, nodos: no, responsables: re, asignaciones: as, alias: al, localidades: lo, empresas: em, niveles: ni, centros: cc, pendientes: pe });
+      q(sb.from('estructura_pendientes').select('*').order('creado_en')),
+      q(sb.from('importacion_reglas').select('*').order('creado_en'))]);
+    Object.assign(D, { proyectos: pr, nodos: no, responsables: re, asignaciones: as, alias: al, localidades: lo, empresas: em, niveles: ni, centros: cc, pendientes: pe, reglas: rg });
     cargado = true;
   }
-  const ctx = () => ({ pendientes: D.pendientes, proyectos: D.proyectos, nodos: D.nodos, responsables: D.responsables, asignaciones: D.asignaciones, alias: D.alias, localidades: D.localidades, empresas: D.empresas, personal: (typeof personal !== 'undefined' ? personal : []) });
+  const ctx = () => ({ reglas: D.reglas, pendientes: D.pendientes, proyectos: D.proyectos, nodos: D.nodos, responsables: D.responsables, asignaciones: D.asignaciones, alias: D.alias, localidades: D.localidades, empresas: D.empresas, personal: (typeof personal !== 'undefined' ? personal : []) });
   const nombreNivel = (orden) => { const n = D.niveles.find((x) => x.orden === orden); return n ? n.nombre : 'Nivel ' + orden; };
   const nodoPorId = (id) => D.nodos.find((n) => n.id === id);
   const proyPorId = (id) => D.proyectos.find((p) => p.id === id);
@@ -142,7 +143,7 @@
     raiz.innerHTML = `<div class="card"><div class="est-cab"><div><h2 style="margin:0">Estructura</h2>
       <p class="est-sub">Empresa operativa › proyecto › niveles › personal. El HC cuenta personas distintas con asignación principal vigente (el responsable cuenta si también está asignado como trabajador). Los importes de nómina se suman aquí cuando entre el concentrado (E6).</p></div>
       <button type="button" class="est-btn" id="est-recargar">Actualizar</button></div>
-      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${t('pendientes', 'Pendientes de vincular' + (D.pendientes.filter((p) => p.estado === 'pendiente').length ? ' (' + D.pendientes.filter((p) => p.estado === 'pendiente').length + ')' : ''))}${esAdmin() ? `<button type="button" class="est-tab-imp" data-v="importar" aria-current="${vista === 'importar'}">⇪ Importar desde Excel</button>` : ''}</nav>
+      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${(() => { const n = D.pendientes.filter((p) => p.estado === 'pendiente').length + D.proyectos.filter((p) => !p.empresa_id).length; return t('pendientes', 'Por completar' + (n ? ' (' + n + ')' : '')); })()}${esAdmin() ? `<button type="button" class="est-tab-imp" data-v="importar" aria-current="${vista === 'importar'}">⇪ Importar desde Excel</button>` : ''}</nav>
       <div class="est-msg" id="est-msg" role="status"></div><div id="est-cuerpo"></div></div>`;
     $('est-tabs').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; vista = b.dataset.v; pintar(); };
     $('est-recargar').onclick = async () => { cargado = false; await abrirPanel(); };
@@ -368,63 +369,57 @@
   // ------------------------------------------------------------------ importador
   let imp = null; // { A, plan, archivo, libro }
   function pintarImportar() {
-    $('est-cuerpo').innerHTML = `<div class="est-card"><h3>Importar estructura desde Excel</h3>
-      <p class="est-sub">Acepta dos formatos: <b>tu tabla</b> (I. PROYECTO, II. ESTRUCTURA, III. ENCARGADO, LOCALIDAD, y opcionalmente HC e importes) o la <b>plantilla de BeeHuman</b> (hojas «Estructura» y «Asignaciones»). Primero se simula: nada se guarda, ni se fusiona, ni se borra hasta que confirmes, y las ambigüedades se resuelven antes. Las claves originales se conservan. Las filas del archivo, con sus HC e importes, quedan guardadas en el registro de la importación.</p>
-      <div class="est-fil"><input type="file" id="imp-arch" accept=".xlsx,.xls,.csv" style="max-width:320px;margin:0"><select id="imp-hoja" style="display:none"></select><button type="button" class="est-btn pri" id="imp-sim" disabled>Simular</button><button type="button" class="est-btn" id="imp-plantilla">Descargar plantilla</button><button type="button" class="est-btn" id="imp-hist">Importaciones anteriores</button></div>
+    $('est-cuerpo').innerHTML = `<div class="est-card"><h3>Importar desde tu Excel</h3>
+      <p class="est-ayuda">Sube tu Excel tal como lo usas: una lista de personal (nombre, obra, área, jefe, sucursal…) o tu tabla por proyecto. No necesitas una plantilla de BeeHuman. BeeHuman reconoce las hojas y columnas, aplica lo que ya sabe de tu empresa y te pregunta solo lo indispensable. Nada se guarda, se fusiona ni se borra hasta que confirmes.</p>
+      <div class="est-fil"><input type="file" id="imp-arch" accept=".xlsx,.xls,.xlsb,.csv" style="max-width:320px;margin:0"><button type="button" class="est-btn pri" id="imp-sim" disabled>Revisar archivo</button><button type="button" class="est-btn" id="imp-reglas">Lo que BeeHuman recuerda</button><button type="button" class="est-btn" id="imp-hist">Importaciones anteriores</button><button type="button" class="est-btn" id="imp-plantilla">Plantilla (opcional)</button></div>
       <div class="est-msg" id="imp-msg"></div><div id="imp-res"></div></div>`;
     $('imp-arch').onchange = async (e) => {
       const f = e.target.files[0]; imp = null; $('imp-res').innerHTML = ''; if (!f) return;
       try {
         const X = await cargarXlsx(); const libro = X.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-        const hojas = libro.SheetNames.filter((n) => NUC.detectarFormato(X.utils.sheet_to_json(libro.Sheets[n], { header: 1, defval: '', raw: false })));
-        if (!hojas.length) return msg('imp-msg', 'Ninguna hoja tiene los encabezados esperados (I. PROYECTO / II. ESTRUCTURA, o CLAVE / NOMBRE / PROYECTO_CLAVE).', 'err');
-        const sel = $('imp-hoja'); sel.innerHTML = hojas.map((n) => `<option>${esc(n)}</option>`).join(''); sel.style.display = hojas.length > 1 ? '' : 'none';
-        // Preferir la hoja con más columnas reconocidas (p. ej. «Clasificación propuesta» separa localidad y clasificación).
-        imp = { libro, archivo: f.name, X }; $('imp-sim').disabled = false;
-        msg('imp-msg', `${f.name}: ${hojas.length} hoja(s) reconocida(s). Elige la hoja y pulsa Simular.`, 'info');
+        imp = { libro, archivo: f.name, X, usar: [], mapeo: {} }; $('imp-sim').disabled = false;
+        msg('imp-msg', `${f.name}: ${libro.SheetNames.length} hoja(s). Pulsa «Revisar archivo».`, 'info');
       } catch (er) { msg('imp-msg', 'No se pudo leer el archivo: ' + textoError(er), 'err'); }
     };
     $('imp-sim').onclick = simular;
     $('imp-plantilla').onclick = descargarPlantilla;
     $('imp-hist').onclick = historialImportaciones;
+    $('imp-reglas').onclick = pintarReglas;
   }
   async function simular() {
     if (!imp) return;
     try { await cargar(); } catch (e) { return msg('imp-msg', 'No se pudo leer la estructura actual: ' + textoError(e), 'err'); }
-    const X = imp.X; const hoja = $('imp-hoja').value || $('imp-hoja').options[0].value;
-    const aoa = X.utils.sheet_to_json(imp.libro.Sheets[hoja], { header: 1, defval: '', raw: true });
-    const fmt = NUC.detectarFormato(aoa.map((r) => r.map((v) => v instanceof Date ? v.toISOString().slice(0, 10) : v)));
-    const asigN = imp.libro.SheetNames.find((n) => NUC.normEnc(n) === 'ASIGNACIONES');
-    const aoaAsig = asigN ? X.utils.sheet_to_json(imp.libro.Sheets[asigN], { header: 1, defval: '', raw: false }) : null;
-    imp.A = fmt.formato === 'canonico' ? NUC.analizarCanonico(aoa, fmt.fila, ctx(), imp.archivo + ' › ' + hoja, aoaAsig) : NUC.analizarTablaDinamica(aoa, fmt.fila, ctx(), imp.archivo + ' › ' + hoja);
-    imp.opc = { cerrarPrincipal: false, reemplazarResponsables: false };
-    msg('imp-msg', 'Simulación lista. Nada se ha guardado todavía.', 'info');
+    const X = imp.X;
+    const hojas = imp.libro.SheetNames.map((n) => ({ nombre: n, aoa: X.utils.sheet_to_json(imp.libro.Sheets[n], { header: 1, defval: '', raw: true }).map((r) => r.map((v) => v instanceof Date ? v.toISOString().slice(0, 10) : v)) }));
+    imp.A = NUC.analizarLibro(hojas, ctx(), imp.archivo, { usar: imp.usar, mapeo: imp.mapeo });
+    imp.opc = imp.opc || { cerrarPrincipal: false, reemplazarResponsables: false };
+    msg('imp-msg', 'Revisión lista. Nada se ha guardado todavía.', 'info');
     pintarSimulacion();
   }
-  const PASO2 = [
-    { tipo: 'empresa', titulo: 'Empresa operativa de cada proyecto', ayuda: 'Obligatorio. Agrupa los proyectos en el árbol (vista Operativo). BeeHuman no la inventa: elige GEMSA o ROSMA para cada uno.', ejemplo: 'Ejemplo: 07. PINTURA → ROSMA.' },
-    { tipo: 'tercero', cat: 'responsable' }, { tipo: 'tercero', cat: 'sin_ficha' }, { tipo: 'tercero', cat: 'con_ficha' }, { tipo: 'tercero', cat: 'grupo' },
-    { tipo: 'localidad', titulo: 'Localidades que cambian dentro de un mismo nivel', ayuda: 'Cada localidad muestra de qué fila viene, qué encargado tiene y la nota de tu archivo. Elige si es de la persona (asignación particular) o una clasificación del nivel (subnivel de tipo localidad). Los nombres parecidos (TEX / TEXCOCO) solo se unen si tú eliges «es el mismo punto»; si no, se conservan los dos.', ejemplo: 'Ejemplo: 4.1 LIMPIEZA › «AVENA 630» de una sola persona → localidad particular; 7.2 › «TEX», «AH»… del mismo encargado → clasificación del nivel.' },
-    { tipo: 'alias', titulo: 'Misma clave con nombres distintos en el archivo', ayuda: 'Ninguna clave se fusiona sola. «Mismo nivel» guarda los demás nombres como alternos (sirven para conciliar la nómina).', ejemplo: 'Ejemplo: 7.2.1 TEX / 7.2.1 TEXCOCO.' },
-    { tipo: 'nombre_existente', titulo: 'Misma clave con otro nombre en BeeHuman', ayuda: 'Elige conservar el nombre actual, renombrar (queda en el historial) o tratarlo como otro nivel.', ejemplo: '' },
-    { tipo: 'proyecto_nombre', titulo: 'Proyecto con la misma clave y otro nombre', ayuda: '', ejemplo: '' },
-    { tipo: 'responsable_canon', titulo: 'Responsables sin ficha (plantilla)', ayuda: '', ejemplo: '' }];
+  const nombreEmp = (id) => (D.empresas.find((e) => e.id === id) || {}).nombre || '';
+  function tarjetaPregunta(A, q, i) {
+    const cab = (listo) => `<h3>Pregunta ${i + 1} de ${A.preguntas.length}: ${esc(q.titulo)} ${listo ? '<span class="est-ok">· respondida</span>' : '<span class="est-falta">· por responder</span>'}</h3><p class="est-ayuda">${esc(q.ayuda || '')}</p>`;
+    if (q.tipo === 'columna') return `<div class="est-card">${cab(!!q.respuesta)}<select data-qcol="${esc(q.hoja)}"><option value="">— Elige la columna —</option>${q.opciones.map(([v]) => `<option${q.respuesta === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+    if (q.tipo === 'empresa') {
+      const ds = q.miembros.map((id) => A.decisiones.find((x) => x.id === id)); const faltan = ds.filter((d) => !d.elegido).length;
+      return `<div class="est-card">${cab(!faltan)}<div class="est-fil">${D.empresas.filter((e) => e.activo !== false).map((e) => `<button type="button" class="est-btn" data-emp-todos="${e.id}">Todos los que faltan → ${esc(e.nombre)}</button>`).join('')}</div>
+        ${ds.map((d) => `<div class="est-dec${d.elegido ? '' : ' pend'}"><b>${esc(d.titulo)}</b><small>${esc(d.detalle)}</small><select data-emp="${d.id}"><option value="">— Elige la empresa —</option>${d.opciones.map(([v, t]) => `<option value="${v}"${d.elegido === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}</div>`;
+    }
+    if (q.tipo === 'pares') {
+      const pend = A.pares.filter((p) => p.respuesta == null).length;
+      return `<div class="est-card">${cab(!pend)}<div class="est-fil"><button type="button" class="est-btn" data-pares="si">Todos son lo mismo</button><button type="button" class="est-btn" data-pares="no">Ninguno es lo mismo</button></div>
+        ${A.pares.map((p) => { const N = A.nodos.get(p.nodo); return `<div class="est-dec${p.respuesta == null ? ' pend' : ''}" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span><b>«${esc(p.a)}» y «${esc(p.b)}»</b><small>${esc(N ? N.clave + ' ' + N.nombre : '')}${p.tipo === 'nombre_existente' ? ' · el primero es el nombre actual en BeeHuman' : ''}</small></span>
+          <span style="display:flex;gap:6px"><button type="button" class="est-btn${p.respuesta === true ? ' pri' : ''}" data-par="${p.id}" data-v="si">Sí, es lo mismo</button><button type="button" class="est-btn${p.respuesta === false ? ' pri' : ''}" data-par="${p.id}" data-v="no">No, son distintos</button></span></div>`; }).join('')}</div>`;
+    }
+    const miembros = q.miembros.map((id) => A.decisiones.find((x) => x.id === id));
+    return `<div class="est-card">${cab(q.respuesta && (q.respuesta !== 'uno' || miembros.every((d) => d.elegido)))}
+      <div class="est-fil">${q.opciones.map(([v, t]) => `<button type="button" class="est-btn${q.respuesta === v ? ' pri' : ''}" data-q="${q.id}" data-v="${v}">${esc(t)}</button>`).join('')}</div>
+      <details class="est-det"${q.respuesta === 'uno' ? ' open' : ''}><summary>${q.respuesta === 'uno' ? 'Elige caso por caso' : `Ver los ${miembros.length} casos`} (puedes cambiar cualquiera como excepción)</summary>
+      ${miembros.map((d) => `<div class="est-dec${!d.elegido ? ' pend' : ''}"><b>${esc(d.titulo)}</b><small>${esc(d.detalle || '')}</small><select data-exc="${d.id}"><option value="">${d.excepcion ? '— Quitar excepción —' : '— Según la respuesta general —'}</option>${d.opciones.map(([v, t]) => `<option value="${esc(v)}"${d.excepcion === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}</details></div>`;
+  }
   function pintarSimulacion() {
     const A = imp.A; const plan = NUC.construirPlan(A, ctx(), imp.opc); imp.plan = plan;
     const R = NUC.resumenPlan(plan); const pend = NUC.pendientes(A); const conf = NUC.conflictos(A);
-    const tarjeta = (g) => {
-      const ds = A.decisiones.filter((d) => d.tipo === g.tipo && (!g.cat || d.categoria === g.cat)); if (!ds.length) return '';
-      const meta = g.cat ? NUC.CATEGORIAS[g.cat] : g; const p = ds.filter((d) => d.bloqueante && !d.elegido);
-      const conProp = p.filter((d) => d.propuesta != null).length;
-      const id = g.tipo + (g.cat || '');
-      return `<div class="est-card"><h3>${esc(meta.titulo)} <span class="est-chip">${ds.length}</span> ${p.length ? `<span class="est-falta">· ${p.length} por confirmar</span>` : '<span class="est-ok">· listo</span>'}</h3>
-        <p class="est-ayuda">${esc(meta.ayuda || '')}</p>${meta.ejemplo ? `<p class="est-ej">${esc(meta.ejemplo)}</p>` : ''}
-        ${conProp ? `<div class="est-fil"><button type="button" class="est-btn pri" data-aplicar="${id}">${g.cat === 'sin_ficha' ? `Conservar los ${conProp} como pendientes de vincular` : g.cat === 'responsable' ? `Aceptar la sugerencia (responsable) en los ${conProp}` : `Aceptar la propuesta en las ${conProp} pendientes`}</button></div>` : ''}
-        ${g.tipo === 'empresa' ? `<div class="est-fil">${D.empresas.filter((e) => e.activo !== false).map((e) => `<button type="button" class="est-btn" data-emp-todos="${e.id}">Todos los que faltan → ${esc(e.nombre)}</button>`).join('')}</div>` : ''}
-        <details class="est-det"${(p.length && p.length <= 12) || g.tipo === 'empresa' ? ' open' : ''}><summary>Ver ${ds.length === 1 ? 'el caso' : 'los ' + ds.length + ' casos'} uno por uno</summary>
-        ${ds.map((d) => `<div class="est-dec${d.bloqueante && !d.elegido ? ' pend' : ''}"><b>${esc(d.titulo)}</b><small>${esc(d.detalle || '')}</small>
-          <select data-dec="${d.id}">${!d.elegido ? `<option value="">${d.propuesta != null ? '— Por confirmar (sugerencia: ' + esc((d.opciones.find((o) => o[0] === d.propuesta) || [])[1] || d.propuesta) + ') —' : '— Elige —'}</option>` : ''}${d.opciones.map(([v, t]) => `<option value="${esc(v)}"${d.elegido === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}</details></div>`;
-    };
     const filasPlan = plan.nodos.filter((n) => n.accion !== 'referencia' || n.renombrar).map((n) => {
       const pr = plan.proyectos.find((p) => p.ref === n.proyecto_ref) || {};
       const f = plan.resumen.fuente_por_nivel[(pr.clave || '') + ' / ' + n.clave] || {};
@@ -434,36 +429,44 @@
       return `<tr><td>${esc(pr.nombre || '')}</td><td>${padre ? esc(padre.clave) + ' › ' : ''}<b>${esc(n.clave)}</b> ${esc(n.nombre || '')}</td><td>${esc(NUC.TIPOS[n.tipo] || n.tipo || '')}</td><td>${esc(loc || '')}</td><td>${{ crear: 'Alta', actualizar: 'Cambio', referencia: 'Sin cambio' }[n.accion]}</td><td class="n">${f.filas || ''}</td><td class="n">${f.hc || ''}</td><td>${montos}</td></tr>`;
     }).join('');
     const c = plan.resumen.conciliacion;
-    const bloqueo = A.errores.length || pend.length || conf.length;
+    const bloqueo = A.errores.length && c.con_destino === 0 || pend.length || conf.length;
+    const auto = A.decisiones.filter((d) => !d.bloqueante && d.elegido && d.tipo === 'tercero');
     $('imp-res').innerHTML = `
-      ${A.errores.length ? `<div class="est-msg err" style="display:block"><b>Errores que impiden importar (${A.errores.length}):</b><ul class="est-l">${A.errores.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
-      <section class="est-paso"><h3><span>1</span>Qué encontramos en tu archivo</h3><div class="est-in"><ul class="est-l">${NUC.explicar(A, plan).map((t) => '<li>' + esc(t) + '</li>').join('')}</ul>
-        ${A.avisos.length ? `<div class="est-msg info" style="display:block"><b>Avisos:</b><ul class="est-l">${A.avisos.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}</div></section>
-      <section class="est-paso"><h3><span>2</span>Qué decides ${pend.length ? `<span class="est-falta" style="background:none;color:#8A5A00;width:auto">· ${pend.length} por confirmar</span>` : '<span class="est-ok" style="background:none;color:#1F6B33;width:auto">· todo decidido</span>'}</h3><div class="est-in">
-        <p class="est-ayuda">Nada se guarda, se fusiona ni se borra hasta que confirmes. Las sugerencias no cuentan como decisión: acéptalas en bloque o cámbialas una por una.</p>
+      <section class="est-paso"><h3><span>1</span>Esto entendimos</h3><div class="est-in"><ul class="est-l">${NUC.explicar(A, plan).map((t) => '<li>' + esc(t) + '</li>').join('')}</ul>
+        ${(A.hojas || []).some((h) => !h.usada && h.rec) ? `<p class="est-ayuda">¿Una hoja que no usamos sí te sirve? ${(A.hojas || []).filter((h) => !h.usada && h.rec).map((h) => `<button type="button" class="est-btn" data-usar="${esc(h.nombre)}">Usar también «${esc(h.nombre)}»</button>`).join(' ')}</p>` : ''}
+        ${A.errores.length ? `<div class="est-msg err" style="display:block"><b>Filas que quedan fuera (${A.errores.length}); el resto sí se importa:</b><ul class="est-l">${A.errores.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
+        ${A.avisos.length ? `<details class="est-det"><summary>Avisos (${A.avisos.length})</summary><ul class="est-l">${A.avisos.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></details>` : ''}</div></section>
+      <section class="est-paso"><h3><span>2</span>${A.preguntas.length ? `Solo ${A.preguntas.length === 1 ? 'una pregunta' : A.preguntas.length + ' preguntas'}` : 'No hay nada que preguntarte'} ${pend.length ? `<span class="est-falta" style="background:none;color:#8A5A00;width:auto">· faltan ${pend.length}</span>` : '<span class="est-ok" style="background:none;color:#1F6B33;width:auto">· listo</span>'}</h3><div class="est-in">
         ${conf.length ? `<div class="est-msg err" style="display:block"><b>Conflictos:</b><ul class="est-l">${conf.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
-        ${PASO2.map(tarjeta).join('')}
-        <div class="est-card"><h3>Si ya existen asignaciones o responsables</h3>
-          <label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" id="opc-cp" style="width:auto;margin:0"${imp.opc.cerrarPrincipal ? ' checked' : ''}> Si una persona ya tiene asignación principal en otro nivel, cerrarla y dejar la nueva como principal (si no, la nueva queda como adicional).</label>
-          <label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="opc-rr" style="width:auto;margin:0"${imp.opc.reemplazarResponsables ? ' checked' : ''}> Si un nivel ya tiene otro responsable vigente, reemplazarlo (el anterior queda en el historial).</label></div></div></section>
+        ${A.preguntas.map((q, i) => tarjetaPregunta(A, q, i)).join('')}
+        <details class="est-det"><summary>Ver lo que se decidió solo (${auto.length}) y lo que ya sabíamos (${A.decisiones.filter((d) => d.porRegla).length})</summary><ul class="est-l">${auto.slice(0, 300).map((d) => `<li>${esc(d.titulo)} → ${esc((d.opciones.find((o) => o[0] === d.elegido) || [])[1] || d.elegido)}${d.persona ? '' : ''}</li>`).join('')}${A.decisiones.filter((d) => d.porRegla).map((d) => `<li>${esc(d.titulo || d.localidad || '')} → ${esc(d.elegido)} <span class="est-chip">ya lo sabíamos</span></li>`).join('')}</ul></details>
+        <details class="est-det"><summary>Opciones si ya existen asignaciones o responsables</summary>
+          <label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" id="opc-cp" style="width:auto;margin:0"${imp.opc.cerrarPrincipal ? ' checked' : ''}> Si una persona ya tiene asignación principal en otra área, cerrarla y dejar la nueva como principal (si no, la nueva queda como adicional).</label>
+          <label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="opc-rr" style="width:auto;margin:0"${imp.opc.reemplazarResponsables ? ' checked' : ''}> Si un área ya tiene otro responsable vigente, reemplazarlo (el anterior queda en el historial).</label></details></div></section>
       <section class="est-paso"><h3><span>3</span>Qué se guardará</h3><div class="est-in">
-        <div class="est-kpis">${[['Proyectos con cambio', R.proyectosActualizados, 'se completa clave y empresa operativa'], ['Proyectos nuevos', R.proyectosNuevos, ''], ['Niveles nuevos', R.nivelesNuevos, 'columna II + grupos, subniveles y clasificaciones'], ['Nombres alternos', R.alias, 'nombres originales conservados'], ['Localidades', R.localidades, 'en el catálogo'], ['Responsables con ficha', R.responsables, ''], ['Asignaciones con ficha', R.asignaciones, ''], ['Pendientes de vincular', R.pendientesTrabajador + R.pendientesResponsable, `${R.pendientesTrabajador} trabajadores · ${R.pendientesResponsable} responsables`]].map(([t, v, s2]) => `<div class="est-kpi"><b>${v}</b><span>${t}${s2 ? '<br><small>' + esc(s2) + '</small>' : ''}</span></div>`).join('')}</div>
-        <div class="est-msg ${c.sin_destino ? 'err' : 'ok'}" style="display:block"><b>Conciliación:</b> ${c.filas_archivo} filas del archivo → ${c.con_destino} con nivel destino en BeeHuman, ${c.sin_destino} sin destino. ${Object.entries(c.por_tipo).map(([k, v]) => esc(k) + ': ' + v).join(' · ')}. Cada fila se puede rastrear en el Excel de conciliación.</div>
+        <div class="est-kpis">${[['Áreas nuevas', R.nivelesNuevos, ''], ['Proyectos con cambio', R.proyectosActualizados, 'clave y empresa'], ['Responsables', R.responsables, 'con ficha'], ['Asignaciones', R.asignaciones, 'con ficha'], ['Por completar', R.pendientesTrabajador + R.pendientesResponsable + R.proyectosEmpresaPendiente, `${R.pendientesTrabajador + R.pendientesResponsable} personas · ${R.proyectosEmpresaPendiente} proyectos sin empresa`], ['Localidades', R.localidades, 'en el catálogo'], ['Nombres alternos', R.alias, 'se conservan'], ['Se recordará', R.reglas, 'decisiones para la próxima vez']].map(([t, v, s2]) => `<div class="est-kpi"><b>${v}</b><span>${t}${s2 ? '<br><small>' + esc(s2) + '</small>' : ''}</span></div>`).join('')}</div>
+        <div class="est-msg ${c.sin_destino ? 'err' : 'ok'}" style="display:block"><b>Conciliación:</b> ${c.filas_archivo} filas → ${c.con_destino} con destino en BeeHuman, ${c.sin_destino} sin destino${c.sin_destino ? ' (las filas que quedan fuera, arriba)' : ''}. ${Object.entries(c.por_tipo).map(([k, v]) => esc(k) + ': ' + v).join(' · ')}.</div>
         <div class="est-fil"><button type="button" class="est-btn" id="imp-excel">⬇ Descargar Excel de conciliación</button></div>
-        <details class="est-det"><summary>Ver los niveles que se crean o cambian (${plan.nodos.filter((n) => n.accion !== 'referencia').length})</summary><div style="overflow:auto;max-height:50vh"><table class="est-t"><thead><tr><th>Proyecto</th><th>Nivel</th><th>Tipo</th><th>Localidad</th><th>Acción</th><th class="n">Filas fuente</th><th class="n">HC fuente</th><th>Importes fuente</th></tr></thead><tbody>${filasPlan || '<tr><td colspan="8">Sin cambios.</td></tr>'}</tbody></table></div></details>
-        <div class="est-fil" style="margin-top:12px"><button type="button" class="est-btn pri" id="imp-ok"${bloqueo ? ' disabled' : ''}>Confirmar importación</button><span class="est-sub">${bloqueo ? `Falta: ${[A.errores.length && A.errores.length + ' error(es)', conf.length && conf.length + ' conflicto(s)', pend.length && pend.length + ' decisión(es) por confirmar'].filter(Boolean).join(', ')}.` : 'Todo decidido. Se aplica todo o nada.'}</span></div></div></section>`;
+        <details class="est-det"><summary>Ver las áreas que se crean o cambian (${plan.nodos.filter((n) => n.accion !== 'referencia').length})</summary><div style="overflow:auto;max-height:50vh"><table class="est-t"><thead><tr><th>Proyecto</th><th>Área</th><th>Tipo</th><th>Localidad</th><th>Acción</th><th class="n">Filas fuente</th><th class="n">HC fuente</th><th>Importes fuente</th></tr></thead><tbody>${filasPlan || '<tr><td colspan="8">Sin cambios.</td></tr>'}</tbody></table></div></details>
+        <div class="est-fil" style="margin-top:12px"><button type="button" class="est-btn pri" id="imp-ok"${bloqueo ? ' disabled' : ''}>Confirmar importación</button><span class="est-sub">${bloqueo ? `Falta: ${[conf.length && conf.length + ' conflicto(s)', pend.length && pend.length + ' respuesta(s)'].filter(Boolean).join(', ')}.` : 'Listo. Se aplica todo o nada; lo incompleto queda en «Por completar».'}</span></div></div></section>`;
+    const repintar = () => pintarSimulacion();
     $('imp-res').onchange = (e) => {
-      const s = e.target.closest('[data-dec]'); if (s) { const d = A.decisiones.find((x) => x.id === s.dataset.dec); d.elegido = s.value || null; pintarSimulacion(); return; }
-      if (e.target.id === 'opc-cp') { imp.opc.cerrarPrincipal = e.target.checked; pintarSimulacion(); }
-      if (e.target.id === 'opc-rr') { imp.opc.reemplazarResponsables = e.target.checked; pintarSimulacion(); }
+      const t = e.target;
+      if (t.dataset.qcol != null) { imp.mapeo[t.dataset.qcol] = t.value ? { estructura: t.value } : undefined; if (!t.value) delete imp.mapeo[t.dataset.qcol]; simular(); return; }
+      if (t.dataset.emp) { NUC.responder(A, 'Q-empresa', t.value, t.dataset.emp); repintar(); return; }
+      if (t.dataset.exc) { NUC.excepcion(A, t.dataset.exc, t.value); repintar(); return; }
+      if (t.id === 'opc-cp') { imp.opc.cerrarPrincipal = t.checked; repintar(); }
+      if (t.id === 'opc-rr') { imp.opc.reemplazarResponsables = t.checked; repintar(); }
     };
     $('imp-res').onclick = async (e) => {
-      const b = e.target.closest('[data-aplicar]');
-      if (b) { const g = PASO2.find((x) => x.tipo + (x.cat || '') === b.dataset.aplicar); A.decisiones.filter((d) => d.tipo === g.tipo && (!g.cat || d.categoria === g.cat) && !d.elegido && d.propuesta != null).forEach((d) => { d.elegido = d.propuesta; }); pintarSimulacion(); return; }
-      const be = e.target.closest('[data-emp-todos]');
-      if (be) { A.decisiones.filter((d) => d.tipo === 'empresa' && !d.elegido).forEach((d) => { d.elegido = be.dataset.empTodos; }); pintarSimulacion(); return; }
-      if (e.target.id === 'imp-excel') { const X = await cargarXlsx(); X.writeFile(NUC.libroConciliacion(X, A, NUC.construirPlan(A, ctx(), imp.opc)), 'BeeHuman_conciliacion_estructura.xlsx'); return; }
-      if (e.target.id === 'imp-ok') await confirmar();
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.q) { NUC.responder(A, b.dataset.q, b.dataset.v); repintar(); return; }
+      if (b.dataset.par) { NUC.responder(A, 'Q-pares', b.dataset.v === 'si', b.dataset.par); repintar(); return; }
+      if (b.dataset.pares) { A.pares.forEach((p) => NUC.responder(A, 'Q-pares', b.dataset.pares === 'si', p.id)); repintar(); return; }
+      if (b.dataset.empTodos) { A.decisiones.filter((d) => d.tipo === 'empresa' && !d.elegido).forEach((d) => NUC.responder(A, 'Q-empresa', b.dataset.empTodos, d.id)); repintar(); return; }
+      if (b.dataset.usar) { imp.usar.push(b.dataset.usar); simular(); return; }
+      if (b.id === 'imp-excel') { const X = await cargarXlsx(); X.writeFile(NUC.libroConciliacion(X, A, NUC.construirPlan(A, ctx(), imp.opc)), 'BeeHuman_conciliacion_estructura.xlsx'); return; }
+      if (b.id === 'imp-ok') await confirmar();
     };
   }
   async function confirmar() {
@@ -473,7 +476,21 @@
     if (error) { b.disabled = false; b.textContent = 'Confirmar importación'; return msg('imp-msg', 'No se importó nada (todo o nada): ' + textoError(error), 'err'); }
     await recargarSilencioso();
     imp = null; $('imp-res').innerHTML = '';
-    msg('imp-msg', `Importación aplicada: ${data.proyectos_actualizados} proyecto(s) con cambio, ${data.proyectos_nuevos} nuevo(s), ${data.niveles_nuevos} nivel(es) nuevo(s), ${data.alias} nombre(s) alterno(s), ${data.localidades} localidad(es) nueva(s), ${data.responsables} responsable(s), ${data.asignaciones} asignación(es) y ${data.pendientes} pendiente(s) de vincular. Revisa el Árbol y «Pendientes de vincular».`, 'ok');
+    msg('imp-msg', `Importación aplicada: ${data.niveles_nuevos} área(s) nueva(s), ${data.proyectos_actualizados} proyecto(s) con cambio, ${data.responsables} responsable(s), ${data.asignaciones} asignación(es), ${data.pendientes} por completar y ${data.reglas} decisión(es) recordadas para la próxima vez. Revisa el Árbol y «Por completar».`, 'ok');
+  }
+  function pintarReglas() {
+    const etTipo = { columna: 'Columna', tercero: 'Persona / encargado', localidad: 'Localidad', par: '¿Es lo mismo?', empresa: 'Empresa' };
+    const nodoDe = (ctxto) => { const [pc, nc] = String(ctxto || '').split('|'); return nc ? `${pc} / ${nc}` : ''; };
+    const lista = (D.reglas || []).slice().sort((a, b) => (b.activo - a.activo) || String(b.creado_en).localeCompare(a.creado_en));
+    $('imp-res').innerHTML = `<div class="est-card"><h3>Lo que BeeHuman recuerda de tu empresa</h3><p class="est-ayuda">Decisiones que tomaste en importaciones anteriores. Se aplican solas en las siguientes y solo para tu empresa. Si una ya no es correcta, desactívala: la próxima vez se volverá a preguntar.</p>
+      <table class="est-t"><thead><tr><th>Tipo</th><th>Proyecto / área</th><th>Texto del archivo</th><th>Decisión</th><th>Desde</th><th></th></tr></thead><tbody>
+      ${lista.map((r) => `<tr${r.activo ? '' : ' style="color:#9AA3B5"'}><td>${esc(etTipo[r.tipo] || r.tipo)}</td><td>${esc(nodoDe(r.contexto))}</td><td>${esc(r.origen)}</td><td>${esc(r.destino.decision || r.destino.campo || (r.destino.mismo != null ? (r.destino.mismo ? 'Sí, es lo mismo' : 'No, son distintos') : '') || nombreEmp(r.destino.empresa_id))}</td><td>${esc(new Date(r.creado_en).toLocaleDateString('es-MX'))}</td><td>${r.activo ? `<button type="button" class="est-btn" data-desact="${r.id}">Desactivar</button>` : 'inactiva'}</td></tr>`).join('') || '<tr><td colspan="6">Todavía no hay decisiones guardadas.</td></tr>'}</tbody></table></div>`;
+    $('imp-res').onclick = async (e) => {
+      const b = e.target.closest('[data-desact]'); if (!b) return;
+      const { error } = await sb.from('importacion_reglas').update({ activo: false, actualizado_en: new Date().toISOString() }).eq('id', b.dataset.desact);
+      if (error) return msg('imp-msg', 'No se desactivó: ' + textoError(error), 'err');
+      await recargarSilencioso(); pintarReglas(); msg('imp-msg', 'Desactivada. La próxima importación volverá a preguntar.', 'ok');
+    };
   }
   async function historialImportaciones() {
     try {
@@ -499,7 +516,12 @@
     const sug = new Map(lista.filter((p) => p.estado === 'pendiente').map((p) => [p.id, NUC.sugerencias(p.texto, pers)]));
     const exactos = [...sug.entries()].filter(([, s2]) => s2.length && s2[0].exacto && !(s2[1] && s2[1].exacto));
     const loc = (id) => id ? (D.localidades.find((l) => l.id === id) || {}).nombre : '';
-    $('est-cuerpo').innerHTML = `<div class="est-card"><h3>Pendientes de vincular</h3>
+    const sinEmp = D.proyectos.filter((p) => !p.empresa_id);
+    const empPorTexto = (t) => D.empresas.find((e) => NUC.normEnc(e.nombre) === NUC.normEnc(t || '') || NUC.normEnc(e.razon_social || '') === NUC.normEnc(t || ''));
+    $('est-cuerpo').innerHTML = `<div class="est-card"><h3>Proyectos sin empresa operativa (${sinEmp.length})</h3>
+      <p class="est-ayuda">Se importaron sin empresa porque el archivo no la traía o porque la empresa del archivo no está registrada en Empresas. Elige la empresa; si es nueva, regístrala primero en Empresas y aquí aparecerá para ligarla. BeeHuman recordará la equivalencia para la próxima importación.</p>
+      ${sinEmp.length ? `<table class="est-t"><thead><tr><th>Proyecto</th><th>Empresa en el archivo</th><th>Empresa operativa</th><th></th></tr></thead><tbody>${sinEmp.map((p) => { const sug = empPorTexto(p.empresa_pendiente); return `<tr><td>${esc(p.nombre)}</td><td>${esc(p.empresa_pendiente || '—')}</td><td><select data-pe-sel="${p.id}" style="margin:0"><option value="">— Elige —</option>${D.empresas.filter((e) => e.activo !== false).map((e) => `<option value="${e.id}"${sug && sug.id === e.id ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></td><td>${esAdmin() ? `<button type="button" class="est-btn" data-pe-ok="${p.id}">Guardar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="est-ok">Todos los proyectos tienen empresa operativa.</p>'}</div>
+      <div class="est-card"><h3>Personas por vincular</h3>
       <p class="est-ayuda">Trabajadores y responsables que venían en un archivo sin ficha en BeeHuman. Se conservan con su nivel, sus filas originales y su localidad. Al vincularlos con su ficha se crea su asignación (o su responsabilidad) en ese nivel. No cuentan en el HC hasta que se vinculan. Descartar no borra: queda con el motivo.</p>
       <div class="est-fil"><select id="pd-est" style="width:auto"><option value="pendiente"${filtroPend.estado === 'pendiente' ? ' selected' : ''}>Pendientes</option><option value="vinculado"${filtroPend.estado === 'vinculado' ? ' selected' : ''}>Vinculados</option><option value="descartado"${filtroPend.estado === 'descartado' ? ' selected' : ''}>Descartados</option><option value="todos"${filtroPend.estado === 'todos' ? ' selected' : ''}>Todos</option></select>
         <input id="pd-txt" placeholder="Buscar texto…" value="${esc(filtroPend.texto)}" style="max-width:220px;margin:0">
@@ -518,6 +540,15 @@
       return error;
     };
     $('est-cuerpo').onclick = async (e) => {
+      const bpe = e.target.closest('[data-pe-ok]');
+      if (bpe) {
+        const pr = D.proyectos.find((p) => p.id === bpe.dataset.peOk); const emp = document.querySelector(`[data-pe-sel="${pr.id}"]`).value;
+        if (!emp) return msg('pd-msg', 'Elige la empresa operativa.', 'err');
+        const { error } = await sb.from('proyectos').update({ empresa_id: emp, empresa_pendiente: null }).eq('id', pr.id);
+        if (error) return msg('pd-msg', 'No se guardó: ' + textoError(error), 'err');
+        if (pr.empresa_pendiente) await sb.from('importacion_reglas').insert({ tipo: 'empresa', contexto: '', origen: NUC.normEnc(pr.empresa_pendiente), destino: { empresa_id: emp } });
+        await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Empresa operativa guardada' + (pr.empresa_pendiente ? ` y recordada para «${pr.empresa_pendiente}»` : '') + '.', 'ok'); return;
+      }
       const bv = e.target.closest('[data-pd-vin]'), bd = e.target.closest('[data-pd-des]');
       if (bv) {
         const sel = document.querySelector(`[data-pd-sel="${bv.dataset.pdVin}"]`).value; if (!sel) return msg('pd-msg', 'Elige la ficha con la que se vincula.', 'err');

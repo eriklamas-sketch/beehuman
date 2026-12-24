@@ -48,7 +48,7 @@ ok(A.nodos.get('7|7.2').fuente.hc === 22, 'T9 el HC de 7.2 en la fuente acumula 
 const v = (t) => A.valores.find((x) => x.texto === t);
 ok(v('PERSONA UNO RESPONSABLE').decision.propuesta === 'trabajador' && v('PERSONA UNO RESPONSABLE').persona.id === 'per1', 'T10 8.3: la persona con HC 1 se propone como trabajador (luego puede marcarse responsable y trabajador)');
 ok(v('SOLDADORES').decision.propuesta === 'grupo' && !v('SOLDADORES').decision.bloqueante, 'T11 «SOLDADORES» se propone como grupo sin responsable');
-ok(v('PERSONA SIN FICHA').decision.bloqueante && v('PERSONA SIN FICHA').decision.propuesta === 'trabajador' && v('PERSONA SIN FICHA').decision.categoria === 'sin_ficha', 'T12 persona sin ficha: categoría «trabajadores sin ficha», por confirmar (no se inventa responsable)');
+ok(!v('PERSONA SIN FICHA').decision.bloqueante && v('PERSONA SIN FICHA').decision.elegido === 'trabajador' && v('PERSONA SIN FICHA').decision.categoria === 'sin_ficha', 'T12 persona sin ficha: se conserva sola como pendiente de vincular (EJ-012d: sin preguntar; no se inventa responsable)');
 ok(v('CANCUN').decision.bloqueante && !v('CANCUN').decision.elegido, 'T13 «CANCUN» (HC 21) solo se SUGIERE; nada se decide solo');
 ok(N.pendientes(A).length > 0, 'T14 hay decisiones pendientes: la importación no se puede confirmar todavía');
 ok(A.proyectos.get('7').existente && A.proyectos.get('7').existente.id === 'p7' && A.proyectos.get('7').empresa_id === 'eR', 'T15 «7. PINTURA» = «07. PINTURA» existente (clave 7 = 07) y toma la empresa operativa ROSMA');

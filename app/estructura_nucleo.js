@@ -581,7 +581,7 @@
     const limpia = (f) => { const o = {}; Object.keys(f).forEach((k) => { if (k === '__n' || !k.startsWith('__')) o[k === '__n' ? 'fila' : k] = f[k]; }); return o; };
     const plan = { archivo: A.archivo, formato: A.formato, filas: A.filas.map(limpia), decisiones: [], resumen: { fuente_por_nivel: {}, columnas_monto: A.columnasMonto, localidades_comunes: A.locComunes || [], traza: [], conciliacion: {} }, localidades: [], proyectos: [], nodos: [], alias: [], responsables: [], asignaciones: [], pendientes: [] };
     const locRef = new Map();
-    const usarLoc = (nombre) => { const k = normEnc(nombre); if (!k) return null; if (!locRef.has(k)) { const r = ref('L'); locRef.set(k, r); plan.localidades.push({ ref: r, nombre: mayus(nombre) }); } return locRef.get(k); };
+    const usarLoc = (nombre) => { const k = normEnc(nombre); if (!k) return null; if (!locRef.has(k)) { const r = ref('L'); locRef.set(k, r); plan.localidades.push({ ref: r, nombre: mayus(nombre), existe: I.loc.has(k) }); } return locRef.get(k); };
     const elegido = (d) => d ? (d.elegido || (d.bloqueante ? d.propuesta : d.propuesta)) : null;
     A.decisiones.forEach((d) => { const e = d.elegido || d.propuesta; plan.decisiones.push({ id: d.id, tipo: d.tipo, titulo: d.titulo, elegido: e, texto: ((d.opciones || []).find((o) => o[0] === e) || [])[1] || e, confirmada: !!d.elegido }); });
     const info = new Map(); // ref → {clave, nombre, proyecto}
@@ -767,6 +767,8 @@
       'Proyecto en BeeHuman': t.proyFinal, 'Nivel destino en BeeHuman': t.destino ? etq(t.destino) : '', 'Qué se crea': TXT_CAT[t.cat] + (t.responsableDe ? ' de ' + etq(t.responsableDe) : ''), 'Persona': t.persona, 'Responsable del área': t.jefe || '', 'Localidad en BeeHuman': t.locTxt, 'Decisiones': t.decisiones.join(', ') }));
     const cuenta = {}; traza.forEach((t) => { cuenta[t.cat] = (cuenta[t.cat] || 0) + 1; });
     plan.resumen.conciliacion = { filas_archivo: A.filas.length, con_destino: [...traza.values()].filter((t) => t.destino).length, sin_destino: [...traza.values()].filter((t) => !t.destino).length, por_tipo: Object.fromEntries(Object.entries(cuenta).map(([k, v]) => [TXT_CAT[k], v])) };
+    // Plantilla de BeeHuman: cada fila válida ES un nivel; solo las filas con error quedan sin destino.
+    if (A.formato === 'canonico') { const malas = new Set(A.errores.map((e) => (/^Fila (\d+)/.exec(e) || [])[1]).filter(Boolean)); plan.resumen.conciliacion = { filas_archivo: A.filas.length, con_destino: A.filas.length - malas.size, sin_destino: malas.size, por_tipo: { 'Nivel de la plantilla': A.filas.length - malas.size } }; }
     // Lo que ya existe no se vuelve a crear (reimportación sin cambios = 0 cambios).
     const idDe = (r) => (info.get(r) || {}).id;
     plan.pendientes = plan.pendientes.filter((p) => { const id = idDe(p.nodo_ref); return !(id && I.pend.has(id + '|' + normEnc(p.texto) + '|' + p.rol)); });
@@ -793,7 +795,7 @@
     const c = (arr, a) => arr.filter((x) => x.accion === a).length;
     return { proyectosNuevos: c(plan.proyectos, 'crear'), proyectosActualizados: c(plan.proyectos, 'actualizar'), proyectosSinCambio: c(plan.proyectos, 'referencia'),
       nivelesNuevos: c(plan.nodos, 'crear'), nivelesActualizados: c(plan.nodos, 'actualizar'), nivelesSinCambio: c(plan.nodos, 'referencia'),
-      alias: plan.alias.length, localidades: plan.localidades.length, responsables: plan.responsables.length, asignaciones: plan.asignaciones.length,
+      alias: plan.alias.length, localidades: plan.localidades.filter((l) => !l.existe).length, responsables: plan.responsables.length, asignaciones: plan.asignaciones.length,
       pendientesTrabajador: plan.pendientes.filter((p) => p.rol === 'trabajador').length, pendientesResponsable: plan.pendientes.filter((p) => p.rol === 'responsable').length,
       pendientesSinFicha: plan.pendientes.filter((p) => p.rol === 'trabajador').length, reglas: (plan.reglas || []).length,
       proyectosEmpresaPendiente: plan.proyectos.filter((p) => !p.empresa_id && p.empresa_pendiente).length };
@@ -817,7 +819,7 @@
     const porRegla = A.decisiones.filter((d) => d.porRegla).length; if (porRegla) out.push(`Ya lo sabíamos: ${porRegla} decisión(es) se tomaron de importaciones anteriores de este cliente.`);
     out.push(`Preguntas para ti: ${A.preguntas.length}${A.preguntas.length ? ' (' + A.preguntas.map((q) => q.titulo.replace(/\?.*$/, '?')).join(' · ') + ')' : ''}.`);
     const creados = plan.nodos.filter((n) => n.accion === 'crear'); const base = creados.filter((n) => !n.padre_ref).length;
-    out.push(`Se crearán ${creados.length} área(s) (${base} principales y ${creados.length - base} dentro de ellas), ${R.localidades} localidad(es) en el catálogo, ${R.responsables} responsable(s) y ${R.asignaciones} asignación(es) con ficha, y ${R.pendientesTrabajador + R.pendientesResponsable} pendiente(s) de vincular.`);
+    out.push(`Se crearán ${creados.length} área(s) (${base} principales y ${creados.length - base} dentro de ellas), ${R.localidades} localidad(es) nueva(s) en el catálogo, ${R.responsables} responsable(s) y ${R.asignaciones} asignación(es) con ficha, y ${R.pendientesTrabajador + R.pendientesResponsable} pendiente(s) de vincular.`);
     const c = plan.resumen.conciliacion;
     out.push(`Conciliación: ${c.filas_archivo} filas → ${c.con_destino} con destino en BeeHuman, ${c.sin_destino} sin destino${c.sin_destino ? ' (reportadas como errores)' : ''}.`);
     return out;
@@ -838,6 +840,58 @@
       .concat(A.decisiones.filter((d) => d.tipo === 'localidad').map((d) => { const e = d.elegido || d.propuesta; return { 'Localidad': d.localidad, 'Nivel': d.titulo.split(' · ')[0], 'Destino': ((d.opciones.find((o) => o[0] === e) || [])[1] || e) + (d.elegido ? '' : ' (PROPUESTA, sin confirmar)'), 'Filas': d.filas.join(', ') }; })));
     hoja('Lo aprendido', (plan.reglas || []).map((r) => ({ 'Tipo': r.tipo, 'Dónde': r.contexto, 'Texto del archivo': r.origen, 'Decisión': JSON.stringify(r.destino) })));
     hoja('Decisiones', plan.decisiones.map((d) => ({ 'Id': d.id, 'Tipo': d.tipo, 'Asunto': d.titulo, 'Decisión': d.texto || '', 'Estado': d.confirmada ? 'Confirmada' : (d.elegido ? 'Propuesta (sin confirmar)' : 'Sin elegir') })));
+    return wb;
+  }
+
+  // Excel de la estructura ACTUAL (lo que hay hoy en BeeHuman). La hoja «Estructura» y la hoja «Asignaciones» usan el
+  // formato de la plantilla de BeeHuman, así que el mismo archivo se puede volver a importar sin crear duplicados.
+  // Los responsables pendientes de vincular van en una columna aparte que la importación no lee.
+  function libroEstructura(XLSX, ctx) {
+    const wb = XLSX.utils.book_new();
+    const proyecto = new Map((ctx.proyectos || []).map((p) => [p.id, p]));
+    const empresa = new Map((ctx.empresas || []).map((e) => [e.id, e]));
+    const loc = new Map((ctx.localidades || []).map((l) => [l.id, l]));
+    const persona = new Map((ctx.personal || []).map((p) => [p.id, p]));
+    const nodo = new Map((ctx.nodos || []).map((n) => [n.id, n]));
+    const pc = (p) => p ? (p.clave || separarClave(p.nombre).clave || '') : '';
+    const resp = new Map((ctx.responsables || []).filter((r) => !r.hasta).map((r) => [r.nodo_id, r]));
+    const pend = (ctx.pendientes || []).filter((p) => p.estado === 'pendiente');
+    const alias = new Map(); (ctx.alias || []).forEach((a) => { if (!alias.has(a.nodo_id)) alias.set(a.nodo_id, []); alias.get(a.nodo_id).push(a.texto); });
+    const arbol = construirArbol(ctx, {});
+    const hcNodo = new Map(); const visitar = (n) => { if (n.tipo === 'nodo') hcNodo.set(n.id, n); (n.hijos || []).forEach(visitar); }; arbol.raices.forEach(visitar);
+    const ord = (a, b) => String(claveComparable(pc(proyecto.get(a.proyecto_id)))).localeCompare(String(claveComparable(pc(proyecto.get(b.proyecto_id)))), 'es', { numeric: true }) || String(claveComparable(a.clave)).localeCompare(String(claveComparable(b.clave)), 'es', { numeric: true });
+    const nodos = (ctx.nodos || []).filter((n) => n.activo !== false).slice().sort(ord);
+    const textoPersona = (id) => { const p = persona.get(id) || {}; return String(p.numero_interno_trabajador || '').trim() || p.nombre_completo || ''; };
+    const est = [['PROYECTO_CLAVE', 'PROYECTO', 'EMPRESA_OPERATIVA', 'CLAVE', 'NOMBRE', 'CLAVE_PADRE', 'TIPO', 'LOCALIDAD', 'RESPONSABLE', 'ALIAS', 'RESPONSABLE PENDIENTE DE VINCULAR', 'HC', 'TRABAJADORES PENDIENTES DE VINCULAR']];
+    const proyConNodos = new Set();
+    nodos.forEach((n) => {
+      const p = proyecto.get(n.proyecto_id) || {}; proyConNodos.add(p.id);
+      const r = resp.get(n.id); const rp = pend.find((x) => x.nodo_id === n.id && x.rol === 'responsable');
+      const a = hcNodo.get(n.id) || {};
+      est.push([pc(p), p.nombre || '', (empresa.get(p.empresa_id) || {}).nombre || '', n.clave, n.nombre, n.padre_id ? (nodo.get(n.padre_id) || {}).clave || '' : '', n.tipo || 'area',
+        n.localidad_id ? (loc.get(n.localidad_id) || {}).nombre || '' : '', r ? (r.personal_id ? textoPersona(r.personal_id) : r.externo || '') : '', (alias.get(n.id) || []).join(';'),
+        rp ? rp.texto : '', a.hc || 0, a.pend || 0]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(est), 'Estructura');
+    const asig = [['NUMERO_INTERNO', 'PROYECTO_CLAVE', 'CLAVE', 'TIPO', 'DESDE', 'HASTA', 'LOCALIDAD', 'NOMBRE']];
+    (ctx.asignaciones || []).filter((a) => !a.hasta || a.tipo === 'temporal').forEach((a) => {
+      const n = nodo.get(a.nodo_id); const p = persona.get(a.personal_id); if (!n || !p) return;
+      asig.push([String(p.numero_interno_trabajador || '').trim(), pc(proyecto.get(n.proyecto_id)), n.clave, a.tipo, a.desde || a.vigente_desde || '', a.hasta || '', a.localidad_id ? (loc.get(a.localidad_id) || {}).nombre || '' : '', p.nombre_completo || '']);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(asig), 'Asignaciones');
+    const per = [['Proyecto', 'Clave', 'Nivel', 'Nombre', 'Rol', 'Situación', 'Localidad']];
+    nodos.forEach((n) => {
+      const p = proyecto.get(n.proyecto_id) || {}; const a = hcNodo.get(n.id); if (!a) return;
+      a.personas.forEach((x) => per.push([p.nombre || '', n.clave, n.nombre, x.nombre || '', x.tipo === 'pendiente' ? (x.rol === 'responsable' ? 'Responsable' : 'Trabajador') : (x.esResponsable ? 'Responsable y trabajador' : 'Trabajador'), x.tipo === 'pendiente' ? 'Pendiente de vincular' : 'Con ficha · ' + x.tipo, x.localidad || '']));
+      const r = resp.get(n.id); if (r && !(a.personas || []).some((x) => x.esResponsable)) per.push([p.nombre || '', n.clave, n.nombre, r.personal_id ? (persona.get(r.personal_id) || {}).nombre_completo || '' : r.externo || '', 'Responsable', r.personal_id ? 'Con ficha' : 'Sin ficha', '']);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(per.length > 1 ? per : per.concat([['Sin personas']])), 'Personas');
+    const por = [['Qué falta', 'Detalle']];
+    (ctx.proyectos || []).filter((p) => !p.empresa_id).forEach((p) => por.push(['Proyecto sin empresa operativa', p.nombre + (p.empresa_pendiente ? ' (en el archivo: ' + p.empresa_pendiente + ')' : '')]));
+    (ctx.proyectos || []).filter((p) => !proyConNodos.has(p.id)).forEach((p) => por.push(['Proyecto sin niveles', p.nombre]));
+    const np = pend.length; if (np) por.push(['Personas pendientes de vincular a su ficha', np + ' (detalle en la hoja Personas)']);
+    if (arbol.sinAsignar) por.push(['Personas activas sin asignación principal', String(arbol.sinAsignar)]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(por.length > 1 ? por : por.concat([['Nada pendiente', '']])), 'Por completar');
     return wb;
   }
 
@@ -927,6 +981,6 @@
       .sort((a, b) => (a.localidad === 'Sin localidad') - (b.localidad === 'Sin localidad') || b.hc - a.hc);
   }
 
-  const api = { analizarLibro, reconocerHoja, responder, excepcion, resolver, numPreguntas, ETQ_CAMPO, TIPOS, CATEGORIAS, libroConciliacion, explicar, sugerencias, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
+  const api = { analizarLibro, reconocerHoja, responder, excepcion, resolver, numPreguntas, ETQ_CAMPO, TIPOS, CATEGORIAS, libroConciliacion, libroEstructura, explicar, sugerencias, separarClave, claveComparable, claveNombre, normEnc, detectarFormato, analizarTablaDinamica, analizarCanonico, pendientes, conflictos, construirPlan, resumenPlan, construirArbol, porLocalidad, buscarPersona, indiceContexto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.BH_estructuraNucleo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

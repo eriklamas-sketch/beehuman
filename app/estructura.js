@@ -30,7 +30,9 @@
 #panel-estructura .est-tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
 #panel-estructura .est-tabs button,#panel-estructura .est-btn{margin:0;background:#fff;color:#16264A;border:1px solid #E5E9F1;border-radius:9px;padding:7px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
 #panel-estructura .est-tabs button[aria-current="true"]{background:#16264A;color:#fff;border-color:#16264A}
-#panel-estructura .est-tabs .est-tab-imp{margin-left:auto;background:#F5B400;color:#16264A;border-color:#E0A300;font-weight:700}
+#panel-estructura .est-tabs .est-tab-acc{margin-left:auto;display:flex;gap:8px}
+#panel-estructura .est-tabs .est-tab-desc{background:#fff;color:#16264A;border:1px solid #16264A;font-weight:700}
+#panel-estructura .est-tabs .est-tab-imp{background:#F5B400;color:#16264A;border-color:#E0A300;font-weight:700}
 #panel-estructura .est-tabs .est-tab-imp[aria-current="true"]{background:#16264A;color:#F5B400;border-color:#16264A}
 #panel-estructura .est-paso{border:1px solid #E5E9F1;border-radius:12px;margin:14px 0;background:#fff}
 #panel-estructura .est-paso>h3{margin:0;padding:12px 14px;background:#F3F5FA;border-radius:12px 12px 0 0;font-size:15px}
@@ -131,8 +133,8 @@
   async function abrirPanel() {
     const raiz = $('est-raiz'); if (!raiz) return;
     if (!esAN()) { raiz.innerHTML = ''; return; }
-    if (!cargado) {
-      raiz.innerHTML = '<p class="est-sub">Cargando estructura…</p>';
+    { // Se recargan los datos cada vez que se abre Estructura (no hace falta un botón «Actualizar»).
+      if (!cargado) raiz.innerHTML = '<p class="est-sub">Cargando estructura…</p>';
       try { await cargar(); } catch (e) { raiz.innerHTML = `<div class="est-msg err" style="display:block">No se pudo cargar la estructura: ${esc(textoError(e))}</div>`; return; }
     }
     pintar();
@@ -141,12 +143,11 @@
     const raiz = $('est-raiz'); if (!raiz) return;
     const t = (v, txt) => `<button type="button" data-v="${v}" aria-current="${vista === v}">${txt}</button>`;
     raiz.innerHTML = `<div class="card"><div class="est-cab"><div><h2 style="margin:0">Estructura</h2>
-      <p class="est-sub">Empresa operativa › proyecto › niveles › personal. El HC cuenta personas distintas con asignación principal vigente (el responsable cuenta si también está asignado como trabajador). Los importes de nómina se suman aquí cuando entre el concentrado (E6).</p></div>
-      <button type="button" class="est-btn" id="est-recargar">Actualizar</button></div>
-      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${(() => { const n = D.pendientes.filter((p) => p.estado === 'pendiente').length + D.proyectos.filter((p) => !p.empresa_id).length; return t('pendientes', 'Por completar' + (n ? ' (' + n + ')' : '')); })()}${esAdmin() ? `<button type="button" class="est-tab-imp" data-v="importar" aria-current="${vista === 'importar'}">⇪ Importar desde Excel</button>` : ''}</nav>
+      <p class="est-sub">Empresa operativa › proyecto › niveles › personal. El HC cuenta personas distintas con asignación principal vigente (el responsable cuenta si también está asignado como trabajador). Los importes de nómina se suman aquí cuando entre el concentrado (E6).</p></div></div>
+      <nav class="est-tabs" id="est-tabs">${t('arbol', 'Árbol')}${t('localidad', 'Por localidad')}${t('proyectos', 'Proyectos y niveles')}${(() => { const n = D.pendientes.filter((p) => p.estado === 'pendiente').length + D.proyectos.filter((p) => !p.empresa_id).length; return t('pendientes', 'Por completar' + (n ? ' (' + n + ')' : '')); })()}<span class="est-tab-acc"><button type="button" class="est-tab-desc" id="est-descargar" title="Descarga la estructura como está hoy en BeeHuman. El mismo archivo se puede volver a importar.">⇩ Descargar Excel</button>${esAdmin() ? `<button type="button" class="est-tab-imp" data-v="importar" aria-current="${vista === 'importar'}">⇪ Importar desde Excel</button>` : ''}</span></nav>
       <div class="est-msg" id="est-msg" role="status"></div><div id="est-cuerpo"></div></div>`;
     $('est-tabs').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; vista = b.dataset.v; pintar(); };
-    $('est-recargar').onclick = async () => { cargado = false; await abrirPanel(); };
+    $('est-descargar').onclick = async () => { try { const X = await cargarXlsx(); X.writeFile(NUC.libroEstructura(X, ctx()), 'BeeHuman_estructura_' + new Date().toISOString().slice(0, 10) + '.xlsx'); } catch (e) { msg('est-msg', 'No se pudo generar el Excel: ' + textoError(e), 'err'); } };
     ({ arbol: pintarArbol, localidad: pintarLocalidad, proyectos: pintarProyectos, importar: pintarImportar, pendientes: pintarPendientes })[vista]();
   }
 
@@ -457,7 +458,7 @@
           <label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" id="opc-cp" style="width:auto;margin:0"${imp.opc.cerrarPrincipal ? ' checked' : ''}> Si una persona ya tiene asignación principal en otra área, cerrarla y dejar la nueva como principal (si no, la nueva queda como adicional).</label>
           <label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="opc-rr" style="width:auto;margin:0"${imp.opc.reemplazarResponsables ? ' checked' : ''}> Si un área ya tiene otro responsable vigente, reemplazarlo (el anterior queda en el historial).</label></details></div></section>
       <section class="est-paso"><h3><span>3</span>Qué se guardará</h3><div class="est-in">
-        <div class="est-kpis">${[['Áreas nuevas', R.nivelesNuevos, ''], ['Proyectos con cambio', R.proyectosActualizados, 'clave y empresa'], ['Responsables', R.responsables, 'con ficha'], ['Asignaciones', R.asignaciones, 'con ficha'], ['Por completar', R.pendientesTrabajador + R.pendientesResponsable + R.proyectosEmpresaPendiente, `${R.pendientesTrabajador + R.pendientesResponsable} personas · ${R.proyectosEmpresaPendiente} proyectos sin empresa`], ['Localidades', R.localidades, 'en el catálogo'], ['Nombres alternos', R.alias, 'se conservan'], ['Se recordará', R.reglas, 'decisiones para la próxima vez']].map(([t, v, s2]) => `<div class="est-kpi"><b>${v}</b><span>${t}${s2 ? '<br><small>' + esc(s2) + '</small>' : ''}</span></div>`).join('')}</div>
+        <div class="est-kpis">${[['Áreas nuevas', R.nivelesNuevos, ''], ['Proyectos con cambio', R.proyectosActualizados, 'clave y empresa'], ['Responsables', R.responsables, 'con ficha'], ['Asignaciones', R.asignaciones, 'con ficha'], ['Por completar', R.pendientesTrabajador + R.pendientesResponsable + R.proyectosEmpresaPendiente, `${R.pendientesTrabajador + R.pendientesResponsable} personas · ${R.proyectosEmpresaPendiente} proyectos sin empresa`], ['Localidades nuevas', R.localidades, 'en el catálogo'], ['Nombres alternos', R.alias, 'se conservan'], ['Se recordará', R.reglas, 'decisiones para la próxima vez']].map(([t, v, s2]) => `<div class="est-kpi"><b>${v}</b><span>${t}${s2 ? '<br><small>' + esc(s2) + '</small>' : ''}</span></div>`).join('')}</div>
         <div class="est-msg ${c.sin_destino ? 'err' : 'ok'}" style="display:block"><b>Conciliación:</b> ${c.filas_archivo} filas → ${c.con_destino} con destino en BeeHuman, ${c.sin_destino} sin destino${c.sin_destino ? ' (las filas que quedan fuera, arriba)' : ''}. ${Object.entries(c.por_tipo).map(([k, v]) => esc(k) + ': ' + v).join(' · ')}.</div>
         <div class="est-fil"><button type="button" class="est-btn" id="imp-excel">⬇ Descargar Excel de conciliación</button></div>
         <details class="est-det"><summary>Ver las áreas que se crean o cambian (${plan.nodos.filter((n) => n.accion !== 'referencia').length})</summary><div style="overflow:auto;max-height:50vh"><table class="est-t"><thead><tr><th>Proyecto</th><th>Área</th><th>Tipo</th><th>Localidad</th><th>Acción</th><th class="n">Filas fuente</th><th class="n">HC fuente</th><th>Importes fuente</th></tr></thead><tbody>${filasPlan || '<tr><td colspan="8">Sin cambios.</td></tr>'}</tbody></table></div></details>

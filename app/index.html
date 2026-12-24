@@ -1980,7 +1980,15 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
     </div>
   </section>
 
-  <section class="panel" id="panel-expedientes"><div id="expd-raiz"></div></section>
+  <section class="panel" id="panel-expedientes">
+    <!-- Ejercicio: Expedientes reúne el seguimiento y la configuración de qué documentos se piden (antes en Catálogos). -->
+    <nav class="xd-vistas" id="xd-vistas" aria-label="Expedientes"><button type="button" data-xdv="seguimiento" aria-current="true">Seguimiento</button><button type="button" data-xdv="config" aria-current="false">Documentos que se piden</button></nav>
+    <div id="expd-raiz"></div>
+    <div class="card" id="card-documentos" style="display:none">
+      <h2>Documentos que se piden</h2>
+      <div id="exp-config-raiz"><p class="hint">Cargando…</p></div>
+    </div>
+  </section>
   <section class="panel" id="panel-vacaciones"><div id="vac-raiz"></div></section>
 
   <section class="panel" id="panel-lista">
@@ -2246,7 +2254,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
   <section class="panel" id="panel-estructura"><div id="est-raiz"></div></section>
   <section class="panel" id="panel-catalogos">
     <!-- @@V21_NAV_INICIO -->
-    <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a><a href="#" class="catnav-item" data-catnav="documentos" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-documentos'), true);return false;">Documentos</a></span></nav>
+    <nav class="catnav" aria-label="Ir a un catálogo"><span class="catnav-titulo">Catálogos</span><span class="catnav-lista"><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-proyectos'), true);return false;">Proyectos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-periodicidades'), true);return false;">Periodicidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos #card-clasificaciones'), true);return false;">Clasificaciones</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;areas&quot;].card'), true);return false;">Áreas</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;departamentos&quot;].card'), true);return false;">Departamentos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;puestos&quot;].card'), true);return false;">Puestos</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;localidades&quot;].card'), true);return false;">Localidades</a><a href="#" class="catnav-item" onclick="alternarAcordeonCatalogo(document.querySelector('#panel-catalogos [data-catalogo=&quot;centros_costo&quot;].card'), true);return false;">Centros de costo</a></span></nav>
     <!-- @@V21_NAV_FIN -->
     <div class="card" id="card-proyectos">
       <h2>Proyectos</h2>
@@ -2372,10 +2380,6 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       <div class="empty catalogo-vacio" data-catalogo="centros_costo" style="display:none;">Sin valores capturados todavía.</div>
     </div>
 
-    <div class="card" id="card-documentos">
-      <h2>Documentos del expediente</h2>
-      <div id="exp-config-raiz"><p class="hint">Cargando…</p></div>
-    </div>
   </section>
 
   <div id="modal-empresa-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;overflow-y:auto;">
@@ -8577,6 +8581,21 @@ if (ESTRUCTURA_ACTIVA) {
   };
   document.body.appendChild(s9c);
 }
+// Ejercicio: Expedientes › Seguimiento | Documentos que se piden (solo Administrador configura).
+(function(){
+  const st = document.createElement('style');
+  st.textContent = '#xd-vistas{display:flex;gap:6px;margin:0 0 14px}#xd-vistas button{margin:0;background:#fff;color:#16264A;border:1px solid #E5E9F1;border-radius:9px;padding:7px 14px;font:600 13px Inter,sans-serif;cursor:pointer}#xd-vistas button[aria-current="true"]{background:#16264A;color:#fff;border-color:#16264A}body:not(.rol-administrador) #xd-vistas{display:none}';
+  document.head.appendChild(st);
+  const nav = document.getElementById('xd-vistas'); if (!nav) return;
+  window.mostrarVistaExpedientes = function(v){
+    const cfg = v === 'config' && document.body.classList.contains('rol-administrador');
+    nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String((b.dataset.xdv === 'config') === cfg)));
+    document.getElementById('expd-raiz').style.display = cfg ? 'none' : '';
+    document.getElementById('card-documentos').style.display = cfg ? '' : 'none';
+    if (cfg && window.BH_expediente && BH_expediente.cargarConfig) BH_expediente.cargarConfig();
+  };
+  nav.addEventListener('click', e => { const b = e.target.closest('button[data-xdv]'); if (b) mostrarVistaExpedientes(b.dataset.xdv); });
+})();
 // Ejercicio: logo del cliente.
 if (MARCA_ACTIVA) { const s10 = document.createElement('script'); s10.src = 'marca.js'; document.body.appendChild(s10); }
 // B1: usuarios y accesos (solo Administrador).

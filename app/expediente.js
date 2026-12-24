@@ -233,9 +233,9 @@
       raiz.innerHTML = `<div class="exp-cab"><div><h3>Expediente</h3><p class="hint" style="margin:4px 0 0">Documentos de la persona, con su estado, versiones e historial.</p></div></div>
         <div class="exp-msg" id="exp-msg"></div>
         <div class="exp-caja" id="exp-sin-tipos"><h4>Aún no hay tipos de documento configurados</h4>
-        ${esAdmin() ? `<p class="exp-nota">Carga la plantilla sugerida (INE, CURP, comprobante de domicilio, constancia fiscal, NSS, contrato, resguardos…) y después ajústala en Configuración › Documentos del expediente.</p>
+        ${esAdmin() ? `<p class="exp-nota">Carga la plantilla sugerida (INE, CURP, comprobante de domicilio, constancia fiscal, NSS, contrato, resguardos…) y después ajústala en Expedientes › Documentos que se piden.</p>
           <div class="exp-acc" style="justify-content:flex-start"><button type="button" class="exp-prim" id="exp-cargar-plantilla">Cargar plantilla sugerida</button></div>`
-          : '<p class="exp-nota">Pide al Administrador que configure los tipos de documento en Configuración › Documentos del expediente.</p>'}</div>`;
+          : '<p class="exp-nota">Pide al Administrador que configure los tipos de documento en Expedientes › Documentos que se piden.</p>'}</div>`;
       const b = $('exp-cargar-plantilla');
       if (b) b.addEventListener('click', async () => {
         b.disabled = true;
@@ -770,7 +770,7 @@
     c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  // La tarjeta se carga al abrirla (Configuración › Documentos del expediente).
+  // La tarjeta se carga al abrirla (Expedientes › Documentos que se piden).
   function engancharConfig() {
     const card = $('card-documentos'); if (!card) return;
     const alAbrir = () => setTimeout(() => { if (card.classList.contains('cat-abierta') && esAdmin()) cargarConfig(); }, 30);

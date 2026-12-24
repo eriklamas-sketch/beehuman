@@ -34,57 +34,37 @@
   const esTotal = (t) => /^TOTAL\b/i.test(limpiar(t));
   const numero = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/[$,\s]/g, ''); return s && !isNaN(Number(s)) ? Number(s) : null; };
 
-  // ------------------------------------------------------------- reconocimiento de columnas (sinónimos + contenido + reglas del cliente)
-  // El orden importa: «CLASIFICACIÓN / NOTA» es clasificación; «LOCALIDAD / CLASIFICACIÓN» es localidad; «NÚM. EMPLEADO» es número.
-  const SINONIMOS = [
-    ['numero', (h) => /\b(NUM|NO|NUMERO|CLAVE|ID)\b.*\b(EMPLEADO|NOMINA|TRABAJADOR|COLABORADOR|PERSONAL)\b/.test(h) || /^(NUM|NO) (EMP|NOM)/.test(h) || h === 'FICHA' || h === 'NOMINA'],
-    ['empresa', (h) => /^PARA R/.test(h) || /\bEMPRESA\b/.test(h) || /RAZON SOCIAL/.test(h) || /\bPATRON\b/.test(h)],
-    ['proyecto', (h) => (/PROYECTO|\bOBRA\b|\bCLIENTE\b|\bCUENTA\b/.test(h)) && !/CLAVE/.test(h)],
-    ['localidad', (h) => /LOCALIDAD|SUCURSAL|\bSEDE\b|\bPLAZA\b|UBICACION|CENTRO DE TRABAJO/.test(h)],
-    ['clasificacion', (h) => /CLASIFIC/.test(h)],
-    ['estructura', (h) => /ESTRUCTURA|\bAREA\b|DEPARTAMENTO|ACTIVIDAD|DIVISION/.test(h)],
-    ['tercero', (h) => /ENCARGADO|\bJEFE\b|SUPERVISOR|COORDINADOR|RESPONSABLE/.test(h)],
-    ['validacion', (h) => /VALIDACI|\bNOTA\b|OBSERVACION/.test(h)],
-    ['puesto', (h) => /PUESTO|\bCARGO\b|CATEGORIA/.test(h)],
-    ['persona', (h) => /^NOMBRE\b|NOMBRE COMPLETO|^EMPLEADO$|^COLABORADOR$|^TRABAJADOR$|^PERSONA$/.test(h)],
-    ['hc', (h) => h === 'HC' || h === 'HEADCOUNT' || h === 'PLANTILLA']
-  ];
-  const ETQ_CAMPO = { numero: 'Número de empleado', empresa: 'Empresa', proyecto: 'Proyecto u obra', localidad: 'Localidad o sucursal', clasificacion: 'Clasificación', estructura: 'Área', tercero: 'Encargado o jefe', validacion: 'Nota', puesto: 'Puesto', persona: 'Persona', hc: 'HC' };
-  function campoDe(h, reglasCol) {
-    const n = normEnc(h); if (!n || /BEEHUMAN/.test(n) || n === 'FILA' || n === 'DECISIONES' || /^QUE SE CREA/.test(n)) return null;
-    if (reglasCol && reglasCol.has(n)) return reglasCol.get(n);
-    const s = SINONIMOS.find(([, f]) => f(n)); return s ? s[0] : null;
-  }
-  // Reconoce una hoja: fila de encabezados, columna de cada campo, tipo (tabla / lista / canonico) y columnas sin usar.
+  // ------------------------------------------------------------- reconocimiento de columnas (módulo compartido columnas.js)
+  const COL = (typeof module !== 'undefined' && module.exports) ? require('./columnas.js') : raiz.BH_columnas;
+  // Campo estándar (catálogo) → nombre interno de este núcleo.
+  const A_INTERNO = { numero_empleado: 'numero', responsable: 'tercero', trabajador: 'persona', nota: 'validacion' };
+  const interno = (id) => A_INTERNO[id] || id;
+  const ETQ_CAMPO = { numero: 'Número de empleado', empresa: 'Empresa', proyecto: 'Proyecto u obra', localidad: 'Localidad o sucursal', clasificacion: 'Clasificación', estructura: 'Área', tercero: 'Responsable / encargado / jefe', validacion: 'Nota', puesto: 'Puesto', persona: 'Trabajador', hc: 'HC' };
+  // Reconoce una hoja: fila de encabezados, columna de cada campo, tipo (tabla / lista / canonico), columnas por revisar.
+  // opciones.reglasCol: Map(encabezado normalizado → campo estándar | null) del cliente; opciones.manual: lo elegido en pantalla.
   function reconocerHoja(aoa, opciones) {
-    opciones = opciones || {}; const reglasCol = opciones.reglasCol || new Map(); const mapeo = opciones.mapeo || {};
+    opciones = opciones || {};
     let mejor = null;
     for (let i = 0; i < Math.min(aoa.length, 30); i++) {
       const fila = aoa[i] || []; const h = fila.map(normEnc);
-      if (h.includes('CLAVE') && h.includes('NOMBRE') && h.includes('PROYECTO CLAVE') && h.includes('CLAVE PADRE')) return { tipo: 'canonico', fila: i, col: {}, sinUso: [] };
-      const col = {}; fila.forEach((x, j) => { const c = campoDe(x, reglasCol); if (c && col[c] == null) col[c] = j; });
-      Object.entries(mapeo).forEach(([campo, enc]) => { const j = fila.findIndex((x) => normEnc(x) === normEnc(enc)); if (j >= 0) col[campo] = j; });
-      const n = Object.keys(col).length;
-      if ((col.proyecto != null || col.estructura != null || col.persona != null) && n >= 2 && (!mejor || n > mejor.n)) mejor = { fila: i, col, n };
+      if (h.includes('CLAVE') && h.includes('NOMBRE') && h.includes('PROYECTO CLAVE') && h.includes('CLAVE PADRE')) return { tipo: 'canonico', fila: i, col: {}, sinUso: [], columnas: [], revisar: [] };
+      const r = COL.reconocer({ encabezados: fila.map((x) => x == null ? '' : x), filas: aoa.slice(i + 1, i + 301), importador: 'estructura', reglas: opciones.reglasCol, manual: opciones.manual });
+      const m = r.mapeo; const n = Object.keys(m).length;
+      if ((m.proyecto != null || m.estructura != null || m.trabajador != null || m.responsable != null) && n >= 2 && (!mejor || n > mejor.n)) mejor = { fila: i, r, n };
     }
     if (!mejor) return null;
     const enc = (aoa[mejor.fila] || []).map(limpiar); const cuerpo = aoa.slice(mejor.fila + 1).filter((r) => r && r.some((v) => v !== '' && v != null));
     const valores = (j) => cuerpo.map((r) => limpiar(r[j])).filter(Boolean);
-    const col = mejor.col;
-    // Por contenido: «7.2 PINTURA» → área; «7. PINTURA» → proyecto.
-    const libres = enc.map((h, j) => j).filter((j) => !Object.values(col).includes(j));
-    if (col.estructura == null) { const j = libres.find((x) => { const v = valores(x); return v.length && v.filter((t) => /^\d+(\.\d+)+\s+\S/.test(t)).length / v.length >= 0.6; }); if (j != null) col.estructura = j; }
-    if (col.proyecto == null) { const j = libres.find((x) => x !== col.estructura && (() => { const v = valores(x); return v.length && v.filter((t) => /^\d+\.?\s+\D/.test(t)).length / v.length >= 0.6; })()); if (j != null) col.proyecto = j; }
-    // Una columna «Persona» que no trae nombres (p. ej. «Pendiente de vincular») no es una lista de personal.
-    // y los nombres de persona tienen al menos dos palabras sin números (nombre y apellido) en la mayoría de las filas.
-    if (col.persona != null) { const v = valores(col.persona); if (v.length < cuerpo.length * 0.5 || v.filter((t) => /^PENDIENTE/i.test(t)).length > v.length * 0.3 || v.filter((t) => t.split(/\s+/).length >= 2 && !/\d/.test(t)).length < v.length * 0.6) delete col.persona; }
-    const usadas = new Set(Object.values(col));
-    const montos = enc.filter((h, j) => h && !usadas.has(j) && (() => { const v = cuerpo.map((r) => r[j]).filter((x) => x !== '' && x != null); return v.length && v.filter((x) => numero(x) != null).length / v.length > 0.8; })());
-    const sinUso = enc.filter((h, j) => h && !usadas.has(j) && !montos.includes(h) && valores(j).length);
+    const col = {}; Object.entries(mejor.r.mapeo).forEach(([id, j]) => { col[interno(id)] = j; });
+    const columnas = mejor.r.columnas;
+    // Una columna de trabajador que no trae nombres de persona (dos palabras sin números en la mayoría) no hace lista de personal.
+    if (col.persona != null) { const v = valores(col.persona); if (v.length < cuerpo.length * 0.5 || v.filter((t) => /^PENDIENTE/i.test(t)).length > v.length * 0.3 || v.filter((t) => t.split(/\s+/).length >= 2 && !/\d/.test(t)).length < v.length * 0.6) { const c = columnas.find((x) => x.i === col.persona); if (c && c.origen !== 'elegido') { c.estado = 'sin_usar'; c.motivo = 'No parecen nombres de persona.'; delete col.persona; } } }
     const tipo = col.persona != null ? 'lista' : 'tabla';
     if (tipo === 'tabla' && col.estructura == null && col.tercero == null) return null;   // sin área ni encargado no es una tabla de estructura
     const faltan = tipo === 'tabla' ? (col.estructura == null ? ['estructura'] : []) : (col.estructura == null && col.proyecto == null ? ['estructura'] : []);
-    return { tipo, fila: mejor.fila, col, encabezados: enc, montos, sinUso, faltan };
+    const revisar = columnas.filter((c) => c.estado === 'nueva' || c.estado === 'ambigua');
+    const sinUso = columnas.filter((c) => c.conDatos && !c.campo && c.estado !== 'vacia').map((c) => c.encabezado);
+    return { tipo, fila: mejor.fila, col, encabezados: enc, montos: mejor.r.importes, sinUso, faltan, columnas, revisar };
   }
   // Compatibilidad: detectarFormato devuelve {formato, fila}.
   function detectarFormato(aoa) { const r = reconocerHoja(aoa); return r ? { formato: r.tipo === 'canonico' ? 'canonico' : (r.tipo === 'lista' ? 'lista' : 'tabla_dinamica'), fila: r.fila } : null; }
@@ -118,7 +98,7 @@
     (ctx.responsables || []).filter((r) => !r.hasta).forEach((r) => I.resp.set(r.nodo_id, r));
     (ctx.asignaciones || []).filter((a) => !a.hasta).forEach((a) => { if (a.tipo === 'principal') I.principal.set(a.personal_id, a); I.asig.add(a.personal_id + '|' + a.nodo_id); });
     (ctx.pendientes || []).filter((p) => p.estado !== 'descartado').forEach((p) => I.pend.add(p.nodo_id + '|' + normEnc(p.texto) + '|' + p.rol));
-    (ctx.reglas || []).filter((r) => r.activo !== false).forEach((r) => { if (r.tipo === 'columna') I.reglasCol.set(r.origen, r.destino.campo); else I.reglas.set(r.tipo + '|' + r.contexto + '|' + r.origen, r.destino); });
+    (ctx.reglas || []).filter((r) => r.activo !== false).forEach((r) => { if (r.tipo === 'columna') { if (!r.contexto || r.contexto === 'estructura') I.reglasCol.set(r.origen, r.destino.campo == null ? null : r.destino.campo); } else I.reglas.set(r.tipo + '|' + r.contexto + '|' + r.origen, r.destino); });
     return I;
   }
   const regla = (I, tipo, contexto, origen) => I.reglas.get(tipo + '|' + (contexto || '') + '|' + origen);
@@ -214,7 +194,7 @@
   function analizarLibro(hojas, ctx, archivo, opciones) {
     opciones = opciones || {}; _ref = 0;
     const I = indiceContexto(ctx);
-    const recs = hojas.map((h) => ({ nombre: h.nombre, aoa: h.aoa, rec: reconocerHoja(h.aoa, { reglasCol: I.reglasCol, mapeo: (opciones.mapeo || {})[h.nombre] }) }));
+    const recs = hojas.map((h) => ({ nombre: h.nombre, aoa: h.aoa, rec: reconocerHoja(h.aoa, { reglasCol: I.reglasCol, manual: (opciones.mapeo || {})[h.nombre] }) }));
     const canon = recs.find((x) => x.rec && x.rec.tipo === 'canonico');
     if (canon) {
       const asig = hojas.find((h) => normEnc(h.nombre) === 'ASIGNACIONES');
@@ -224,11 +204,15 @@
       return A;
     }
     const A = nuevoAnalisis('tabla_dinamica', archivo);
-    A.reglasColumnaNuevas = {}; Object.values(opciones.mapeo || {}).forEach((m) => Object.entries(m).forEach(([c, e]) => { A.reglasColumnaNuevas[e] = c; }));
+    A.reglasColumnaNuevas = {}; Object.values(opciones.mapeo || {}).forEach((m) => Object.entries(m || {}).forEach(([enc, campo]) => { A.reglasColumnaNuevas[enc] = campo; }));
     // Hojas reconocidas; las que repiten el contenido de otra (otra versión) no se usan salvo que se pida.
     const firma = (x) => { const c = x.rec.col; return new Set(x.aoa.slice(x.rec.fila + 1).map((r) => [c.proyecto, c.estructura, c.tercero, c.persona].map((j) => j == null ? '' : normEnc(r[j])).join('|')).filter((s) => s.replace(/\|/g, ''))); };
     const elegidas = [];
+    // Excel de conciliación generado por BeeHuman: solo su hoja de traza es fuente; las demás son reportes.
+    const esTraza = (x) => x.rec && (x.aoa[x.rec.fila] || []).some((h) => normEnc(h) === 'NIVEL DESTINO EN BEEHUMAN');
+    const conciliacion = recs.some(esTraza);
     recs.forEach((x) => {
+      if (conciliacion && !esTraza(x)) { A.hojas.push({ nombre: x.nombre, tipo: 'reporte del Excel de conciliación de BeeHuman', usada: false }); return; }
       if (!x.rec) { A.hojas.push({ nombre: x.nombre, tipo: 'sin columnas reconocidas', usada: false }); return; }
       const f = firma(x); x.firma = f;
       const igual = elegidas.find((y) => { const inter = [...f].filter((s) => y.firma.has(s)).length; return inter / Math.max(1, Math.min(f.size, y.firma.size)) >= 0.8; });
@@ -242,7 +226,8 @@
     elegidas.forEach((x, hi) => {
       A.mapeoAplicado[x.nombre] = Object.fromEntries(Object.entries(x.rec.col).map(([c, j]) => [c, x.rec.encabezados[j]]));
       x.rec.montos.forEach((m) => { if (!A.columnasMonto.includes(m)) A.columnasMonto.push(m); });
-      if (x.rec.faltan.length) { A.faltan = A.faltan || []; A.faltan.push({ hoja: x.nombre, campos: x.rec.faltan, encabezados: x.rec.encabezados.filter(Boolean) }); }
+      A.columnas = A.columnas || {}; A.columnas[x.nombre] = x.rec.columnas;
+      if (x.rec.faltan.length || x.rec.revisar.length) { A.revisarCols = A.revisarCols || []; A.revisarCols.push({ hoja: x.nombre, faltan: x.rec.faltan, columnas: x.rec.revisar.map((c) => ({ n: c.n, encabezado: c.encabezado, estado: c.estado, motivo: c.motivo, propuesta: c.propuesta || c.campo || null, muestra: c.muestra })) }); }
       if (x.rec.tipo === 'lista') procesarLista(A, I, x, offset, elegidas.length > 1); else procesarTabla(A, I, x, offset, elegidas.length > 1);
       offset += 100000;
     });
@@ -450,7 +435,7 @@
   function construirPreguntas(A, I) {
     A.preguntas = []; A.pares = [];
     const sinResolver = (d) => !d.porRegla && d.bloqueante;
-    (A.faltan || []).forEach((f, i) => A.preguntas.push({ id: 'Q-col-' + i, tipo: 'columna', hoja: f.hoja, campos: f.campos, titulo: `En «${f.hoja}», ¿qué columna indica el área?`, ayuda: 'No encontramos una columna de área, departamento o estructura. Elige cuál es; BeeHuman lo recordará para la próxima vez.', opciones: f.encabezados.map((h) => [h, h]), respuesta: null }));
+    if ((A.revisarCols || []).length) { const items = A.revisarCols.flatMap((h) => h.columnas.map((c) => Object.assign({ hoja: h.hoja }, c))); const falta = A.revisarCols.some((h) => h.faltan.length); A.preguntas.push({ id: 'Q-col', tipo: 'columnas', titulo: falta ? '¿Qué columna indica el área? Revisa estas columnas' : 'Revisa estas columnas', ayuda: (falta ? 'No encontramos la columna de área, departamento o estructura. ' : '') + 'Son columnas nuevas o que pueden significar dos cosas. Elige a qué campo de BeeHuman corresponde cada una (o «No usar»). BeeHuman lo recordará para tu empresa y no volverá a preguntar.', items, faltan: falta, respuesta: null }); }
     const emp = A.decisiones.filter((d) => d.tipo === 'empresa');
     if (emp.length) A.preguntas.push({ id: 'Q-empresa', tipo: 'empresa', titulo: '¿A qué empresa pertenece cada proyecto?', ayuda: 'Tu archivo no trae la empresa de estos proyectos. Elige una para cada uno (o «todos los que faltan»). Se guarda en el proyecto y no se vuelve a preguntar.', miembros: emp.map((d) => d.id), respuesta: 'individual' });
     const resp = A.decisiones.filter((d) => d.tipo === 'tercero' && d.categoria === 'responsable' && sinResolver(d));
@@ -493,7 +478,6 @@
     const q = A.preguntas.find((x) => x.id === preguntaId); if (!q) return;
     if (q.tipo === 'pares') { const p = A.pares.find((x) => x.id === extra); if (p) p.respuesta = valor; }
     else if (q.tipo === 'empresa') { const d = A.decisiones.find((x) => x.id === extra); if (d) d.elegido = valor || null; }
-    else if (q.tipo === 'columna') q.respuesta = valor;
     else q.respuesta = valor;
     resolver(A);
   }
@@ -503,7 +487,7 @@
   function pendientes(A) {
     const falta = [];
     A.preguntas.forEach((q) => {
-      if (q.tipo === 'columna') { if (!q.respuesta) falta.push(q); return; }
+      if (q.tipo === 'columnas') { falta.push(q); return; }   // se resuelve eligiendo en la tabla de columnas (vuelve a analizar)
       if (q.tipo === 'empresa') { q.miembros.forEach((id) => { const d = A.decisiones.find((x) => x.id === id); if (!d.elegido) falta.push(d); }); return; }
       if (q.tipo === 'pares') { A.pares.forEach((p) => { if (p.respuesta == null) falta.push(p); }); return; }
       if (!q.respuesta) { falta.push(q); return; }
@@ -800,7 +784,7 @@
       if (d.tipo === 'localidad') addR('localidad', d.nodo, normEnc(d.localidad), { decision: d.elegido });
     });
     A.pares.forEach((p) => { if (p.respuesta != null) addR('par', p.nodo, p.nombres.map(normEnc).sort().join('|'), { mismo: !!p.respuesta }); });
-    Object.entries(A.reglasColumnaNuevas || {}).forEach(([enc, campo]) => addR('columna', '', normEnc(enc), { campo }));
+    Object.entries(A.reglasColumnaNuevas || {}).forEach(([enc, campo]) => addR('columna', 'estructura', normEnc(enc), { campo: campo == null ? null : campo }));
     plan._info = info;
     return plan;
   }

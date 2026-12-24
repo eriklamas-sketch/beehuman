@@ -8516,9 +8516,13 @@ if (VACACIONES_ACTIVO) {
 // EJ-012b: estructura organizacional (núcleo + pantalla). Solo en la rama del ejercicio.
 if (ESTRUCTURA_ACTIVA) {
   document.body.classList.add('estructura-activa');
-  const s9a = document.createElement('script'); s9a.src = 'estructura_nucleo.js';
-  s9a.onload = () => { const s9 = document.createElement('script'); s9.src = 'estructura.js'; document.body.appendChild(s9); };
-  document.body.appendChild(s9a);
+  const s9c = document.createElement('script'); s9c.src = 'columnas.js';
+  s9c.onload = () => {
+    const s9a = document.createElement('script'); s9a.src = 'estructura_nucleo.js';
+    s9a.onload = () => { const s9 = document.createElement('script'); s9.src = 'estructura.js'; document.body.appendChild(s9); };
+    document.body.appendChild(s9a);
+  };
+  document.body.appendChild(s9c);
 }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {

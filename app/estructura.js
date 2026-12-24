@@ -397,9 +397,22 @@
     pintarSimulacion();
   }
   const nombreEmp = (id) => (D.empresas.find((e) => e.id === id) || {}).nombre || '';
+  const COLS = window.BH_columnas;
+  const ORIGEN = { elegido: 'elegido por ti', recordado: 'recordado de tu empresa', 'sinónimo': 'reconocido por el nombre', contenido: 'reconocido por el contenido', 'propia de BeeHuman': 'columna de BeeHuman' };
+  function selectorCampo(hoja, n, actual) {
+    return `<select data-colmap="${esc(hoja)}" data-coln="${esc(n)}" style="margin:0;min-width:200px"><option value=""${actual === undefined ? ' selected' : ''}>— Elige —</option>${COLS.camposDe('estructura').map((c) => `<option value="${c.id}"${actual === c.id ? ' selected' : ''}>${esc(c.etiqueta)}</option>`).join('')}<option value="__no"${actual === null ? ' selected' : ''}>No usar (se conserva en el registro)</option></select>`;
+  }
+  function tablaColumnas(A) {
+    return Object.entries(A.columnas || {}).map(([hoja, cols]) => {
+      const vis = cols.filter((c) => c.estado !== 'vacia'); const rev = vis.filter((c) => c.estado === 'nueva' || c.estado === 'ambigua').length;
+      return `<details class="est-det"${rev ? ' open' : ''}><summary>Columnas de «${esc(hoja)}»: ${vis.filter((c) => c.campo).length} reconocidas${rev ? `, <span class="est-falta">${rev} por revisar</span>` : ''} — puedes corregir cualquiera</summary>
+        <table class="est-t"><thead><tr><th>Encabezado en tu archivo</th><th>Ejemplos</th><th>Campo en BeeHuman</th><th>Cómo se decidió</th></tr></thead><tbody>
+        ${vis.map((c) => `<tr><td><b>${esc(c.encabezado)}</b>${c.estado === 'nueva' ? ' <span class="est-chip" style="background:#FFF4D6">nueva</span>' : c.estado === 'ambigua' ? ' <span class="est-chip" style="background:#FFF4D6">ambigua</span>' : ''}${c.motivo ? `<br><small class="est-sub">${esc(c.motivo)}</small>` : ''}</td><td><small>${esc(c.muestra.join(' · '))}</small></td><td>${selectorCampo(hoja, c.n, c.estado === 'nueva' || c.estado === 'ambigua' ? undefined : c.campo)}</td><td><small>${esc(c.campo === 'importe' ? 'importe (por contenido)' : ORIGEN[c.origen] || (c.estado === 'nueva' ? 'sin reconocer' : ''))}</small></td></tr>`).join('')}</tbody></table></details>`;
+    }).join('');
+  }
   function tarjetaPregunta(A, q, i) {
     const cab = (listo) => `<h3>Pregunta ${i + 1} de ${A.preguntas.length}: ${esc(q.titulo)} ${listo ? '<span class="est-ok">· respondida</span>' : '<span class="est-falta">· por responder</span>'}</h3><p class="est-ayuda">${esc(q.ayuda || '')}</p>`;
-    if (q.tipo === 'columna') return `<div class="est-card">${cab(!!q.respuesta)}<select data-qcol="${esc(q.hoja)}"><option value="">— Elige la columna —</option>${q.opciones.map(([v]) => `<option${q.respuesta === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+    if (q.tipo === 'columnas') return `<div class="est-card">${cab(false)}${q.items.map((c) => `<div class="est-dec pend" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span><b>«${esc(c.encabezado)}»</b> <small>${esc(c.hoja)} · ${esc(c.motivo)}${c.muestra.length ? ' · p. ej. ' + esc(c.muestra.join(', ')) : ''}${c.propuesta ? ' · sugerencia: ' + esc(COLS.etiqueta(c.propuesta)) : ''}</small></span>${selectorCampo(c.hoja, c.n, undefined)}</div>`).join('')}</div>`;
     if (q.tipo === 'empresa') {
       const ds = q.miembros.map((id) => A.decisiones.find((x) => x.id === id)); const faltan = ds.filter((d) => !d.elegido).length;
       return `<div class="est-card">${cab(!faltan)}<div class="est-fil">${D.empresas.filter((e) => e.activo !== false).map((e) => `<button type="button" class="est-btn" data-emp-todos="${e.id}">Todos los que faltan → ${esc(e.nombre)}</button>`).join('')}</div>
@@ -432,7 +445,7 @@
     const bloqueo = A.errores.length && c.con_destino === 0 || pend.length || conf.length;
     const auto = A.decisiones.filter((d) => !d.bloqueante && d.elegido && d.tipo === 'tercero');
     $('imp-res').innerHTML = `
-      <section class="est-paso"><h3><span>1</span>Esto entendimos</h3><div class="est-in"><ul class="est-l">${NUC.explicar(A, plan).map((t) => '<li>' + esc(t) + '</li>').join('')}</ul>
+      <section class="est-paso"><h3><span>1</span>Esto entendimos</h3><div class="est-in"><ul class="est-l">${NUC.explicar(A, plan).map((t) => '<li>' + esc(t) + '</li>').join('')}</ul>${tablaColumnas(A)}
         ${(A.hojas || []).some((h) => !h.usada && h.rec) ? `<p class="est-ayuda">¿Una hoja que no usamos sí te sirve? ${(A.hojas || []).filter((h) => !h.usada && h.rec).map((h) => `<button type="button" class="est-btn" data-usar="${esc(h.nombre)}">Usar también «${esc(h.nombre)}»</button>`).join(' ')}</p>` : ''}
         ${A.errores.length ? `<div class="est-msg err" style="display:block"><b>Filas que quedan fuera (${A.errores.length}); el resto sí se importa:</b><ul class="est-l">${A.errores.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></div>` : ''}
         ${A.avisos.length ? `<details class="est-det"><summary>Avisos (${A.avisos.length})</summary><ul class="est-l">${A.avisos.map((e) => '<li>' + esc(e) + '</li>').join('')}</ul></details>` : ''}</div></section>
@@ -452,7 +465,7 @@
     const repintar = () => pintarSimulacion();
     $('imp-res').onchange = (e) => {
       const t = e.target;
-      if (t.dataset.qcol != null) { imp.mapeo[t.dataset.qcol] = t.value ? { estructura: t.value } : undefined; if (!t.value) delete imp.mapeo[t.dataset.qcol]; simular(); return; }
+      if (t.dataset.colmap != null) { const h = t.dataset.colmap; imp.mapeo[h] = imp.mapeo[h] || {}; if (!t.value) delete imp.mapeo[h][t.dataset.coln]; else imp.mapeo[h][t.dataset.coln] = t.value === '__no' ? null : t.value; simular(); return; }
       if (t.dataset.emp) { NUC.responder(A, 'Q-empresa', t.value, t.dataset.emp); repintar(); return; }
       if (t.dataset.exc) { NUC.excepcion(A, t.dataset.exc, t.value); repintar(); return; }
       if (t.id === 'opc-cp') { imp.opc.cerrarPrincipal = t.checked; repintar(); }
@@ -480,11 +493,11 @@
   }
   function pintarReglas() {
     const etTipo = { columna: 'Columna', tercero: 'Persona / encargado', localidad: 'Localidad', par: '¿Es lo mismo?', empresa: 'Empresa' };
-    const nodoDe = (ctxto) => { const [pc, nc] = String(ctxto || '').split('|'); return nc ? `${pc} / ${nc}` : ''; };
+    const nodoDe = (ctxto) => { const [pc, nc] = String(ctxto || '').split('|'); return nc ? `${pc} / ${nc}` : (ctxto ? 'Importador: ' + ctxto : ''); };
     const lista = (D.reglas || []).slice().sort((a, b) => (b.activo - a.activo) || String(b.creado_en).localeCompare(a.creado_en));
     $('imp-res').innerHTML = `<div class="est-card"><h3>Lo que BeeHuman recuerda de tu empresa</h3><p class="est-ayuda">Decisiones que tomaste en importaciones anteriores. Se aplican solas en las siguientes y solo para tu empresa. Si una ya no es correcta, desactívala: la próxima vez se volverá a preguntar.</p>
       <table class="est-t"><thead><tr><th>Tipo</th><th>Proyecto / área</th><th>Texto del archivo</th><th>Decisión</th><th>Desde</th><th></th></tr></thead><tbody>
-      ${lista.map((r) => `<tr${r.activo ? '' : ' style="color:#9AA3B5"'}><td>${esc(etTipo[r.tipo] || r.tipo)}</td><td>${esc(nodoDe(r.contexto))}</td><td>${esc(r.origen)}</td><td>${esc(r.destino.decision || r.destino.campo || (r.destino.mismo != null ? (r.destino.mismo ? 'Sí, es lo mismo' : 'No, son distintos') : '') || nombreEmp(r.destino.empresa_id))}</td><td>${esc(new Date(r.creado_en).toLocaleDateString('es-MX'))}</td><td>${r.activo ? `<button type="button" class="est-btn" data-desact="${r.id}">Desactivar</button>` : 'inactiva'}</td></tr>`).join('') || '<tr><td colspan="6">Todavía no hay decisiones guardadas.</td></tr>'}</tbody></table></div>`;
+      ${lista.map((r) => `<tr${r.activo ? '' : ' style="color:#9AA3B5"'}><td>${esc(etTipo[r.tipo] || r.tipo)}</td><td>${esc(nodoDe(r.contexto))}</td><td>${esc(r.origen)}</td><td>${esc(r.tipo === 'columna' ? COLS.etiqueta(r.destino.campo) : r.destino.decision || (r.destino.mismo != null ? (r.destino.mismo ? 'Sí, es lo mismo' : 'No, son distintos') : '') || nombreEmp(r.destino.empresa_id))}</td><td>${esc(new Date(r.creado_en).toLocaleDateString('es-MX'))}</td><td>${r.activo ? `<button type="button" class="est-btn" data-desact="${r.id}">Desactivar</button>` : 'inactiva'}</td></tr>`).join('') || '<tr><td colspan="6">Todavía no hay decisiones guardadas.</td></tr>'}</tbody></table></div>`;
     $('imp-res').onclick = async (e) => {
       const b = e.target.closest('[data-desact]'); if (!b) return;
       const { error } = await sb.from('importacion_reglas').update({ activo: false, actualizado_en: new Date().toISOString() }).eq('id', b.dataset.desact);

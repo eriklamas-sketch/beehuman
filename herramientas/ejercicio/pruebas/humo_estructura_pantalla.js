@@ -3,6 +3,7 @@
 const { JSDOM } = require('jsdom'); const fs = require('fs'); const XLSX = require('xlsx');
 const dom = new JSDOM(`<body><div class="panel active" id="panel-estructura"><div id="est-raiz"></div></div><div id="asigf-raiz"></div></body>`, { runScripts: 'outside-only', url: 'https://x.test/' });
 const w = dom.window; w.XLSX = XLSX;
+w.eval(fs.readFileSync(require('path').join(__dirname, '../../../app/columnas.js'), 'utf8'));
 w.eval(fs.readFileSync(require('path').join(__dirname, '../../../app/estructura_nucleo.js'), 'utf8'));
 const datos = {
   proyectos: [{ id: 'p8', nombre: '08. OBRA', clave: '8', empresa_id: 'eR' }, { id: 'p7', nombre: '07. PINTURA', clave: null, empresa_id: null }],
@@ -49,6 +50,10 @@ const esperar = () => new Promise((r) => setTimeout(r, 50));
   console.log('3 pasos:', d.querySelectorAll('.est-paso').length === 3 && /Esto entendimos/.test(txt()) && /Qué se guardará/.test(txt()) ? 'OK' : 'FALLA');
   console.log('pocas preguntas (empresa + nada más; TEX/TEXCOCO ya lo sabíamos):', /Solo una pregunta/.test(txt()) && /ya lo sabíamos/.test(txt()) ? 'OK' : 'FALLA: ' + (txt().match(/Solo [^·]*|No hay nada[^·]*/) || [''])[0]);
   const be = d.querySelector('[data-emp-todos="eR"]'); if (be) be.click(); await esperar();
+  console.log('tabla de columnas editable:', /Columnas de «Hoja1»/.test(txt()) && d.querySelectorAll('[data-colmap]').length >= 4 && /reconocido por el nombre/.test(txt()) ? 'OK' : 'FALLA');
+  { const sel = [...d.querySelectorAll('[data-colmap]')].find((x) => x.dataset.coln === 'HC'); sel.value = '__no'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await esperar(); await esperar();
+    const sel2 = [...d.querySelectorAll('[data-colmap]')].find((x) => x.dataset.coln === 'HC'); console.log('corregir una columna vuelve a analizar y queda «elegido por ti»:', sel2 && sel2.value === '__no' && /elegido por ti/.test(txt()) ? 'OK' : 'FALLA'); }
+  { const be = d.querySelector('[data-emp-todos="eR"]'); if (be) be.click(); await esperar(); }
   console.log('conciliación visible:', /0 sin destino/.test(txt()) ? 'OK' : 'FALLA');
   d.getElementById('imp-excel').click(); await esperar(); await esperar();
   console.log('Excel de conciliación descargado:', require('fs').existsSync('BeeHuman_conciliacion_estructura.xlsx') ? 'OK' : 'FALLA');

@@ -177,15 +177,15 @@ const variantes = {
 Object.entries(variantes).forEach(([nombre, aoa]) => {
   const hojas = [{ nombre: 'Datos', aoa }, { nombre: 'Notas', aoa: [['texto libre'], ['recordar revisar'], ['']] }];
   let A = N.analizarLibro(hojas, ctxBase(), nombre + '.xlsx');
-  const qCol = A.preguntas.find((q) => q.tipo === 'columna');
-  if (qCol) { ok(qCol.opciones.some((o) => o[0] === 'GRUPO OPERATIVO'), `P7 [${nombre}] pregunta qué columna es el área`); A = N.analizarLibro(hojas, ctxBase(), nombre + '.xlsx', { mapeo: { Datos: { estructura: 'GRUPO OPERATIVO' } } }); }
+  const qCol = A.preguntas.find((q) => q.tipo === 'columnas');
+  if (qCol) { ok(qCol.items.some((c) => c.encabezado === 'GRUPO OPERATIVO') && qCol.faltan, `P7 [${nombre}] pregunta qué columna es el área`); A = N.analizarLibro(hojas, ctxBase(), nombre + '.xlsx', { mapeo: { Datos: { 'GRUPO OPERATIVO': 'estructura' } } }); }
   contestar(A, empresaPor);
   const p = N.construirPlan(A, ctxBase());
   const c = p.resumen.conciliacion;
   ok(A.preguntas.length <= 6 && N.pendientes(A).length === 0, `P7 [${nombre}] ${A.preguntas.length} pregunta(s), nada bloqueado`);
   ok(c.sin_destino === A.errores.length && c.filas_archivo === A.filas.length, `P7 [${nombre}] ${c.filas_archivo} filas, ${c.sin_destino} sin destino (= errores reportados: ${A.errores.length})`);
   ok(p.proyectos.every((x) => !x.empresa_id || [G, R].includes(x.empresa_id)) && A.hojas.some((h) => h.nombre === 'Notas' && !h.usada), `P7 [${nombre}] 0 empresas inventadas; la hoja «Notas» no se usa`);
-  if (qCol) ok(p.reglas.some((r) => r.tipo === 'columna' && r.origen === 'GRUPO OPERATIVO' && r.destino.campo === 'estructura'), `P7 [${nombre}] el mapeo de columna se recuerda para la próxima vez`);
+  if (qCol) ok(p.reglas.some((r) => r.tipo === 'columna' && r.contexto === 'estructura' && r.origen === 'GRUPO OPERATIVO' && r.destino.campo === 'estructura'), `P7 [${nombre}] el mapeo de columna se recuerda para la próxima vez`);
   if (/contenido/.test(nombre)) ok(!qCol && A.mapeoAplicado.Datos.estructura === 'GRUPO OPERATIVO', `P7 [${nombre}] el área se reconoce por el contenido («7.2 …»), sin preguntar`);
   if (/pide mapeo/.test(nombre)) ok(!!qCol, `P7 [${nombre}] hay pregunta de columna`);
   if (nombre === 'filas duplicadas') ok(p.resumen.traza.filter((t) => /duplicada/.test(t['Qué se crea'])).length === 3 && p.pendientes.length === planP3.pendientes.length, 'P7 [filas duplicadas] 3 duplicadas rastreadas, sin pendientes repetidos');

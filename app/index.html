@@ -6618,18 +6618,51 @@ function renderCatalogo(tabla){
   const vacio = document.querySelector(`.catalogo-vacio[data-catalogo="${tabla}"]`);
   if (!tbody) return;
   vacio.style.display = filas.length ? 'none' : 'block';
-  tbody.innerHTML = filas.map(r => `
+  const est = 'margin-top:0;padding:5px 12px;font-size:12px;';
+  tbody.innerHTML = filas.map(r => {
+    const idA = escapeHtml(r.id);
+    // Ejercicio: Editar (renombrar) en todos los catálogos. El cambio se ve en todas las fichas que ya lo usan.
+    if (catalogoEditando && catalogoEditando.tabla === tabla && catalogoEditando.id === r.id) return `
     <tr>
-      <td>${r.nombre}</td>
+      <td><input type="text" id="edit-cat-${tabla}" value="${escapeHtml(r.nombre)}" maxlength="120" style="margin:0" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarEdicionCatalogo('${tabla}','${idA}');}else if(event.key==='Escape'){cancelarEdicionCatalogo('${tabla}');}"></td>
       <td><span class="pill"${r.activo ? '' : ' style="opacity:.6;"'}>${r.activo ? 'Activo' : 'Inactivo'}</span></td>
-      <td>
-        <button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;background:${r.activo ? 'var(--danger)' : 'var(--accent)'};"
-          onclick="alternarCatalogo('${tabla}','${r.id}',${!r.activo})">
+      <td style="white-space:nowrap;">
+        <button type="button" class="primary" style="${est}" onclick="guardarEdicionCatalogo('${tabla}','${idA}')">Guardar</button>
+        <button type="button" class="primary" style="${est}background:var(--surface-2);color:var(--text);" onclick="cancelarEdicionCatalogo('${tabla}')">Cancelar</button>
+      </td>
+    </tr>`;
+    return `
+    <tr>
+      <td>${escapeHtml(r.nombre)}</td>
+      <td><span class="pill"${r.activo ? '' : ' style="opacity:.6;"'}>${r.activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="primary" style="${est}background:var(--surface-2);color:var(--text);" onclick="editarCatalogo('${tabla}','${idA}')">Editar</button>
+        <button type="button" class="primary" style="${est}background:${r.activo ? 'var(--danger)' : 'var(--accent)'};"
+          onclick="alternarCatalogo('${tabla}','${idA}',${!r.activo})">
           ${r.activo ? 'Desactivar' : 'Reactivar'}
         </button>
       </td>
-    </tr>
-  `).join('');
+    </tr>`;
+  }).join('');
+  const inp = document.getElementById('edit-cat-' + tabla); if (inp) { inp.focus(); inp.select(); }
+}
+let catalogoEditando = null; // { tabla, id }
+function editarCatalogo(tabla, id){ catalogoEditando = { tabla, id }; renderCatalogo(tabla); }
+function cancelarEdicionCatalogo(tabla){ catalogoEditando = null; renderCatalogo(tabla); }
+async function guardarEdicionCatalogo(tabla, id){
+  const inp = document.getElementById('edit-cat-' + tabla); if (!inp) return;
+  const nombre = inp.value.trim();
+  if (!nombre) { mostrarToastCatalogo(tabla, 'El nombre no puede estar vacío.', 'err'); return; }
+  const fila = (catalogosData[tabla] || []).find(r => r.id === id); if (!fila) return;
+  if (nombre === fila.nombre) { cancelarEdicionCatalogo(tabla); return; }
+  if ((catalogosData[tabla] || []).some(r => r.id !== id && String(r.nombre).trim().toLowerCase() === nombre.toLowerCase())) { mostrarToastCatalogo(tabla, 'Ya existe un valor con ese nombre.', 'err'); return; }
+  const { error } = await sb.from(tabla).update({ nombre }).eq('id', id);
+  if (error) { mostrarToastCatalogo(tabla, 'No se pudo guardar: ' + traducirErrorSupabase(error), 'err'); return; }
+  fila.nombre = nombre; catalogoEditando = null;
+  (catalogosData[tabla] || []).sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es'));
+  renderCatalogo(tabla); actualizarSelectsCatalogoAlta();
+  if (window.BH_estructura) BH_estructura.recargar();
+  mostrarToastCatalogo(tabla, 'Cambio guardado. Se actualiza en todas las fichas que lo usan.', 'ok');
 }
 
 async function cargarCatalogos(){
@@ -7999,10 +8032,14 @@ function renderTablaRegistrosPatronales(){
     const idAttr = escapeHtml(r.id);
     return `
     <tr>
-      <td>${registroTexto}</td>
+      <td>${registroEditando === r.id ? `<input type="text" id="edit-registro-patronal" value="${registroTexto}" maxlength="20" style="margin:0" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarEdicionRegistroPatronal('${idAttr}');}else if(event.key==='Escape'){registroEditando=null;renderTablaRegistrosPatronales();}">` : registroTexto}</td>
       <td><span class="pill"${r.activo ? '' : ' style="opacity:.6;"'}>${r.activo ? 'Activo' : 'Inactivo'}</span></td>
-      <td>
-        <button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;background:${r.activo ? 'var(--danger)' : 'var(--accent)'};" onclick="alternarRegistroPatronal('${idAttr}', ${!r.activo})">
+      <td style="white-space:nowrap;">
+        ${registroEditando === r.id
+          ? `<button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;" onclick="guardarEdicionRegistroPatronal('${idAttr}')">Guardar</button>
+             <button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;background:var(--surface-2);color:var(--text);" onclick="registroEditando=null;renderTablaRegistrosPatronales();">Cancelar</button>`
+          : `<button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;background:var(--surface-2);color:var(--text);" onclick="registroEditando='${idAttr}';renderTablaRegistrosPatronales();">Editar</button>`}
+        <button type="button" class="primary" style="margin-top:0;padding:5px 12px;font-size:12px;background:${r.activo ? 'var(--danger)' : 'var(--accent)'};${registroEditando === r.id ? 'display:none;' : ''}" onclick="alternarRegistroPatronal('${idAttr}', ${!r.activo})">
           ${r.activo ? 'Desactivar' : 'Reactivar'}
         </button>
       </td>
@@ -8045,6 +8082,19 @@ document.getElementById('form-nuevo-registro-patronal').addEventListener('submit
   mostrarToastRegistroPatronal('Registro patronal agregado.', 'ok');
 });
 
+let registroEditando = null;
+async function guardarEdicionRegistroPatronal(id){
+  const inp = document.getElementById('edit-registro-patronal'); if (!inp) return;
+  const chk = validarRegistroPatronal(String(inp.value).replace(/[\s-]+/g, ''));
+  if (!chk.valido) { mostrarToastRegistroPatronal(chk.error, 'err'); return; }
+  const r = registrosPatronales.find(x => x.id === id); if (!r) return;
+  if (registrosPatronales.some(x => x.id !== id && x.empresa_id === r.empresa_id && x.registro_patronal.trim().toUpperCase() === chk.valor)) { mostrarToastRegistroPatronal('Ese registro patronal ya existe para esta empresa.', 'err'); return; }
+  const { error } = await sb.from('empresas_registros_patronales').update({ registro_patronal: chk.valor }).eq('id', id);
+  if (error) { mostrarToastRegistroPatronal('No se pudo guardar: ' + traducirErrorSupabase(error), 'err'); return; }
+  r.registro_patronal = chk.valor; registroEditando = null;
+  renderTablaRegistrosPatronales(); renderTablaEmpresas(); refrescarOpcionesRegistroPatronalAlta();
+  mostrarToastRegistroPatronal('Registro patronal corregido.', 'ok');
+}
 async function alternarRegistroPatronal(id, nuevoEstado){
   const { error } = await sb.from('empresas_registros_patronales').update({ activo: nuevoEstado }).eq('id', id);
   if (error) { mostrarToastRegistroPatronal('No se pudo actualizar: ' + traducirErrorSupabase(error), 'err'); return; }

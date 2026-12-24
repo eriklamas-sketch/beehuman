@@ -2729,6 +2729,8 @@ const VACACIONES_ACTIVO = true;
 // EJ-012b (Estructura organizacional, SOLO rama ejercicio/operacion-integral contra beehuman-pruebas): requiere las migraciones
 // supabase/ejercicio/20261223000000 y 20261223010000. No existe en la candidata ni en producción.
 const ESTRUCTURA_ACTIVA = true;
+// Ejercicio: logo del cliente en la barra lateral y el resumen (tabla tenant_marca). Solo en la rama del ejercicio.
+const MARCA_ACTIVA = true;
 // D6: el enlace de recuperación de contraseña vuelve con «#…type=recovery» (o con un error si venció).
 // Se lee aquí, antes de que el cliente de Supabase procese y limpie la URL.
 // B9 · D16: enlaces nuevos con «token_hash» (los arma la Edge Function admin-usuarios; también sirven para las plantillas
@@ -4636,12 +4638,12 @@ function actualizarDashboard(){
   const textoMarca = document.getElementById('hero-company-copy');
   const inicialMarca = document.getElementById('hero-company-initial');
   if (marca && imagenMarca && textoMarca && inicialMarca) {
-    const urlLogo = empresaDashboard?.logo_url || empresaDashboard?.logo || empresaDashboard?.logotipo_url || '';
+    const urlLogo = (window.BH_marca && BH_marca.logo) || empresaDashboard?.logo_url || empresaDashboard?.logo || empresaDashboard?.logotipo_url || '';
     textoMarca.textContent = nombre;
     inicialMarca.textContent = nombre.split(/\s+/).filter(Boolean).slice(0,2).map(x => x[0]).join('').toUpperCase() || 'E';
     marca.classList.remove('has-logo');
     imagenMarca.removeAttribute('src');
-    if (urlLogo && /^https?:\/\//i.test(urlLogo)) {
+    if (urlLogo && (/^https?:\/\//i.test(urlLogo) || /^data:image\/(png|jpeg|webp);base64,/.test(urlLogo))) {
       imagenMarca.onload = () => marca.classList.add('has-logo');
       imagenMarca.onerror = () => marca.classList.remove('has-logo');
       imagenMarca.src = urlLogo;
@@ -6461,6 +6463,7 @@ async function mostrarApp(){
   setStatus('Conectando…','ok');
   rolActual = await cargarRolActual();
   aplicarRolEnInterfaz();
+  window.__bhMarcaListo = true; if (window.BH_marca && rolActual) BH_marca.cargar();
   if (!rolActual) { setStatus('', 'ok'); return; }
   if (rolActual === 'coordinador') { setStatus('', 'ok'); cambiarPestana('equipo'); await cargarMiEquipo(); return; }
   if (esConsulta()) {
@@ -8524,6 +8527,8 @@ if (ESTRUCTURA_ACTIVA) {
   };
   document.body.appendChild(s9c);
 }
+// Ejercicio: logo del cliente.
+if (MARCA_ACTIVA) { const s10 = document.createElement('script'); s10.src = 'marca.js'; document.body.appendChild(s10); }
 // B1: usuarios y accesos (solo Administrador).
 if (USUARIOS_ACTIVO) {
   document.body.classList.add('usuarios-activo');

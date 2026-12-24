@@ -1,7 +1,7 @@
 // BeeHuman · Ejercicio · Logo del cliente (marca).
 // El logo del cliente ocupa el lugar principal de la barra lateral y del resumen; BeeHuman queda como
 // «con beeHuman», pequeño. Sin logo se muestra el nombre del cliente. Solo el Administrador lo cambia
-// (Configuración › Logo de tu empresa). La imagen se reduce aquí antes de guardarse (tabla tenant_marca).
+// (con el lápiz sobre el logo o «Carga tu logo aquí»). La imagen se reduce aquí antes de guardarse (tabla tenant_marca).
 (function () {
   'use strict';
   const REGLAS = {
@@ -19,35 +19,49 @@
 
   const css = document.createElement('style');
   css.textContent = `
-.app-sidebar .marca-cli{display:none;flex-direction:column;gap:8px;min-width:0;width:100%}
-body.marca-lista .app-sidebar .brand-word{display:none!important}
-body.marca-lista .app-sidebar .brand-symbol{display:none!important}
+.app-sidebar .marca-cli{display:none;flex-direction:column;gap:8px;min-width:0;width:100%;padding:0 4px 8px}
+body.marca-lista .app-sidebar .brand-logo{display:none!important}
 body.marca-lista .app-sidebar .marca-cli{display:flex}
-.app-sidebar .marca-cli-logo{display:flex;align-items:center;min-height:56px}
-.app-sidebar .marca-cli-logo img{display:block;max-width:200px;max-height:72px;width:auto;height:auto;object-fit:contain}
+.app-sidebar .marca-cli-ir{display:flex;align-items:center;min-height:56px;text-decoration:none;position:relative}
+.app-sidebar .marca-cli-ir img{display:block;max-width:200px;max-height:72px;width:auto;height:auto;object-fit:contain}
 .app-sidebar .marca-cli-nombre{font:800 19px/1.15 Montserrat,sans-serif;color:#16264A;letter-spacing:-.4px;overflow-wrap:anywhere}
+.app-sidebar .marca-lapiz{position:absolute;top:-4px;right:-4px;width:28px;height:28px;border-radius:50%;border:1px solid #D5DBE6;background:#fff;color:#16264A;display:grid;place-items:center;font-size:14px;cursor:pointer;box-shadow:0 2px 6px rgba(22,38,74,.12);padding:0;margin:0;opacity:.85}
+.app-sidebar .marca-lapiz:hover{opacity:1;border-color:#16264A}
+.app-sidebar .marca-subir{display:flex;align-items:center;gap:10px;width:100%;min-height:64px;border:2px dashed #C3CBDA;border-radius:12px;background:#FAFBFD;color:#16264A;cursor:pointer;padding:10px 12px;margin:0;text-align:left;font:600 13px Inter,sans-serif}
+.app-sidebar .marca-subir:hover{border-color:#F5B400;background:#FFF9E8}
+.app-sidebar .marca-subir .ic{width:32px;height:32px;border-radius:50%;background:#FFF1C7;display:grid;place-items:center;font-size:16px;flex:none}
+.app-sidebar .marca-subir small{display:block;font:500 10.5px Inter,sans-serif;color:#81858A;margin-top:2px}
 .app-sidebar .marca-con{display:flex;align-items:center;gap:5px;font:600 10.5px Inter,sans-serif;color:#81858A;white-space:nowrap}
 .app-sidebar .marca-con svg{width:15px;height:16px;flex:none}
 .app-sidebar .marca-con b{font:700 11px Montserrat,sans-serif;color:#16264A}.app-sidebar .marca-con b i{font-style:normal;color:#E0A300}
-@media(max-width:900px){body.marca-lista .app-sidebar .marca-cli{display:none}body.marca-lista .app-sidebar .brand-symbol{display:grid!important}}
-#card-marca .marca-fila{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
-#card-marca .marca-prev{width:260px;min-height:110px;border:1px dashed #C9D1DF;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:14px;background:#FAFBFD}
-#card-marca .marca-prev img{max-width:220px;max-height:82px;object-fit:contain}
-#card-marca .marca-prev span{font-size:13px;color:#81858A;text-align:center}
-#card-marca ul{margin:6px 0 0 18px;padding:0;font-size:13px;color:#4A5160;line-height:1.55}
-#card-marca .marca-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-#card-marca .marca-msg{margin-top:10px;font-size:13px}#card-marca .marca-msg.err{color:#B42318}#card-marca .marca-msg.ok{color:#1F7A3D}`;
+@media(max-width:900px){body.marca-lista .app-sidebar .brand-logo{display:flex!important}body.marca-lista .app-sidebar .marca-cli{display:none}}
+.marca-velo{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+.marca-dlg{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(15,23,42,.25);font:14px Inter,sans-serif;color:#16264A;max-height:92vh;overflow:auto}
+.marca-dlg h3{margin:0 0 4px;font:800 19px Montserrat,sans-serif}
+.marca-dlg .marca-zona{margin:14px 0;border:2px dashed #C3CBDA;border-radius:12px;min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;cursor:pointer;background:#FAFBFD;padding:14px;text-align:center}
+.marca-dlg .marca-zona:hover,.marca-dlg .marca-zona.sobre{border-color:#F5B400;background:#FFF9E8}
+.marca-dlg .marca-zona img{max-width:260px;max-height:96px;object-fit:contain}
+.marca-dlg ul{margin:4px 0 0 18px;padding:0;font-size:12.5px;color:#4A5160;line-height:1.55}
+.marca-dlg .marca-acc{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.marca-dlg .marca-acc button{margin:0}
+.marca-dlg .marca-msg{margin-top:10px;font-size:13px;min-height:18px}.marca-dlg .marca-msg.err{color:#B42318}.marca-dlg .marca-msg.ok{color:#1F7A3D}`;
   document.head.appendChild(css);
 
   // ------------------------------------------------------------------ barra lateral y resumen
   function pintarBarra() {
     const a = document.querySelector('.app-sidebar .brand-logo'); if (!a) return;
-    let box = a.querySelector('.marca-cli');
-    if (!box) { box = document.createElement('span'); box.className = 'marca-cli'; a.appendChild(box); }
+    let box = document.querySelector('.app-sidebar .marca-cli');
+    if (!box) { box = document.createElement('div'); box.className = 'marca-cli'; a.after(box); }
     const nombre = estado.cliente || 'Tu empresa';
-    box.innerHTML = (estado.logo ? `<span class="marca-cli-logo"><img alt="${esc(nombre)}" src="${estado.logo}"></span>` : `<span class="marca-cli-nombre">${esc(nombre)}</span>`)
-      + '<span class="marca-con">con <svg viewBox="16 2 128 137" aria-hidden="true"><use href="#bh-logo1-simbolo"/></svg><b>bee<i>Human</i></b></span>';
-    a.setAttribute('aria-label', nombre + ' · con BeeHuman. Ir al resumen');
+    let cuerpo;
+    if (estado.logo) cuerpo = `<a href="#" class="marca-cli-ir" data-ir aria-label="${esc(nombre)}, ir al resumen"><img alt="${esc(nombre)}" src="${estado.logo}">${esAdmin() ? '<button type="button" class="marca-lapiz" data-editar title="Cambiar logo" aria-label="Cambiar logo">✎</button>' : ''}</a>`;
+    else if (esAdmin()) cuerpo = `<button type="button" class="marca-subir" data-editar><span class="ic">✎</span><span>Carga tu logo aquí<small>PNG, JPG o WebP · máx. 2 MB</small></span></button>`;
+    else cuerpo = `<a href="#" class="marca-cli-ir" data-ir><span class="marca-cli-nombre">${esc(nombre)}</span></a>`;
+    box.innerHTML = cuerpo + '<span class="marca-con">con <svg viewBox="16 2 128 137" aria-hidden="true"><use href="#bh-logo1-simbolo"/></svg><b>bee<i>Human</i></b></span>';
+    box.onclick = (e) => {
+      if (e.target.closest('[data-editar]')) { e.preventDefault(); e.stopPropagation(); abrirEditor(); return; }
+      if (e.target.closest('[data-ir]')) { e.preventDefault(); if (typeof cambiarPestana === 'function') cambiarPestana('resumen'); }
+    };
     document.body.classList.add('marca-lista');
     pintarResumen();
   }
@@ -64,34 +78,45 @@ body.marca-lista .app-sidebar .marca-cli{display:flex}
       if (!m.error && m.data && LOGO_OK.test(m.data.logo)) Object.assign(estado, { logo: m.data.logo, ancho: m.data.ancho, alto: m.data.alto, archivo: m.data.nombre_archivo || '' });
       else if (!m.error) Object.assign(estado, { logo: null, ancho: 0, alto: 0, archivo: '' });
     } catch (e) { /* sin marca: se queda BeeHuman como estaba */ return; }
-    pintarBarra(); pintarConfig();
+    pintarBarra();
   }
 
-  // ------------------------------------------------------------------ Configuración › Logo de tu empresa
-  function pintarConfig() {
-    const panel = $('panel-catalogos'); if (!panel) return;
-    let card = $('card-marca');
-    if (!card) { card = document.createElement('div'); card.className = 'card'; card.id = 'card-marca'; const nav = panel.querySelector('.catnav'); nav ? nav.after(card) : panel.prepend(card); }
+  // ------------------------------------------------------------------ editor (ventana) — solo Administrador
+  function abrirEditor() {
+    if (!esAdmin()) return;
+    cerrarEditor(); estado.borrador = null;
+    const velo = document.createElement('div'); velo.className = 'marca-velo'; velo.id = 'marca-velo';
+    velo.innerHTML = '<div class="marca-dlg" role="dialog" aria-modal="true" aria-labelledby="marca-tit"></div>';
+    document.body.appendChild(velo);
+    velo.addEventListener('click', (e) => { if (e.target === velo) cerrarEditor(); });
+    document.addEventListener('keydown', escTecla);
+    pintarEditor();
+  }
+  function escTecla(e) { if (e.key === 'Escape') cerrarEditor(); }
+  function cerrarEditor() { const v = $('marca-velo'); if (v) v.remove(); document.removeEventListener('keydown', escTecla); estado.borrador = null; }
+  function pintarEditor() {
+    const dlg = document.querySelector('#marca-velo .marca-dlg'); if (!dlg) return;
     const ver = estado.borrador || (estado.logo ? { logo: estado.logo, ancho: estado.ancho, alto: estado.alto, archivo: estado.archivo } : null);
-    card.innerHTML = `<h2>Logo de tu empresa</h2>
-      <p class="hint">Se muestra arriba en la barra lateral y en el resumen, en lugar de BeeHuman. ${esAdmin() ? '' : 'Solo el Administrador puede cambiarlo.'}</p>
-      <div class="marca-fila"><div class="marca-prev">${ver ? `<img alt="Vista previa del logo" src="${ver.logo}">` : `<span>Sin logo.<br>Se muestra «${esc(estado.cliente || 'el nombre de tu empresa')}».</span>`}</div>
-      <div><b style="font-size:13px">Requisitos del archivo</b><ul>
+    dlg.innerHTML = `<h3 id="marca-tit">Logo de tu empresa</h3>
+      <p class="hint" style="margin:0">Aparece arriba en la barra lateral y en el resumen. BeeHuman queda abajo, pequeño.</p>
+      <div class="marca-zona" id="marca-zona" tabindex="0" role="button" aria-label="Elegir archivo del logo">${ver ? `<img alt="Vista previa del logo" src="${ver.logo}"><span class="hint" style="margin:0">${estado.borrador ? 'Vista previa (aún sin guardar)' : 'Logo actual'} · ${ver.ancho} × ${ver.alto} px · haz clic para elegir otro</span>` : '<span style="font-size:26px">✎</span><b>Carga tu logo aquí</b><span class="hint" style="margin:0">Haz clic o arrastra el archivo</span>'}</div>
+      <input type="file" id="marca-archivo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none">
+      <b style="font-size:13px">Requisitos del archivo</b><ul>
         <li>Formato <b>PNG, JPG o WebP</b> (no SVG, GIF ni PDF).</li>
         <li>Peso máximo <b>2 MB</b>.</li>
         <li>Mínimo <b>${REGLAS.anchoMin} × ${REGLAS.altoMin} px</b> para que se lea bien.</li>
         <li>Horizontal o cuadrado: de <b>1:1</b> a <b>5:1</b> (ancho : alto). Un logo vertical no cabe en la barra.</li>
         <li>Recomendado: <b>fondo transparente</b> (PNG) y la versión horizontal de tu logo.</li>
         <li>BeeHuman lo ajusta solo a un máximo de ${REGLAS.salidaAncho} × ${REGLAS.salidaAlto} px sin deformarlo.</li></ul>
-        ${ver ? `<p class="hint" style="margin-top:8px">${estado.borrador ? 'Vista previa (aún sin guardar)' : 'Guardado'}: ${ver.ancho} × ${ver.alto} px${ver.archivo ? ' · ' + esc(ver.archivo) : ''}</p>` : ''}
-        ${esAdmin() ? `<div class="marca-acc"><label class="primary" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px">${estado.logo || estado.borrador ? 'Elegir otro archivo' : 'Elegir archivo'}<input type="file" id="marca-archivo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none"></label>
-          ${estado.borrador ? '<button type="button" class="primary" id="marca-guardar" style="margin:0">Guardar logo</button><button type="button" id="marca-cancelar" style="margin:0">Cancelar</button>' : ''}
-          ${estado.logo && !estado.borrador ? '<button type="button" id="marca-quitar" style="margin:0">Quitar logo</button>' : ''}</div>` : ''}
-        <div class="marca-msg" id="marca-msg" role="status"></div></div></div>`;
-    if (!esAdmin()) return;
-    $('marca-archivo').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) preparar(f); };
+      <div class="marca-msg" id="marca-msg" role="status"></div>
+      <div class="marca-acc">${estado.logo && !estado.borrador ? '<button type="button" id="marca-quitar">Quitar logo</button>' : ''}<button type="button" id="marca-cancelar">${estado.borrador ? 'Cancelar' : 'Cerrar'}</button>${estado.borrador ? '<button type="button" class="primary" id="marca-guardar">Guardar logo</button>' : ''}</div>`;
+    const zona = $('marca-zona'), inp = $('marca-archivo');
+    zona.onclick = () => inp.click(); zona.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+    zona.ondragover = (e) => { e.preventDefault(); zona.classList.add('sobre'); }; zona.ondragleave = () => zona.classList.remove('sobre');
+    zona.ondrop = (e) => { e.preventDefault(); zona.classList.remove('sobre'); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) preparar(f); };
+    inp.onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) preparar(f); };
+    $('marca-cancelar').onclick = () => { if (estado.borrador) { estado.borrador = null; pintarEditor(); } else cerrarEditor(); };
     if ($('marca-guardar')) $('marca-guardar').onclick = guardar;
-    if ($('marca-cancelar')) $('marca-cancelar').onclick = () => { estado.borrador = null; pintarConfig(); };
     if ($('marca-quitar')) $('marca-quitar').onclick = quitar;
   }
   const aviso = (t, tipo) => { const el = $('marca-msg'); if (el) { el.textContent = t; el.className = 'marca-msg ' + (tipo || ''); } };
@@ -128,22 +153,22 @@ body.marca-lista .app-sidebar .marca-cli{display:flex}
       const motivo = validarMedidas(img.naturalWidth, img.naturalHeight); if (motivo) return aviso(motivo, 'err');
       const r = reducir(img);
       estado.borrador = { logo: r.logo, ancho: r.anchoReal, alto: r.altoReal, guardarAncho: r.ancho, guardarAlto: r.alto, archivo: String(f.name).slice(0, 120) };
-      pintarConfig(); aviso('Revisa la vista previa y pulsa «Guardar logo».', 'ok');
+      pintarEditor(); aviso('Revisa la vista previa y pulsa «Guardar logo».', 'ok');
     } catch (e) { aviso(e.message, 'err'); } finally { URL.revokeObjectURL(url); }
   }
   async function guardar() {
     const b = estado.borrador; if (!b) return; const btn = $('marca-guardar'); btn.disabled = true; btn.textContent = 'Guardando…';
     const { error } = await sb.from('tenant_marca').upsert({ logo: b.logo, ancho: Math.min(640, b.guardarAncho), alto: Math.min(240, b.guardarAlto), nombre_archivo: b.archivo }, { onConflict: 'tenant_id' });
     if (error) { btn.disabled = false; btn.textContent = 'Guardar logo'; return aviso('No se pudo guardar el logo: ' + (error.message || 'error desconocido'), 'err'); }
-    estado.borrador = null; await cargar(); aviso('Logo guardado. Ya aparece en la barra lateral.', 'ok');
+    estado.borrador = null; await cargar(); cerrarEditor();
   }
   async function quitar() {
     const { error } = await sb.from('tenant_marca').delete().not('tenant_id', 'is', null);
     if (error) return aviso('No se pudo quitar el logo: ' + (error.message || 'error desconocido'), 'err');
     estado.logo = null; const img = $('hero-company-logo'), marca = $('hero-company-brand'); if (img) img.removeAttribute('src'); if (marca) marca.classList.remove('has-logo');
-    pintarBarra(); pintarConfig(); aviso('Logo quitado. Se muestra el nombre de tu empresa.', 'ok');
+    pintarBarra(); cerrarEditor();
   }
 
-  window.BH_marca = { cargar, get logo() { return estado.logo; }, REGLAS, validarMedidas };
+  window.BH_marca = { cargar, abrirEditor, get logo() { return estado.logo; }, REGLAS, validarMedidas };
   if (window.__bhMarcaListo) cargar();
 })();

@@ -1763,10 +1763,11 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
         <button data-tab="vacaciones"><span class="nav-icon">☀</span>Vacaciones</button>
         <div class="nav-grupo" data-grupo="imss" role="presentation">IMSS</div>
         <button data-tab="idse" class="nav-sub"><span class="nav-icon">⇪</span>IDSE</button>
-        <button data-tab="usuarios"><span class="nav-icon">⚿</span>Usuarios</button>
+        <button data-tab="usuarios" class="nav-en-config"><span class="nav-icon">⚿</span>Usuarios</button>
+        <button data-tab="configuracion" class="nav-en-config"><span class="nav-icon">⚙</span>Configuración</button>
       </nav>
       <div class="sidebar-bottom">
-        <button type="button" onclick="cambiarPestana('catalogos')"><span class="nav-icon">⚙</span>Configuración</button>
+        <button type="button" id="btn-ir-configuracion" onclick="cambiarPestana('configuracion')"><span class="nav-icon">⚙</span>Configuración</button>
         <button type="button" onclick="mostrarAyudaBeeHuman()"><span class="nav-icon">?</span>Ayuda</button>
         <div class="company-switch"><span class="company-icon">▦</span><span><b id="empresa-activa-nombre">Organización</b><small>Empresa activa</small></span><span class="nav-chevron">⌄</span></div>
       </div>
@@ -2251,6 +2252,8 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
 
   <section class="panel" id="panel-idse"><div id="idse-raiz"></div></section>
   <section class="panel" id="panel-usuarios"><div id="usr-raiz"></div></section>
+  <!-- Ejercicio (26-dic): Configuración = la cuenta del cliente (logo, usuarios y accesos). Catálogos = parámetros de la organización. -->
+  <section class="panel" id="panel-configuracion"><div id="cfg-raiz"></div></section>
   <section class="panel" id="panel-estructura"><div id="est-raiz"></div></section>
   <section class="panel" id="panel-catalogos">
     <!-- @@V21_NAV_INICIO -->
@@ -6616,12 +6619,35 @@ function mostrarToastCatalogo(tabla, msg, tipo){
   setTimeout(()=>{ toast.style.display='none'; }, 3000);
 }
 
-function renderCatalogo(tabla){
-  const filas = catalogosData[tabla] || [];
+// Ejercicio (26-dic): inactivos ocultos por defecto («Ver inactivos») y «Eliminar» solo para valores sin ningún uso.
+var catalogoVerInactivos = {}; var catalogoUsos = {};
+async function cargarUsosCatalogo(tabla){
+  try { const { data, error } = await sb.rpc('catalogo_usos', { p_tabla: tabla }); if (error) return; catalogoUsos[tabla] = new Map((data || []).map(u => [u.id, Number(u.usos)])); renderCatalogo(tabla, true); } catch (e) { /* sin datos de uso: no se ofrece Eliminar */ }
+}
+async function eliminarCatalogo(tabla, id){
+  const fila = (catalogosData[tabla] || []).find(r => r.id === id); if (!fila) return;
+  const btn = document.querySelector(`[data-cat-eliminar="${tabla}:${id}"]`);
+  if (btn && btn.dataset.confirmar !== '1') { btn.dataset.confirmar = '1'; btn.textContent = '¿Eliminar? Clic otra vez'; setTimeout(() => { if (btn.isConnected) { btn.dataset.confirmar = ''; btn.textContent = 'Eliminar'; } }, 4000); return; }
+  const { error } = await sb.rpc('catalogo_eliminar', { p_tabla: tabla, p_id: id });
+  if (error) { mostrarToastCatalogo(tabla, 'No se pudo eliminar: ' + traducirErrorSupabase(error), 'err'); cargarUsosCatalogo(tabla); return; }
+  catalogosData[tabla] = (catalogosData[tabla] || []).filter(r => r.id !== id);
+  renderCatalogo(tabla); actualizarSelectsCatalogoAlta();
+  mostrarToastCatalogo(tabla, `«${fila.nombre}» eliminado.`, 'ok');
+}
+function renderCatalogo(tabla, sinUsos){
+  const todas = catalogosData[tabla] || [];
   const tbody = document.querySelector(`.tbody-catalogo[data-catalogo="${tabla}"]`);
   const vacio = document.querySelector(`.catalogo-vacio[data-catalogo="${tabla}"]`);
   if (!tbody) return;
+  const card = tbody.closest('.card'); const nInact = todas.filter(r => !r.activo).length;
+  let ver = card && card.querySelector('.cat-ver-inactivos');
+  if (card && !ver) { ver = document.createElement('label'); ver.className = 'cat-ver-inactivos'; ver.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#5B6680);margin:0 0 8px;cursor:pointer;'; const tw = card.querySelector('.table-wrap'); tw.parentNode.insertBefore(ver, tw); }
+  if (ver) { ver.style.display = nInact ? 'flex' : 'none'; ver.innerHTML = `<input type="checkbox" style="width:auto;margin:0" ${catalogoVerInactivos[tabla] ? 'checked' : ''} onchange="catalogoVerInactivos['${tabla}']=this.checked;renderCatalogo('${tabla}',true)"> Ver inactivos (${nInact})`; }
+  const filas = catalogoVerInactivos[tabla] ? todas : todas.filter(r => r.activo);
   vacio.style.display = filas.length ? 'none' : 'block';
+  vacio.textContent = todas.length ? 'Todos los valores están inactivos. Marca «Ver inactivos» para verlos.' : 'Sin valores capturados todavía.';
+  if (!sinUsos && rolActual === 'administrador') cargarUsosCatalogo(tabla);
+  const usos = catalogoUsos[tabla];
   const est = 'margin-top:0;padding:5px 12px;font-size:12px;';
   tbody.innerHTML = filas.map(r => {
     const idA = escapeHtml(r.id);
@@ -6645,6 +6671,7 @@ function renderCatalogo(tabla){
           onclick="alternarCatalogo('${tabla}','${idA}',${!r.activo})">
           ${r.activo ? 'Desactivar' : 'Reactivar'}
         </button>
+        ${rolActual === 'administrador' && usos && usos.get(r.id) === 0 ? `<button type="button" class="primary" data-cat-eliminar="${tabla}:${idA}" title="Nunca se ha usado: se puede eliminar" style="${est}background:#fff;color:var(--danger);border:1px solid var(--danger);" onclick="eliminarCatalogo('${tabla}','${idA}')">Eliminar</button>` : ''}
       </td>
     </tr>`;
   }).join('');
@@ -8581,6 +8608,37 @@ if (ESTRUCTURA_ACTIVA) {
   };
   document.body.appendChild(s9c);
 }
+// Ejercicio: Configuración de la cuenta (separada de Catálogos).
+(function(){
+  const st = document.createElement('style');
+  st.textContent = 'nav.tabs button.nav-en-config{display:none!important}body.rol-consulta #btn-ir-configuracion,body.rol-coordinador #btn-ir-configuracion{display:none!important}'
+    + '#cfg-raiz .cfg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}#cfg-raiz .cfg-card{background:#fff;border:1px solid #E5E9F1;border-radius:14px;padding:20px}'
+    + '#cfg-raiz .cfg-card h3{margin:0 0 4px;font:800 16px Montserrat,sans-serif;color:#16264A}#cfg-raiz .cfg-card p{margin:0 0 14px;font-size:13px;color:#5B6680}'
+    + '#cfg-raiz .cfg-logo{height:72px;display:flex;align-items:center;margin-bottom:14px}#cfg-raiz .cfg-logo img{max-height:72px;max-width:220px;object-fit:contain}'
+    + '#cfg-raiz .cfg-card button{margin:0}body.app-sidebar-x{}';
+  document.head.appendChild(st);
+  function esc(x){ return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  window.pintarConfiguracion = async function(){
+    const raiz = document.getElementById('cfg-raiz'); if (!raiz) return;
+    const admin = rolActual === 'administrador';
+    let cliente = '';
+    try { const { data } = await sb.from('tenants').select('nombre').maybeSingle(); cliente = (data && data.nombre) || ''; } catch (e) {}
+    const logo = window.BH_marca && BH_marca.logo;
+    const usuarios = document.body.classList.contains('usuarios-activo');
+    raiz.innerHTML = `<div class="card" style="margin-bottom:16px"><h2 style="margin:0">Configuración</h2><p class="hint" style="margin:6px 0 0">Datos de tu cuenta en BeeHuman. Los parámetros de la organización (proyectos, puestos, localidades…) están en <a href="#" onclick="cambiarPestana('catalogos');return false;">Catálogos</a>.</p></div>
+      <div class="cfg-grid">
+        <div class="cfg-card"><h3>Tu cuenta</h3><p>Nombre del cliente en BeeHuman.</p><div style="font:800 18px Montserrat,sans-serif;color:#16264A;margin-bottom:14px">${esc(cliente || '—')}</div>
+          <button type="button" class="primary" style="background:var(--surface-2);color:var(--text)" onclick="cambiarPestana('empresas')">Ver empresas del grupo</button></div>
+        <div class="cfg-card"><h3>Logo de tu empresa</h3><p>Aparece arriba en la barra lateral y en el resumen.</p>
+          <div class="cfg-logo">${logo ? `<img alt="Logo" src="${logo}">` : '<span class="hint">Sin logo todavía.</span>'}</div>
+          ${admin ? `<button type="button" class="primary" onclick="BH_marca && BH_marca.abrirEditor()">${logo ? 'Cambiar logo' : 'Cargar logo'}</button>` : '<p class="hint" style="margin:0">Solo el Administrador puede cambiarlo.</p>'}</div>
+        ${admin && usuarios ? `<div class="cfg-card"><h3>Usuarios y accesos</h3><p>Quién entra a BeeHuman y con qué rol (Administrador, Nómina, Consulta, Coordinador).</p>
+          <button type="button" class="primary" onclick="cambiarPestana('usuarios')">Administrar usuarios</button></div>` : ''}
+      </div>`;
+  };
+  const original = window.cambiarPestana;
+  window.cambiarPestana = function(tab){ original.apply(this, arguments); if (tab === 'configuracion') pintarConfiguracion(); };
+})();
 // Ejercicio: Expedientes › Seguimiento | Documentos que se piden (solo Administrador configura).
 (function(){
   const st = document.createElement('style');

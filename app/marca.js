@@ -64,6 +64,7 @@ body.marca-lista .app-sidebar .marca-cli{display:flex}
     };
     document.body.classList.add('marca-lista');
     pintarResumen();
+    const pc = document.getElementById('panel-configuracion'); if (pc && pc.classList.contains('active') && window.pintarConfiguracion) pintarConfiguracion();
   }
   function pintarResumen() {
     const marca = $('hero-company-brand'), img = $('hero-company-logo'); if (!marca || !img || !estado.logo) return;

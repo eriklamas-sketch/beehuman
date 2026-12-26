@@ -7791,6 +7791,7 @@ function impRenderResultado(){
   const creadas = cuenta('Creada'), rechazadas = cuenta('Rechazada'), fallidas = cuenta('No se pudo guardar');
   const pendientes = cuenta('Pendiente') + cuenta('Sin confirmar');
   const advertencias = filas.filter(f => f.estado === 'Creada' && f.advertencias.length).length;
+  const sinIngreso = filas.filter(f => f.estado === 'Creada' && !f.payload.relacion).length;
   const res = filas.filter(f => f.resultado).map(f => f.resultado);
   filas.forEach(f => { if (f.estado === 'Creada' && f.advertencias.length) f.detalle = [f.detalle, 'Advertencia: ' + f.advertencias.join(' ')].filter(Boolean).join(' | '); });
   document.getElementById('imp-contenido').innerHTML = `
@@ -7801,9 +7802,16 @@ function impRenderResultado(){
     ${pendientes ? '<p class="hint imp-err" style="margin-top:12px;">Se perdió la conexión antes de terminar. Descarga el reporte: indica qué personas quedaron creadas y cuáles no. Al volver a importar el archivo, las ya creadas se detectan como existentes y no se duplican.</p>' : ''}
     ${impTablaDetalle(filas.filter(f => f.estado !== 'Creada'), true)}
     <div class="imp-acciones">
+      ${creadas ? `<button type="button" class="primary" id="imp-ir-personal" style="margin-top:0">Ver las ${creadas.toLocaleString('es-MX')} personas en Personal</button>` : ''}
+      ${sinIngreso ? `<button type="button" class="secundario" id="imp-ir-pendientes">Completar fecha de ingreso (${sinIngreso.toLocaleString('es-MX')})</button>` : ''}
       <button type="button" class="secundario" id="imp-reporte">Descargar reporte de resultados</button>
       <button type="button" class="secundario" id="imp-otra">Importar otro archivo</button>
     </div>`;
+  // Ejercicio (26-dic): después de importar, el siguiente paso es revisar a las personas. El resultado se queda aquí
+  // (si hubo rechazos hay que poder corregirlos), pero el botón principal lleva a Personal.
+  const irPersonal = (filtro) => { const sel = document.getElementById('filtro-pendiente'); if (sel) sel.value = filtro || ''; cambiarPestana('lista'); if (typeof alCambiarFiltrosPersonal === 'function') alCambiarFiltrosPersonal(); };
+  if (document.getElementById('imp-ir-personal')) document.getElementById('imp-ir-personal').addEventListener('click', () => irPersonal(''));
+  if (document.getElementById('imp-ir-pendientes')) document.getElementById('imp-ir-pendientes').addEventListener('click', () => irPersonal('sin_fecha_aniversario'));
   document.getElementById('imp-reporte').addEventListener('click', impDescargarReporte);
   document.getElementById('imp-otra').addEventListener('click', impReiniciar);
 }

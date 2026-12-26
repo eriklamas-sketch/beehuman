@@ -533,10 +533,10 @@ details.ri-ref summary{cursor:pointer;font-size:13px;color:var(--v21-navy,#16264
     if (!raiz) return;
     if (!puedeOperar()) { raiz.innerHTML = ''; return; }
     const vig = estado.relaciones.filter((r) => r.estado === 'vigente');
-    let h = `<div class="card sbc-card"><div class="hl-cab"><h4 style="margin:0">Salario ante el IMSS (SDI)</h4></div>
-      <p class="hint" style="margin:0 0 8px">${esc(SDI_AYUDA)} Cambiar el sueldo de un esquema no cambia el SDI: si el SDI cambia, se registra aquí y genera la modificación de salario (07) pendiente en la bandeja IDSE.</p>
+    let h = `<div class="card sbc-card"><div class="hl-cab"><h4 style="margin:0">2. Con qué cotiza ante el IMSS · SDI</h4></div>
+      <p class="hint" style="margin:0 0 8px">No es lo que se le paga: es el salario diario integrado con el que cotiza en el IMSS. Si cambia, se registra aquí y genera la modificación de salario (07) en la bandeja IDSE. <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent,#16264A)">Más detalle</summary> ${esc(SDI_AYUDA)}</details></p>
       <div class="hl-msg" id="sbc-msg"></div>`;
-    if (!vig.length) h += '<p class="hint">Sin relación laboral vigente.</p>';
+    if (!vig.length) h += '<p class="hint">Todavía no tiene relación laboral: registra su <a href="#" onclick="cambiarSeccionDetalle(\'laboral\');return false;">fecha de ingreso en Relación laboral</a> para capturar su SDI.</p>';
     if (estado.pendientes.length) {
       h += `<div class="sbc-av">${estado.pendientes.length === 1 ? 'Un esquema de pago no tiene' : estado.pendientes.length + ' esquemas de pago no tienen'} relación laboral asignada.
         Asígnalo en <a href="#" onclick="cambiarSeccionDetalle('laboral');return false;">Relación laboral</a> antes de registrar una modificación de salario por su cambio de sueldo.</div>`;

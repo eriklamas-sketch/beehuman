@@ -1796,9 +1796,9 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
 
   <section class="panel" id="panel-alta">
     <div class="card" id="imp-card">
-      <h2>Importar personas desde un archivo CSV</h2>
+      <h2>Importar personas desde Excel</h2>
       <p class="hint">Sirve para dar de alta a varias personas nuevas a la vez, con su relación laboral y hasta dos formas de pago. No modifica a quienes ya están registrados. Las empresas, registros patronales, formas de pago, periodicidades y demás catálogos deben existir antes de importar. Máximo 1,000 personas por archivo.</p>
-      <p class="hint" style="margin-top:-10px;">En Excel, guarda el archivo como «CSV UTF-8 (delimitado por comas)» y da formato de Texto a las columnas NSS y CP fiscal para que no pierdan los ceros iniciales.</p>
+      <p class="hint" style="margin-top:-10px;">Descarga la plantilla, llénala y súbela tal cual (también acepta CSV). Solo Nombres, Primer apellido y Empresa son obligatorios: lo que falte se puede completar después. Antes de guardar verás qué entra, qué se corrigió y qué falta.</p>
       <fieldset class="imp-tipo" id="imp-tipo-carga">
         <legend>Tipo de carga</legend>
         <label><input type="radio" name="imp-tipo-carga" value="carga_inicial" checked><span><b>Carga inicial</b> — personal que ya está dado de alta en el IMSS. No genera altas IMSS.</span></label>
@@ -1806,8 +1806,8 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
       </fieldset>
       <div class="imp-acciones" id="imp-inicio">
         <button type="button" class="secundario" id="imp-plantilla">Descargar plantilla</button>
-        <label class="secundario" for="imp-archivo">Seleccionar archivo CSV</label>
-        <input type="file" id="imp-archivo" accept=".csv,text/csv" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;">
+        <label class="secundario" for="imp-archivo">Seleccionar archivo (Excel o CSV)</label>
+        <input type="file" id="imp-archivo" accept=".xlsx,.xls,.csv,text/csv" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;">
       </div>
       <div class="toast" id="imp-toast"></div>
       <div id="imp-contenido"></div>
@@ -7267,6 +7267,7 @@ const IMP_COLUMNAS = [
   { clave: 'ingreso', titulo: 'Fecha de ingreso' },
   { clave: 'antig', titulo: 'Fecha de antigüedad' },
   { clave: 'numInt', titulo: 'Número interno' },
+  { clave: 'sd', titulo: 'Salario diario' },
   { clave: 'sdi', titulo: 'SDI' },
   { clave: 'tt', titulo: 'Tipo de trabajador' },
   { clave: 'ts', titulo: 'Tipo de salario' },
@@ -7351,6 +7352,41 @@ function impBuscarEnCatalogo(lista, valor, etiqueta, errores){
   return null;
 }
 
+// Ejercicio (26-dic): ajustes para clientes que vienen del desorden.
+// Factor de integración con prestaciones de ley (LFT, vacaciones 2023): 1 + (15 días de aguinaldo + vacaciones × 25 % de prima) / 365.
+function impVacacionesLey(anios){
+  const a = Math.max(1, Math.floor(anios) + 1);           // año de servicio en curso
+  if (a <= 5) return 10 + 2 * a;                           // 12, 14, 16, 18, 20
+  return 22 + 2 * Math.floor((a - 6) / 5);                 // 6–10: 22, 11–15: 24, …
+}
+function impFactorIntegracion(fechaAntiguedad){
+  let anios = 0;
+  if (fechaAntiguedad) { const [y, m, d] = fechaAntiguedad.split('-').map(Number); const h = new Date(); anios = h.getFullYear() - y - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0); }
+  const vac = impVacacionesLey(Math.max(0, anios));
+  return { factor: Math.round((1 + (15 + vac * 0.25) / 365) * 10000) / 10000, vac };
+}
+// Proyecto tolerante: acepta «01. OPERACIÓN», «1», «01», «Operacion», «1 operación». Solo falla si no hay o hay varios.
+function impBuscarProyecto(valor, errores, advertencias){
+  const activos = (proyectos || []).filter(x => x.activo !== false);
+  const sinNum = t => impClave(t).replace(/^\d+\s*[.\-)]?\s*/, '').trim();
+  const num = t => { const m = String(t).trim().match(/^(\d+)/); return m ? Number(m[1]) : null; };
+  const k = impClave(valor), n = num(valor), nom = sinNum(valor);
+  let c = activos.filter(x => impClave(x.nombre) === k);
+  if (!c.length && n != null) c = activos.filter(x => num(x.clave || x.nombre) === n && (!nom || sinNum(x.nombre) === nom || sinNum(x.nombre).startsWith(nom)));
+  if (!c.length && nom) c = activos.filter(x => sinNum(x.nombre) === nom);
+  if (!c.length && nom && nom.length >= 4) c = activos.filter(x => sinNum(x.nombre).startsWith(nom));
+  if (c.length === 1) { if (impClave(c[0].nombre) !== k) advertencias.push(`Proyecto «${valor}» se tomó como «${c[0].nombre}».`); return c[0].id; }
+  if (c.length > 1) errores.push({ tipo: 'Dato ambiguo', msg: `El proyecto «${valor}» puede ser ${c.map(x => '«' + x.nombre + '»').join(' o ')}. Escribe el número o el nombre completo.` });
+  else errores.push({ tipo: 'Catálogo inexistente', msg: `El proyecto «${valor}» no existe. Proyectos: ${activos.map(x => x.nombre).join(', ')}.` });
+  return null;
+}
+// Excel convierte NSS y CP en números y se come los ceros de la izquierda: se completan y se avisa.
+function impCompletarCeros(valor, largo, minimo, titulo, advertencias){
+  const t = String(valor || '').trim().replace(/\.0+$/, '');
+  if (/^\d+$/.test(t) && t.length >= minimo && t.length < largo) { const c = t.padStart(largo, '0'); advertencias.push(`${titulo} «${t}» se completó a «${c}» (Excel quita los ceros de la izquierda).`); return c; }
+  return valor;
+}
+
 // Valida TODO el archivo. Devuelve { errorArchivo } o { filas }. No escribe nada.
 function impValidar(matriz){
   const filasConDatos = matriz.map((celdas, i) => ({ celdas, linea: i + 1 })).filter(f => f.celdas.some(c => c !== ''));
@@ -7393,14 +7429,15 @@ function impValidar(matriz){
       nombres: v('nombres'), primer_apellido: v('apellido1'), segundo_apellido: v('apellido2') || null,
       nombre_completo: [v('nombres'), v('apellido1'), v('apellido2')].filter(Boolean).join(' ')
     };
+    const corregidos = { nss: impCompletarCeros(v('nss'), 11, 9, 'NSS', advertencias), cp: impCompletarCeros(v('cp'), 5, 4, 'CP fiscal', advertencias) };
     [['rfc', validarRFCPersona, 'rfc'], ['curp', validarCURP, 'curp'], ['nss', validarNSS, 'nss'], ['cp', validarCPFiscal, 'cp_fiscal']].forEach(([clave, validar, campo]) => {
-      const r = validar(v(clave));
+      const r = validar(clave in corregidos ? corregidos[clave] : v(clave));
       if (!r.valido) errores.push({ tipo: 'Formato inválido', msg: r.error });
       persona[campo] = r.valido ? r.valor : null;
     });
     persona.empresa_id = v('empresa') ? impBuscarEnCatalogo(empresas, v('empresa'), 'La empresa', errores) : null;
     // Proyecto opcional: si viene, debe existir; si no, se guarda vacío.
-    persona.proyecto_id = v('proyecto') ? impBuscarEnCatalogo(proyectos, v('proyecto'), 'El proyecto', errores) : null;
+    persona.proyecto_id = v('proyecto') ? impBuscarProyecto(v('proyecto'), errores, advertencias) : null;
     IMP_COLUMNAS.filter(c => c.catalogo).forEach(c => {
       persona[c.campo] = v(c.clave) ? impBuscarEnCatalogo(catalogosData[c.catalogo], v(c.clave), c.titulo, errores) : null;
     });
@@ -7451,9 +7488,13 @@ function impValidar(matriz){
     // ---- Relación laboral ----
     let relacion = null;
     const conRP = !!persona.registro_patronal_id;
+    const cargaInicial = impTipoCargaElegido() !== 'altas_nuevas';
     if (!v('ingreso')) {
-      if (['antig', 'numInt', 'sdi', 'tt', 'ts', 'jo', 'umf'].some(k => v(k)))
-        errores.push({ tipo: 'Campo obligatorio vacío', msg: 'La fila trae datos de relación laboral pero no la Fecha de ingreso.' });
+      const conDatos = ['antig', 'numInt', 'sd', 'sdi', 'tt', 'ts', 'jo', 'umf'].some(k => v(k));
+      if (conDatos && !cargaInicial)
+        errores.push({ tipo: 'Campo obligatorio vacío', msg: 'Altas nuevas: falta la Fecha de ingreso (la necesita el alta ante el IMSS).' });
+      else if (conDatos)
+        advertencias.push('Falta la Fecha de ingreso: la persona se crea, pero su salario, SDI y datos IMSS se capturan cuando registres su ingreso en la ficha. Aparecerá en Personal › «Sin fecha de antigüedad, alta IMSS ni ingreso».');
     } else {
       relacion = { empresa_id: persona.empresa_id, registro_patronal_id: persona.registro_patronal_id, fecha_ingreso: impFecha(v('ingreso')),
         fecha_antiguedad: null, numero_interno: v('numInt') || null, sdi: null, tipo_trabajador: null, tipo_salario: null, jornada: null, umf: null };
@@ -7465,8 +7506,14 @@ function impValidar(matriz){
       }
       if (relacion.numero_interno && relacion.numero_interno.length > 10) errores.push({ tipo: 'Formato inválido', msg: 'El número interno lleva de 1 a 10 caracteres.' });
       if (conRP) {
-        const sdi = v('sdi') ? impImporte(v('sdi')) : null;
-        if (sdi == null) errores.push({ tipo: 'Campo obligatorio vacío', msg: 'Falta el SDI: la relación lleva registro patronal.' });
+        let sdi = v('sdi') ? impImporte(v('sdi')) : null;
+        if (sdi == null && v('sd')) {
+          const sd = impImporte(v('sd'));
+          if (isNaN(sd) || sd <= 0) errores.push({ tipo: 'Formato inválido', msg: `El salario diario «${v('sd')}» debe ser un importe mayor a cero, con hasta 2 decimales.` });
+          else { const fi = impFactorIntegracion(relacion.fecha_antiguedad || relacion.fecha_ingreso); sdi = Math.round(sd * fi.factor * 100) / 100;
+            advertencias.push(`SDI calculado: ${sd.toFixed(2)} × ${fi.factor.toFixed(4)} = ${sdi.toFixed(2)} (prestaciones de ley: 15 días de aguinaldo, ${fi.vac} de vacaciones, 25 % de prima). Si tu empresa da prestaciones superiores, captura el SDI.`); }
+        }
+        if (sdi == null) errores.push({ tipo: 'Campo obligatorio vacío', msg: 'Falta el SDI o el salario diario: la relación lleva registro patronal.' });
         else if (isNaN(sdi) || sdi <= 0) errores.push({ tipo: 'Formato inválido', msg: `El SDI «${v('sdi')}» debe ser un importe mayor a cero, con hasta 2 decimales.` });
         else relacion.sdi = sdi;
         [['tt', 'tipo_trabajador', 'Tipo de trabajador', ['1', '2', '3', '4']], ['ts', 'tipo_salario', 'Tipo de salario', ['0', '1', '2']],
@@ -7476,8 +7523,8 @@ function impValidar(matriz){
           else relacion[campo] = v(k);
         });
         if (v('umf')) { if (/^\d{3}$/.test(v('umf'))) relacion.umf = v('umf'); else errores.push({ tipo: 'Formato inválido', msg: `La UMF «${v('umf')}» lleva 3 dígitos.` }); }
-      } else if (['sdi', 'tt', 'ts', 'jo', 'umf'].some(k => v(k))) {
-        advertencias.push('Sin registro patronal: no se usan SDI, tipo de trabajador, tipo de salario, jornada IMSS ni UMF.');
+      } else if (['sd', 'sdi', 'tt', 'ts', 'jo', 'umf'].some(k => v(k))) {
+        advertencias.push('Sin registro patronal: no se usan salario diario, SDI, tipo de trabajador, tipo de salario, jornada IMSS ni UMF.');
       }
     }
     // ---- Formas de pago (hasta 2) ----
@@ -7486,7 +7533,7 @@ function impValidar(matriz){
       const vals = [v(`fp${n}`), v(`per${n}`), v(`mod${n}`), v(`imp${n}`)];
       if (!vals.some(Boolean)) return;
       if (!vals.every(Boolean)) { errores.push({ tipo: 'Campo obligatorio vacío', msg: `La forma de pago ${n} está incompleta: lleva forma de pago, periodicidad, modalidad e importe.` }); return; }
-      if (!relacion) { errores.push({ tipo: 'Campo obligatorio vacío', msg: `La forma de pago ${n} requiere la Fecha de ingreso (relación laboral).` }); return; }
+      if (!relacion) { if (cargaInicial) advertencias.push(`La forma de pago ${n} no se guarda todavía: necesita la Fecha de ingreso. Agrégala en Compensación cuando registres el ingreso.`); else errores.push({ tipo: 'Campo obligatorio vacío', msg: `La forma de pago ${n} requiere la Fecha de ingreso (relación laboral).` }); return; }
       const nErr = errores.length;
       const clsId = impBuscarEnCatalogo(clasificaciones, vals[0], `La forma de pago ${n}`, errores);
       const perId = impBuscarEnCatalogo(periodicidades, vals[1], `La periodicidad ${n}`, errores);
@@ -7504,7 +7551,7 @@ function impValidar(matriz){
       if (errores.length === nErr) esquemas.push({ clasificacion_id: clsId, periodicidad_id: perId, modalidad: mod, sueldo: importe });
     });
     if (relacion && !esquemas.length && ![1, 2].some(n => v(`fp${n}`))) advertencias.push('Sin forma de pago: no tendrá sueldo en Incidencias. Agrégala después en Compensación.');
-    if (!relacion) advertencias.push('Sin Fecha de ingreso: no se crea relación laboral; no aparecerá en Incidencias ni en IDSE hasta registrar su ingreso.');
+    if (!relacion && !advertencias.some(a => a.startsWith('Falta la Fecha de ingreso'))) advertencias.push('Sin Fecha de ingreso: no se crea relación laboral; no aparecerá en Incidencias ni en IDSE hasta registrar su ingreso.');
 
     // Posible persona existente: mismo RFC, CURP o NSS que alguien ya registrado. No se crea.
     [['rfc', 'RFC'], ['curp', 'CURP'], ['nss', 'NSS']].forEach(([campo, titulo]) => {
@@ -7670,8 +7717,8 @@ async function impAlElegirArchivo(ev){
   if (!archivo || impEnviando) return;
   impToast('');
   let matriz;
-  try { matriz = impLeerCSV(impDecodificar(await archivo.arrayBuffer())); }
-  catch (e) { console.error(e); ev.target.value = ''; impToast('No se pudo leer el archivo. Comprueba que sea un CSV.', 'err'); return; }
+  try { const buf = await archivo.arrayBuffer(); matriz = /\.xlsx?$/i.test(archivo.name) ? await impLeerExcel(buf) : impLeerCSV(impDecodificar(buf)); }
+  catch (e) { console.error(e); ev.target.value = ''; impToast('No se pudo leer el archivo. Comprueba que sea Excel (.xlsx) o CSV.', 'err'); return; }
   const r = impValidar(matriz);
   if (r.errorArchivo) { ev.target.value = ''; impToast(r.errorArchivo, 'err'); return; }
   impEstado = { archivo: archivo.name, tipoCarga: impTipoCargaElegido(), filas: r.filas, simulada: false };
@@ -7769,7 +7816,40 @@ function impDescargarCSV(nombre, lineas){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function impDescargarPlantilla(){ impDescargarCSV('plantilla_importacion_personal.csv', [IMP_COLUMNAS.map(c => c.titulo)]); }
+// Plantilla en Excel: RFC, CURP, NSS, CP, registro patronal y número interno van como TEXTO para que Excel no se coma los ceros.
+const IMP_COLUMNAS_TEXTO = new Set(['rfc', 'curp', 'nss', 'cp', 'registro', 'numInt', 'umf']);
+async function impDescargarPlantilla(){
+  try {
+    const X = await cargarXlsxNOI();
+    const ws = {}; const filasTexto = 500;
+    IMP_COLUMNAS.forEach((c, j) => {
+      ws[X.utils.encode_cell({ r: 0, c: j })] = { t: 's', v: c.titulo };
+      if (IMP_COLUMNAS_TEXTO.has(c.clave)) for (let r = 1; r <= filasTexto; r++) ws[X.utils.encode_cell({ r, c: j })] = { t: 's', v: '', z: '@' };
+    });
+    ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filasTexto, c: IMP_COLUMNAS.length - 1 } });
+    ws['!cols'] = IMP_COLUMNAS.map(c => ({ wch: Math.max(12, c.titulo.length + 2) }));
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Personal');
+    const notas = X.utils.aoa_to_sheet([['Cómo llenar la plantilla'], ['Obligatorios: Nombres, Primer apellido y Empresa. Lo demás puedes dejarlo vacío y completarlo después en BeeHuman.'],
+      ['RFC, CURP, NSS, CP, Registro patronal y Número interno ya están en formato texto: no pierden los ceros.'], ['Fechas: DD/MM/AAAA. Importes: 450.50 (sin comas de miles es mejor).'],
+      ['Salario diario: si no tienes el SDI, BeeHuman lo calcula con prestaciones de ley según la antigüedad.'], ['Proyecto: basta con el número (1, 01) o el nombre (Operación).'],
+      ['Carga inicial: si no tienes la Fecha de ingreso, la persona se crea igual y queda pendiente de completar.']]);
+    notas['!cols'] = [{ wch: 110 }]; X.utils.book_append_sheet(wb, notas, 'Instrucciones');
+    X.writeFile(wb, 'plantilla_importacion_personal.xlsx');
+  } catch (e) { impDescargarCSV('plantilla_importacion_personal.csv', [IMP_COLUMNAS.map(c => c.titulo)]); }
+}
+// Lee .xlsx/.xls con el texto tal como se ve en Excel (fechas DD/MM/AAAA).
+async function impLeerExcel(buf){
+  const X = await cargarXlsxNOI();
+  const wb = X.read(buf, { type: 'array', cellDates: true });
+  const ws = wb.Sheets[wb.SheetNames.find(n => !/instruc/i.test(n)) || wb.SheetNames[0]];
+  const aoa = X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  const dos = n => String(n).padStart(2, '0');
+  return aoa.map(f => f.map(v => {
+    if (v instanceof Date) return `${dos(v.getDate())}/${dos(v.getMonth() + 1)}/${v.getFullYear()}`;
+    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+    return String(v).replace(/\s+/g, ' ').trim();
+  }));
+}
 function impDescargarReporte(){
   if (!impEstado) return;
   const lineas = [['Fila', 'Nombre completo', 'Resultado', 'ID de empleado', 'Detalle', 'Tipo de carga']];

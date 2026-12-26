@@ -8755,14 +8755,15 @@ document.addEventListener('wheel', e => { const el = document.activeElement; if 
 // Se puede guardar sin ellos; lo que falte queda como pendiente y se exigirá al timbrar.
 (function(){
   const st = document.createElement('style');
-  st.textContent = '.punto-timbrar{display:inline-block;width:9px;height:9px;border-radius:50%;background:#F5B400;margin-right:6px;vertical-align:middle}.aviso-timbrar{display:flex;gap:10px;align-items:flex-start;background:#FFF9E8;border:1px solid #F5D77A;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px;color:#4A3B00}';
+  st.textContent = '.punto-timbrar{display:inline-block;width:9px;height:9px;border-radius:50%;background:#F5B400;margin-right:6px;vertical-align:middle}.leyenda-timbrar{font:500 12px Inter,sans-serif;color:#6B5A00;letter-spacing:0;text-transform:none;margin-left:auto;cursor:help}.aviso-timbrar{display:flex;gap:10px;align-items:flex-start;background:#FFF9E8;border:1px solid #F5D77A;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px;color:#4A3B00}';
   document.head.appendChild(st);
   ['f', 'd'].forEach(pre => {
     const ids = ['rfc', 'curp', 'nss', 'cp-fiscal'].map(x => document.getElementById(pre + '-' + x)).filter(Boolean);
     ids.forEach(inp => { const lab = inp.parentElement.querySelector('label'); if (lab && !lab.querySelector('.punto-timbrar')) { lab.innerHTML = '<span class="punto-timbrar" title="Indispensable para timbrar"></span>' + lab.innerHTML.replace(/\s*\(opcional\)/i, ''); } });
-    if (ids[0]) { const fila = ids[0].closest('.grid3, .grid2, .grid4') || ids[0].parentElement; const av = document.createElement('div'); av.className = 'aviso-timbrar';
-      av.innerHTML = '<span class="punto-timbrar" style="margin-top:4px"></span><span>Si tendrá esquema <b>IMSS</b> o <b>tradicional</b>, completa los campos con punto amarillo: los necesitas para timbrar su recibo. Puedes guardar sin ellos y completarlos después.</span>';
-      fila.parentElement.insertBefore(av, fila); }
+    // Leyenda discreta junto al título de la sección (no en medio del formulario).
+    if (ids[0]) { const sec = ids[0].closest('.detail-section, section, .card'); const tit = sec && sec.querySelector('h2, h3');
+      if (tit && !tit.querySelector('.leyenda-timbrar')) { tit.style.display = 'flex'; tit.style.alignItems = 'baseline'; tit.style.flexWrap = 'wrap'; tit.style.gap = '6px 14px';
+        tit.insertAdjacentHTML('beforeend', '<span class="leyenda-timbrar" title="Si tendrá esquema IMSS o tradicional, complétalos: los necesitas para timbrar su recibo. Puedes guardar sin ellos y completarlos después."><span class="punto-timbrar"></span>Indispensable para timbrar (IMSS o tradicional) · puedes guardar sin ellos</span>'); } }
   });
 })();
 // Ejercicio: Configuración de la cuenta (separada de Catálogos).

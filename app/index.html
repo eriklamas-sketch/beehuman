@@ -5953,10 +5953,9 @@ function validarFormRegistroPago(original = null){
     if (identidadSinGuardarDetalle()) {
       return { error: 'Hay cambios sin guardar en RFC, CURP, NSS o código postal fiscal. Guarda primero los cambios del expediente y vuelve a abrirlo.' };
     }
+    // Ejercicio (26-dic, como NOI): lo que falte para timbrar ya no impide guardar; se avisa después de guardar.
     const faltan = requisitosFaltantesRegistroPago(clasificacion, p);
-    if (faltan.length) {
-      return { error: `Para un registro de pago "${clasificacion.nombre}" faltan: ${faltan.join(', ')}.`, faltanReq: REQUISITOS_CLASIFICACION.filter(r => clasificacion[r.bandera] && faltan.includes(r.etiqueta)), clasificacionNombre: clasificacion.nombre };
-    }
+    if (faltan.length) rpPendientesTimbrar = { faltanReq: REQUISITOS_CLASIFICACION.filter(r => clasificacion[r.bandera] && faltan.includes(r.etiqueta)), clasificacionNombre: clasificacion.nombre };
   }
 
   return { payload: {
@@ -5985,13 +5984,15 @@ const REQ_CAMPOS = {
   requiere_nss:       { campo: 'nss',       input: 'd-nss',       validar: v => validarNSS(v), ph: '11 dígitos' },
   requiere_cp_fiscal: { campo: 'cp_fiscal', input: 'd-cp-fiscal', validar: v => validarCPFiscal(v), ph: '5 dígitos' }
 };
+let rpPendientesTimbrar = null;
 function mostrarRequisitosEnLinea(val){
   let caja = document.getElementById('rp-req-en-linea');
-  if (!caja) { caja = document.createElement('div'); caja.id = 'rp-req-en-linea'; caja.className = 'card'; caja.style.cssText = 'margin:14px 0 0;border:1px solid #F5B400;background:#FFF9E8;padding:14px 16px;'; document.getElementById('btn-rp-guardar').parentElement.before(caja); }
-  caja.innerHTML = `<b>Para un registro de pago «${escapeHtml(val.clasificacionNombre)}» faltan estos datos de la persona.</b>
-    <p class="hint" style="margin:4px 0 10px">Captúralos aquí y se guardan en su ficha junto con el registro de pago.</p>
+  const ancla = document.getElementById('d-registros-pago');
+  if (!caja) { caja = document.createElement('div'); caja.id = 'rp-req-en-linea'; caja.className = 'card'; caja.style.cssText = 'margin:14px 0;border:1px solid #F5B400;background:#FFF9E8;padding:14px 16px;'; ancla.after(caja); }
+  caja.innerHTML = `<b><span class="punto-timbrar"></span>Registro guardado. Para poder timbrar su recibo «${escapeHtml(val.clasificacionNombre)}» faltan estos datos:</b>
+    <p class="hint" style="margin:4px 0 10px">Puedes capturarlos ahora o después en Datos personales. Mientras falten, aparece en Personal › «Falta un dato que exige su clasificación».</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">${val.faltanReq.map(r => `<div><label>${escapeHtml(r.etiqueta)}</label><input type="text" data-req="${r.bandera}" placeholder="${escapeHtml(REQ_CAMPOS[r.bandera].ph)}" value="${escapeHtml(document.getElementById(REQ_CAMPOS[r.bandera].input).value || '')}"></div>`).join('')}</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="primary" style="margin:0" id="rp-req-guardar">Guardar datos y el registro de pago</button></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="primary" style="margin:0" id="rp-req-guardar">Guardar estos datos</button><button type="button" class="secundario" style="margin:0" id="rp-req-despues">Después</button></div>
     <div class="hint" id="rp-req-msg" style="color:var(--danger);margin-top:8px"></div>`;
   caja.querySelector('input').focus();
   document.getElementById('rp-req-guardar').onclick = async () => {
@@ -6000,19 +6001,20 @@ function mostrarRequisitosEnLinea(val){
     if (errs.length) { document.getElementById('rp-req-msg').textContent = errs.join(' '); return; }
     const b = document.getElementById('rp-req-guardar'); b.disabled = true; b.textContent = 'Guardando…';
     const { error } = await sb.from('personal').update(cambios).eq('id', detalleActual.id);
-    if (error) { b.disabled = false; b.textContent = 'Guardar datos y el registro de pago'; document.getElementById('rp-req-msg').textContent = 'No se pudieron guardar los datos: ' + traducirErrorSupabase(error); return; }
+    if (error) { b.disabled = false; b.textContent = 'Guardar estos datos'; document.getElementById('rp-req-msg').textContent = 'No se pudieron guardar los datos: ' + traducirErrorSupabase(error); return; }
     Object.assign(detalleActual, cambios); const enLista = personal.find(x => x.id === detalleActual.id); if (enLista) Object.assign(enLista, cambios);
     Object.entries(REQ_CAMPOS).forEach(([, d]) => { if (d.campo in cambios) document.getElementById(d.input).value = cambios[d.campo]; });
-    caja.remove(); guardarRegistroPago();
+    caja.remove(); mostrarToastRegistrosPago('Datos guardados en la ficha.', 'ok');
   };
+  document.getElementById('rp-req-despues').onclick = () => caja.remove();
 }
 async function guardarRegistroPago(){
   if (!detalleActual || rpEnviando || (!rpAltaId && !rpEdicionId)) return;
   if (rpEdicionId) return guardarEdicionRegistroPago();
   const personaId = detalleActual.id;
   const altaId = rpAltaId;
+  rpPendientesTimbrar = null;
   const validacion = validarFormRegistroPago();
-  if (validacion.faltanReq) { mostrarRequisitosEnLinea(validacion); return; }
   if (validacion.error) { mostrarToastRegistrosPago(validacion.error, 'err'); return; }
   const cajaReq = document.getElementById('rp-req-en-linea'); if (cajaReq) cajaReq.remove();
 
@@ -6044,6 +6046,7 @@ async function guardarRegistroPago(){
     await cargarRegistrosPagoDetalle(personaId);
     // El SBC no cambia con el sueldo: solo se avisa que el 07 es una operación aparte.
     if (!yaGuardado && window.BH_laboral && BH_laboral.trasCambioSueldo) BH_laboral.trasCambioSueldo(altaId, { alta: true }); // el 07 se ofrece solo para la relación de ESTE esquema
+    if (rpPendientesTimbrar) mostrarRequisitosEnLinea(rpPendientesTimbrar);
     return;
   }
 
@@ -6164,8 +6167,8 @@ async function guardarEdicionRegistroPago(){
   const registroId = rpEdicionId;
   const original = detalleRegistrosPago.find(r => r.id === registroId);
   if (!original || !rpFormInicial) { reiniciarFormRegistroPago(); return; }
+  rpPendientesTimbrar = null;
   const validacion = validarFormRegistroPago(original);
-  if (validacion.faltanReq) { mostrarRequisitosEnLinea(validacion); return; }
   if (validacion.error) { mostrarToastRegistrosPago(validacion.error, 'err'); return; }
   // Solo se envía lo que el usuario cambió respecto a lo que se le mostró:
   // así no se reescriben valores que no tocó (p. ej. notas con saltos de línea).
@@ -6207,9 +6210,9 @@ async function reactivarRegistroPago(id){
       mostrarToastRegistrosPago('Hay cambios sin guardar en RFC, CURP, NSS o código postal fiscal. Guarda primero los cambios del expediente y vuelve a abrirlo.', 'err');
       return;
     }
-    const faltan = requisitosFaltantesRegistroPago(clasificacion, detalleActual);
+    const faltan = [];  // Ejercicio (26-dic): lo que falta para timbrar ya no impide reactivar (como NOI).
     if (faltan.length) {
-      mostrarToastRegistrosPago(`Para reactivar un registro de pago "${clasificacion.nombre}", el expediente debe tener completos y con formato válido: ${faltan.join(', ')}. Captúralos en la sección Identidad, guarda y vuelve a intentarlo.`, 'err');
+      mostrarToastRegistrosPago('', 'err');
       return;
     }
   }
@@ -7586,7 +7589,7 @@ function impValidar(matriz){
         if (cls.requiere_nss && !conRP) errores.push({ tipo: 'Dato ambiguo', msg: `La forma de pago ${n} («${cls.nombre}») es de nómina IMSS: la fila necesita registro patronal.` });
         const faltan = [['requiere_rfc', 'rfc', 'RFC'], ['requiere_curp', 'curp', 'CURP'], ['requiere_nss', 'nss', 'NSS'], ['requiere_cp_fiscal', 'cp_fiscal', 'CP fiscal']]
           .filter(([req, campo]) => cls[req] && !persona[campo]).map(x => x[2]);
-        if (faltan.length) errores.push({ tipo: 'Campo obligatorio vacío', msg: `La forma de pago ${n} («${cls.nombre}») requiere ${faltan.join(', ')} completos y válidos.` });
+        if (faltan.length) advertencias.push(`Para timbrar la forma de pago ${n} («${cls.nombre}») faltan: ${faltan.join(', ')}. Se guarda igual; complétalos después.`);
       }
       if (errores.length === nErr) esquemas.push({ clasificacion_id: clsId, periodicidad_id: perId, modalidad: mod, sueldo: importe });
     });
@@ -8747,6 +8750,20 @@ document.addEventListener('wheel', e => { const el = document.activeElement; if 
     + '.checks:has(input[name$="coordinador-modo"])>label input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}'
     + '.checks:has(input[name$="coordinador-modo"])>label:has(input:checked){background:#16264A!important;color:#fff!important;font-weight:600}';
   document.head.appendChild(st);
+})();
+// Ejercicio (26-dic, como NOI): RFC, CURP, NSS y CP fiscal llevan punto amarillo = indispensables para timbrar.
+// Se puede guardar sin ellos; lo que falte queda como pendiente y se exigirá al timbrar.
+(function(){
+  const st = document.createElement('style');
+  st.textContent = '.punto-timbrar{display:inline-block;width:9px;height:9px;border-radius:50%;background:#F5B400;margin-right:6px;vertical-align:middle}.aviso-timbrar{display:flex;gap:10px;align-items:flex-start;background:#FFF9E8;border:1px solid #F5D77A;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px;color:#4A3B00}';
+  document.head.appendChild(st);
+  ['f', 'd'].forEach(pre => {
+    const ids = ['rfc', 'curp', 'nss', 'cp-fiscal'].map(x => document.getElementById(pre + '-' + x)).filter(Boolean);
+    ids.forEach(inp => { const lab = inp.parentElement.querySelector('label'); if (lab && !lab.querySelector('.punto-timbrar')) { lab.innerHTML = '<span class="punto-timbrar" title="Indispensable para timbrar"></span>' + lab.innerHTML.replace(/\s*\(opcional\)/i, ''); } });
+    if (ids[0]) { const fila = ids[0].closest('.grid3, .grid2, .grid4') || ids[0].parentElement; const av = document.createElement('div'); av.className = 'aviso-timbrar';
+      av.innerHTML = '<span class="punto-timbrar" style="margin-top:4px"></span><span>Si tendrá esquema <b>IMSS</b> o <b>tradicional</b>, completa los campos con punto amarillo: los necesitas para timbrar su recibo. Puedes guardar sin ellos y completarlos después.</span>';
+      fila.parentElement.insertBefore(av, fila); }
+  });
 })();
 // Ejercicio: Configuración de la cuenta (separada de Catálogos).
 (function(){

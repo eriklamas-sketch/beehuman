@@ -5955,7 +5955,7 @@ function validarFormRegistroPago(original = null){
     }
     const faltan = requisitosFaltantesRegistroPago(clasificacion, p);
     if (faltan.length) {
-      return { error: `Para un registro de pago "${clasificacion.nombre}", el expediente debe tener completos y con formato válido: ${faltan.join(', ')}. Captúralos en la sección Identidad, guarda y vuelve a intentarlo.` };
+      return { error: `Para un registro de pago "${clasificacion.nombre}" faltan: ${faltan.join(', ')}.`, faltanReq: REQUISITOS_CLASIFICACION.filter(r => clasificacion[r.bandera] && faltan.includes(r.etiqueta)), clasificacionNombre: clasificacion.nombre };
     }
   }
 
@@ -5977,13 +5977,44 @@ function esErrorDeRedRegistroPago(error){
   return !error.code && /failed to fetch|networkerror|load failed/i.test(error.message || '');
 }
 
+// Ejercicio (26-dic): si a la persona le falta un dato que exige la clasificación (p. ej. CP fiscal para IMSS),
+// se captura aquí mismo en lugar de mandar a Identidad y perder el hilo. La regla de la base no cambia.
+const REQ_CAMPOS = {
+  requiere_rfc:       { campo: 'rfc',       input: 'd-rfc',       validar: v => validarRFCPersona(v), ph: 'Ej. GOGA900101AB1' },
+  requiere_curp:      { campo: 'curp',      input: 'd-curp',      validar: v => validarCURP(v), ph: '18 caracteres' },
+  requiere_nss:       { campo: 'nss',       input: 'd-nss',       validar: v => validarNSS(v), ph: '11 dígitos' },
+  requiere_cp_fiscal: { campo: 'cp_fiscal', input: 'd-cp-fiscal', validar: v => validarCPFiscal(v), ph: '5 dígitos' }
+};
+function mostrarRequisitosEnLinea(val){
+  let caja = document.getElementById('rp-req-en-linea');
+  if (!caja) { caja = document.createElement('div'); caja.id = 'rp-req-en-linea'; caja.className = 'card'; caja.style.cssText = 'margin:14px 0 0;border:1px solid #F5B400;background:#FFF9E8;padding:14px 16px;'; document.getElementById('btn-rp-guardar').parentElement.before(caja); }
+  caja.innerHTML = `<b>Para un registro de pago «${escapeHtml(val.clasificacionNombre)}» faltan estos datos de la persona.</b>
+    <p class="hint" style="margin:4px 0 10px">Captúralos aquí y se guardan en su ficha junto con el registro de pago.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">${val.faltanReq.map(r => `<div><label>${escapeHtml(r.etiqueta)}</label><input type="text" data-req="${r.bandera}" placeholder="${escapeHtml(REQ_CAMPOS[r.bandera].ph)}" value="${escapeHtml(document.getElementById(REQ_CAMPOS[r.bandera].input).value || '')}"></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="primary" style="margin:0" id="rp-req-guardar">Guardar datos y el registro de pago</button></div>
+    <div class="hint" id="rp-req-msg" style="color:var(--danger);margin-top:8px"></div>`;
+  caja.querySelector('input').focus();
+  document.getElementById('rp-req-guardar').onclick = async () => {
+    const cambios = {}; const errs = [];
+    caja.querySelectorAll('[data-req]').forEach(inp => { const d = REQ_CAMPOS[inp.dataset.req]; const r = d.validar(inp.value); if (!r.valido || !r.valor) errs.push(r.error || ('Falta ' + inp.previousElementSibling.textContent)); else cambios[d.campo] = r.valor; });
+    if (errs.length) { document.getElementById('rp-req-msg').textContent = errs.join(' '); return; }
+    const b = document.getElementById('rp-req-guardar'); b.disabled = true; b.textContent = 'Guardando…';
+    const { error } = await sb.from('personal').update(cambios).eq('id', detalleActual.id);
+    if (error) { b.disabled = false; b.textContent = 'Guardar datos y el registro de pago'; document.getElementById('rp-req-msg').textContent = 'No se pudieron guardar los datos: ' + traducirErrorSupabase(error); return; }
+    Object.assign(detalleActual, cambios); const enLista = personal.find(x => x.id === detalleActual.id); if (enLista) Object.assign(enLista, cambios);
+    Object.entries(REQ_CAMPOS).forEach(([, d]) => { if (d.campo in cambios) document.getElementById(d.input).value = cambios[d.campo]; });
+    caja.remove(); guardarRegistroPago();
+  };
+}
 async function guardarRegistroPago(){
   if (!detalleActual || rpEnviando || (!rpAltaId && !rpEdicionId)) return;
   if (rpEdicionId) return guardarEdicionRegistroPago();
   const personaId = detalleActual.id;
   const altaId = rpAltaId;
   const validacion = validarFormRegistroPago();
+  if (validacion.faltanReq) { mostrarRequisitosEnLinea(validacion); return; }
   if (validacion.error) { mostrarToastRegistrosPago(validacion.error, 'err'); return; }
+  const cajaReq = document.getElementById('rp-req-en-linea'); if (cajaReq) cajaReq.remove();
 
   const btn = document.getElementById('btn-rp-guardar');
   rpEnviando = true;
@@ -6134,6 +6165,7 @@ async function guardarEdicionRegistroPago(){
   const original = detalleRegistrosPago.find(r => r.id === registroId);
   if (!original || !rpFormInicial) { reiniciarFormRegistroPago(); return; }
   const validacion = validarFormRegistroPago(original);
+  if (validacion.faltanReq) { mostrarRequisitosEnLinea(validacion); return; }
   if (validacion.error) { mostrarToastRegistrosPago(validacion.error, 'err'); return; }
   // Solo se envía lo que el usuario cambió respecto a lo que se le mostró:
   // así no se reescriben valores que no tocó (p. ej. notas con saltos de línea).

@@ -5779,7 +5779,14 @@ function llenarFormRegistroPago(original){
   document.getElementById('rp-modalidad').value = texto(r.modalidad_sueldo);
   document.getElementById('rp-sueldo').value = texto(r.sueldo);
   document.getElementById('rp-dias').value = texto(r.dias_periodo);
-  document.getElementById('rp-fecha-inicio').value = original ? texto(r.fecha_inicio) : fechaLocalHoy();
+  // Ejercicio (26-dic): en un alta, la fecha de inicio propone la antigüedad (o el alta IMSS) de la persona, no la de hoy.
+  const pDet = detalleActual ? (personal.find(x => x.id === (detalleActual.id || detalleActual)) || detalleActual) : null;
+  const fechaPropuesta = pDet ? (texto(pDet.fecha_antiguedad).slice(0, 10) || texto(pDet.fecha_alta_imss).slice(0, 10)) : '';
+  document.getElementById('rp-fecha-inicio').value = original ? texto(r.fecha_inicio) : (fechaPropuesta || fechaLocalHoy());
+  let hintFi = document.getElementById('rp-fecha-inicio-hint');
+  if (!hintFi) { hintFi = document.createElement('div'); hintFi.id = 'rp-fecha-inicio-hint'; hintFi.className = 'rp-sub'; document.getElementById('rp-fecha-inicio').after(hintFi); }
+  hintFi.textContent = original ? '' : (fechaPropuesta ? `Propuesta: su ${pDet.fecha_antiguedad ? 'fecha de antigüedad' : 'alta IMSS'}. Cámbiala si el esquema empezó después.` : 'Sin fecha de antigüedad registrada: se propone hoy.');
+  if (!original && pDet && pDet.empresa_id && !r.empresa_id) { r.empresa_id = pDet.empresa_id; document.getElementById('rp-empresa').value = texto(r.empresa_id); }
   document.getElementById('rp-fecha-fin').value = texto(r.fecha_fin);
   document.getElementById('rp-notas').value = texto(r.notas);
   fillSelectRegistroPatronal(document.getElementById('rp-registro-patronal'), r.empresa_id || null, r.registro_patronal_id || null);

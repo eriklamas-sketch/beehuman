@@ -772,6 +772,15 @@
     // Lo que ya existe no se vuelve a crear (reimportación sin cambios = 0 cambios).
     const idDe = (r) => (info.get(r) || {}).id;
     plan.pendientes = plan.pendientes.filter((p) => { const id = idDe(p.nodo_ref); return !(id && I.pend.has(id + '|' + normEnc(p.texto) + '|' + p.rol)); });
+    // Decisión de Erik (28-dic): la estructura describe la ORGANIZACIÓN. Las personas sin ficha no se cargan como pendientes;
+    // se colocan en su nivel cuando se carga su ficha (columna «Nivel de estructura» de la importación de personal).
+    // Solo se ligan las personas que YA tienen ficha. opciones.crearPendientes = true conserva el comportamiento anterior.
+    if (opciones.crearPendientes === false) {
+      plan.resumen.sin_ficha_no_cargadas = plan.pendientes.map((p) => ({ texto: p.texto, rol: p.rol }));
+      plan.resumen.traza.forEach((t) => { if (/pendiente de vincular/.test(t['Qué se crea'] || '')) t['Qué se crea'] = 'Persona sin ficha: no se carga (se coloca al cargar su ficha)'; });
+      if (plan.resumen.conciliacion && plan.resumen.conciliacion.por_tipo) { const pt = plan.resumen.conciliacion.por_tipo; let n = 0; ['Trabajador pendiente de vincular', 'Responsable pendiente de vincular'].forEach((k) => { n += pt[k] || 0; delete pt[k]; }); if (n) pt['Persona sin ficha (no se carga)'] = n; }
+      plan.pendientes = [];
+    }
     plan.responsables = plan.responsables.filter((r) => { const id = idDe(r.nodo_ref); const ex = id && I.resp.get(id); return !(ex && ex.personal_id && ex.personal_id === r.personal_id); });
     plan.asignaciones = plan.asignaciones.filter((a) => { const id = idDe(a.nodo_ref); return !(id && I.asig.has(a.personal_id + '|' + id)); });
     const yaAlias = (r, t) => { const id = idDe(r); return id && (I.alias.get(id) || new Set()).has(normEnc(t)); };
@@ -804,6 +813,8 @@
   // Explicación en lenguaje llano de lo detectado y del resultado (paso 1 de la simulación y hoja «Resumen» del Excel).
   function explicar(A, plan) {
     const R = resumenPlan(plan); const out = [];
+    const sf = (plan.resumen && plan.resumen.sin_ficha_no_cargadas) || [];
+    if (sf.length) out.push(`Personas: ${sf.length} nombre(s) del archivo no tienen ficha en BeeHuman y no se cargan; se colocarán en su nivel cuando cargues su ficha.`);
     const usadas = (A.hojas || []).filter((h) => h.usada), otras = (A.hojas || []).filter((h) => !h.usada);
     if (A.hojas && A.hojas.length) out.push(`Hojas: usamos ${usadas.map((h) => `«${h.nombre}» (${h.tipo})`).join(', ') || 'ninguna'}${otras.length ? `; no usamos ${otras.map((h) => `«${h.nombre}» (${h.tipo})`).join(', ')}` : ''}.`);
     Object.entries(A.mapeoAplicado || {}).forEach(([hoja, m]) => out.push(`Columnas reconocidas en «${hoja}»: ${Object.entries(m).map(([c, e]) => `${ETQ_CAMPO[c] || c} ← «${e}»`).join(', ')}.`));

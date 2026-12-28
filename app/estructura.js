@@ -394,7 +394,7 @@
     const X = imp.X;
     const hojas = imp.libro.SheetNames.map((n) => ({ nombre: n, aoa: X.utils.sheet_to_json(imp.libro.Sheets[n], { header: 1, defval: '', raw: true }).map((r) => r.map((v) => v instanceof Date ? v.toISOString().slice(0, 10) : v)) }));
     imp.A = NUC.analizarLibro(hojas, ctx(), imp.archivo, { usar: imp.usar, mapeo: imp.mapeo });
-    imp.opc = imp.opc || { cerrarPrincipal: false, reemplazarResponsables: false };
+    imp.opc = imp.opc || { cerrarPrincipal: false, reemplazarResponsables: false, crearPendientes: false };
     msg('imp-msg', 'Revisión lista. Nada se ha guardado todavía.', 'info');
     pintarSimulacion();
   }

@@ -7291,6 +7291,7 @@ const IMP_COLUMNAS = [
   { clave: 'apellido2', titulo: 'Segundo apellido' },
   { clave: 'empresa', titulo: 'Empresa', obligatoria: true },
   { clave: 'proyecto', titulo: 'Proyecto' },
+  { clave: 'nivel', titulo: 'Nivel de estructura' },
   { clave: 'rfc', titulo: 'RFC' },
   { clave: 'curp', titulo: 'CURP' },
   { clave: 'nss', titulo: 'NSS' },
@@ -7424,6 +7425,19 @@ function impBuscarProyecto(valor, errores, advertencias){
   else errores.push({ tipo: 'Catálogo inexistente', msg: `El proyecto «${valor}» no existe. Proyectos: ${activos.map(x => x.nombre).join(', ')}.` });
   return null;
 }
+// Ejercicio (28-dic): «Nivel de estructura» coloca a la persona en su nivel (asignación principal) al importarla.
+// Acepta la clave («1.2»), clave y nombre («1.2 CDMX») o el nombre si es único (dentro del proyecto, si viene).
+let impNodos = [];
+function impBuscarNivel(valor, proyectoId, advertencias){
+  const k = impClave(valor), cla = String(valor).trim().match(/^(\d+(?:\.\d+)*)/), nom = impClave(String(valor).replace(/^\d+(?:\.\d+)*\s*/, ''));
+  const canon = c => String(c || '').split('.').map(x => String(Number(x))).join('.');
+  let c = cla ? impNodos.filter(n => canon(n.clave) === canon(cla[1])) : [];
+  if (c.length > 1 && proyectoId) c = c.filter(n => n.proyecto_id === proyectoId);
+  if (!c.length && nom) { c = impNodos.filter(n => impClave(n.nombre) === nom || impClave(n.clave + ' ' + n.nombre) === k); if (c.length > 1 && proyectoId) c = c.filter(n => n.proyecto_id === proyectoId); }
+  if (c.length === 1) return c[0];
+  advertencias.push(c.length ? `El nivel «${valor}» puede ser varios; la persona se crea sin nivel (asígnalo en su ficha).` : `El nivel «${valor}» no existe en la estructura; la persona se crea sin nivel (asígnalo en su ficha).`);
+  return null;
+}
 // Excel convierte NSS y CP en números y se come los ceros de la izquierda: se completan y se avisa.
 function impCompletarCeros(valor, largo, minimo, titulo, advertencias){
   const t = String(valor || '').trim().replace(/\.0+$/, '');
@@ -7482,6 +7496,8 @@ function impValidar(matriz){
     persona.empresa_id = v('empresa') ? impBuscarEnCatalogo(empresas, v('empresa'), 'La empresa', errores) : null;
     // Proyecto opcional: si viene, debe existir; si no, se guarda vacío.
     persona.proyecto_id = v('proyecto') ? impBuscarProyecto(v('proyecto'), errores, advertencias) : null;
+    const nodoImp = v('nivel') ? impBuscarNivel(v('nivel'), persona.proyecto_id, advertencias) : null;
+    if (nodoImp) { if (!persona.proyecto_id) persona.proyecto_id = nodoImp.proyecto_id; else if (nodoImp.proyecto_id !== persona.proyecto_id) advertencias.push(`El nivel «${v('nivel')}» es de otro proyecto que el indicado; se usa el nivel y su proyecto.`), persona.proyecto_id = nodoImp.proyecto_id; }
     IMP_COLUMNAS.filter(c => c.catalogo).forEach(c => {
       persona[c.campo] = v(c.clave) ? impBuscarEnCatalogo(catalogosData[c.catalogo], v(c.clave), c.titulo, errores) : null;
     });
@@ -7607,7 +7623,7 @@ function impValidar(matriz){
     if (persona.nombre_completo && nombresExistentes.has(impClave(persona.nombre_completo)))
       advertencias.push('Ya hay una persona registrada con el mismo nombre completo.');
     const payload = { id: crypto.randomUUID(), linea: f.linea, coordinador_ref: coordinadorRef, persona, relacion, esquemas };
-    return { linea: f.linea, payload, coordEnArchivo, errores, advertencias, estado: null, detalle: '', empleadoId: '' };
+    return { linea: f.linea, payload, coordEnArchivo, errores, advertencias, estado: null, detalle: '', empleadoId: '', nodoId: nodoImp ? nodoImp.id : null };
   });
 
   // Duplicados dentro del propio archivo: todas las filas involucradas quedan con error.
@@ -7702,6 +7718,7 @@ function impConteos(filas){
     esquemas: filas.reduce((s, f) => s + f.payload.esquemas.length, 0),
     altas08: impEstado.tipoCarga === 'altas_nuevas' ? filas.filter(f => f.payload.relacion && f.payload.relacion.registro_patronal_id).length : 0,
     coordinadores: filas.filter(f => f.payload.coordinador_ref).length,
+    niveles: filas.filter(f => f.nodoId).length,
     tipo: t
   };
 }
@@ -7735,7 +7752,7 @@ function impRenderVistaPrevia(){
     ${impBannerTipo()}
     <p class="hint">Todavía no se ha guardado nada. El archivo ya se validó en BeeHuman: lo que ves es lo que se creará.</p>
     <div class="summary-grid">${impStat(filas.length, 'Filas en el archivo')}${impStat(validas.length, 'Personas nuevas que se crearán')}${impStat(conError, 'Filas con error (no se importan)')}${impStat(conAdv, 'Se importan con advertencia')}</div>
-    <div class="summary-grid" id="imp-resumen-alta" style="margin-top:10px;">${impStat(c.relaciones, 'Relaciones laborales')}${impStat(c.esquemas, 'Formas de pago')}${impStat(c.altas08, 'Altas IMSS (08) pendientes')}${impStat(c.coordinadores, 'Asignaciones de coordinador')}</div>
+    <div class="summary-grid" id="imp-resumen-alta" style="margin-top:10px;">${impStat(c.relaciones, 'Relaciones laborales')}${impStat(c.esquemas, 'Formas de pago')}${impStat(c.altas08, 'Altas IMSS (08) pendientes')}${impStat(c.coordinadores, 'Asignaciones de coordinador')}${impStat(c.niveles, 'Colocadas en su nivel de estructura')}</div>
     <p class="hint" style="margin-top:12px;">Se crearán ${validas.length.toLocaleString('es-MX')} personas en Personal con estatus Activo. Cada fila se guarda completa (persona, relación y formas de pago) o no se guarda. No se modifica ninguna persona existente ni ningún catálogo.</p>
     ${impTablaDetalle(problemas, false)}
     <div class="imp-acciones">
@@ -7763,6 +7780,8 @@ async function impAlElegirArchivo(ev){
   let matriz;
   try { const buf = await archivo.arrayBuffer(); matriz = /\.xlsx?$/i.test(archivo.name) ? await impLeerExcel(buf) : impLeerCSV(impDecodificar(buf)); }
   catch (e) { console.error(e); ev.target.value = ''; impToast('No se pudo leer el archivo. Comprueba que sea Excel (.xlsx) o CSV.', 'err'); return; }
+  // Ejercicio (28-dic): niveles de la estructura para colocar a cada persona en su nivel al importarla.
+  try { const { data } = await sb.from('estructura_nodos').select('id, clave, nombre, proyecto_id, activo'); impNodos = (data || []).filter(n => n.activo !== false); } catch (e) { impNodos = []; }
   const r = impValidar(matriz);
   if (r.errorArchivo) { ev.target.value = ''; impToast(r.errorArchivo, 'err'); return; }
   impEstado = { archivo: archivo.name, tipoCarga: impTipoCargaElegido(), filas: r.filas, simulada: false };
@@ -7826,6 +7845,14 @@ async function impImportar(){
       else { f.estado = 'Sin confirmar'; f.detalle = 'Se perdió la conexión y no se pudo comprobar si se guardó. Revisa en Personal antes de volver a importarla.'; }
     });
   }
+  // Ejercicio (28-dic): coloca a las personas creadas en su nivel de la estructura (asignación principal).
+  const conNivel = impEstado.filas.filter(f => f.estado === 'Creada' && f.nodoId && !f.detalle.startsWith('Ya estaba'));
+  if (conNivel.length) {
+    const filasAsig = conNivel.map(f => ({ personal_id: f.payload.id, nodo_id: f.nodoId, tipo: 'principal', desde: (f.payload.relacion && f.payload.relacion.fecha_ingreso) || fechaLocalHoy(), motivo: 'Importación de personal' }));
+    const { error } = await sb.from('personal_asignaciones').insert(filasAsig);
+    impEstado.asignadasNivel = error ? 0 : conNivel.length;
+    if (error) conNivel.forEach(f => { f.advertencias.push('No se pudo colocar en su nivel: ' + traducirErrorSupabase(error) + '. Asígnalo en su ficha.'); });
+  }
   impEnviando = false;
   impRenderResultado();
   if (impEstado.filas.some(f => f.estado === 'Creada')) await cargarPersonal();
@@ -7842,7 +7869,7 @@ function impRenderResultado(){
     <h3 style="margin:18px 0 10px;">Resultado de la importación de «${escapeHtml(impEstado.archivo)}»</h3>
     ${impBannerTipo()}
     <div class="summary-grid">${impStat(creadas, 'Personas creadas')}${impStat(rechazadas, 'Rechazadas en la validación')}${impStat(fallidas, 'No se pudieron guardar')}${impStat(advertencias, 'Creadas con advertencia')}${pendientes ? impStat(pendientes, 'Pendientes por pérdida de conexión') : ''}</div>
-    <div class="summary-grid" id="imp-resumen-resultado" style="margin-top:10px;">${impStat(res.filter(x => x.relacion).length, 'Relaciones laborales')}${impStat(res.reduce((s, x) => s + (x.esquemas || 0), 0), 'Formas de pago')}${impStat(res.filter(x => x.movimiento_08).length, 'Altas IMSS (08) pendientes')}${impStat(res.filter(x => x.coordinador).length, 'Asignaciones de coordinador')}</div>
+    <div class="summary-grid" id="imp-resumen-resultado" style="margin-top:10px;">${impStat(res.filter(x => x.relacion).length, 'Relaciones laborales')}${impStat(res.reduce((s, x) => s + (x.esquemas || 0), 0), 'Formas de pago')}${impStat(res.filter(x => x.movimiento_08).length, 'Altas IMSS (08) pendientes')}${impStat(res.filter(x => x.coordinador).length, 'Asignaciones de coordinador')}${impStat(impEstado.asignadasNivel || 0, 'Colocadas en su nivel de estructura')}</div>
     ${pendientes ? '<p class="hint imp-err" style="margin-top:12px;">Se perdió la conexión antes de terminar. Descarga el reporte: indica qué personas quedaron creadas y cuáles no. Al volver a importar el archivo, las ya creadas se detectan como existentes y no se duplican.</p>' : ''}
     ${impTablaDetalle(filas.filter(f => f.estado !== 'Creada'), true)}
     <div class="imp-acciones">

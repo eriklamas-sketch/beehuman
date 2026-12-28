@@ -7438,6 +7438,18 @@ function impBuscarNivel(valor, proyectoId, advertencias){
   advertencias.push(c.length ? `El nivel «${valor}» puede ser varios; la persona se crea sin nivel (asígnalo en su ficha).` : `El nivel «${valor}» no existe en la estructura; la persona se crea sin nivel (asígnalo en su ficha).`);
   return null;
 }
+// Catálogos IMSS con nombre (la plantilla los ofrece como lista «código - nombre»).
+const IMP_IMSS_OPC = {
+  tt: [['1', 'Permanente'], ['2', 'Eventual'], ['3', 'Eventual de la construcción'], ['4', 'Eventual del campo']],
+  ts: [['0', 'Fijo'], ['1', 'Variable'], ['2', 'Mixto']],
+  jo: [['0', 'Semana completa'], ['1', '1 día'], ['2', '2 días'], ['3', '3 días'], ['4', '4 días'], ['5', '5 días'], ['6', 'Jornada reducida']]
+};
+function impCodigoImss(k, valor){
+  const t = String(valor || '').trim(); if (!t) return null;
+  const m = t.match(/^(\d)\b/); if (m) return m[1];
+  const n = impClave(t); const o = IMP_IMSS_OPC[k].find(x => impClave(x[1]) === n) || IMP_IMSS_OPC[k].find(x => impClave(x[1]).startsWith(n));
+  return o ? o[0] : null;
+}
 // Excel convierte NSS y CP en números y se come los ceros de la izquierda: se completan y se avisa.
 function impCompletarCeros(valor, largo, minimo, titulo, advertencias){
   const t = String(valor || '').trim().replace(/\.0+$/, '');
@@ -7578,9 +7590,11 @@ function impValidar(matriz){
         else relacion.sdi = sdi;
         [['tt', 'tipo_trabajador', 'Tipo de trabajador', ['1', '2', '3', '4']], ['ts', 'tipo_salario', 'Tipo de salario', ['0', '1', '2']],
          ['jo', 'jornada', 'Jornada IMSS', ['0', '1', '2', '3', '4', '5', '6']]].forEach(([k, campo, titulo, lista]) => {
-          if (!v(k)) errores.push({ tipo: 'Campo obligatorio vacío', msg: `Falta ${titulo}: la relación lleva registro patronal.` });
-          else if (!lista.includes(v(k))) errores.push({ tipo: 'Formato inválido', msg: `${titulo} «${v(k)}» no es válido. Valores permitidos: ${lista.join(', ')}.` });
-          else relacion[campo] = v(k);
+          // Ejercicio (28-dic): acepta «1 - Permanente», «Permanente» o «1»; vacío = el valor más común, con aviso.
+          const cod = impCodigoImss(k, v(k));
+          if (!v(k)) { relacion[campo] = IMP_IMSS_OPC[k][0][0]; advertencias.push(`${titulo} vacío: se usó «${IMP_IMSS_OPC[k][0].join(' - ')}». Cámbialo en Relación laboral si no aplica.`); }
+          else if (cod == null || !lista.includes(cod)) errores.push({ tipo: 'Formato inválido', msg: `${titulo} «${v(k)}» no es válido. Opciones: ${IMP_IMSS_OPC[k].map(o => o.join(' - ')).join(', ')}.` });
+          else relacion[campo] = cod;
         });
         if (v('umf')) { if (/^\d{3}$/.test(v('umf'))) relacion.umf = v('umf'); else errores.push({ tipo: 'Formato inválido', msg: `La UMF «${v('umf')}» lleva 3 dígitos.` }); }
       } else if (['sd', 'sdi', 'tt', 'ts', 'jo', 'umf'].some(k => v(k))) {
@@ -7897,7 +7911,71 @@ function impDescargarCSV(nombre, lineas){
 }
 // Plantilla en Excel: RFC, CURP, NSS, CP, registro patronal y número interno van como TEXTO para que Excel no se coma los ceros.
 const IMP_COLUMNAS_TEXTO = new Set(['rfc', 'curp', 'nss', 'cp', 'registro', 'numInt', 'umf']);
+// Ejercicio (28-dic): la plantilla trae los catálogos DE ESTE CLIENTE como listas desplegables (hoja oculta «Listas»).
+// Abierta al recibir (si escriben otro valor Excel solo avisa y el importador tolerante lo intenta), pero acotada.
+const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const EXCELJS_SRI = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
+let excelJsPromesa = null;
+function cargarExcelJS(){
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  if (!excelJsPromesa) excelJsPromesa = new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = EXCELJS_URL; sc.integrity = EXCELJS_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = () => window.ExcelJS ? ok(window.ExcelJS) : mal(new Error('ExcelJS no cargó')); sc.onerror = () => { excelJsPromesa = null; mal(new Error('ExcelJS no cargó')); }; document.head.appendChild(sc); });
+  return excelJsPromesa;
+}
 async function impDescargarPlantilla(){
+  try {
+    const EJ = await cargarExcelJS();
+    let nodos = []; try { const { data } = await sb.from('estructura_nodos').select('clave, nombre, proyecto_id, activo').order('clave'); nodos = (data || []).filter(n => n.activo !== false); } catch (e) {}
+    const act = a => (a || []).filter(x => x.activo !== false);
+    const nomProy = id => ((proyectos || []).find(p => p.id === id) || {}).nombre || '';
+    const listas = {
+      empresa: act(empresas).map(e => e.nombre),
+      proyecto: act(proyectos).map(p => p.nombre),
+      nivel: nodos.map(n => `${n.clave} ${n.nombre}`),
+      registro: act(registrosPatronales).map(r => r.registro_patronal),
+      puesto: act(catalogosData.puestos).map(x => x.nombre), area: act(catalogosData.areas).map(x => x.nombre), departamento: act(catalogosData.departamentos).map(x => x.nombre),
+      localidad: act(catalogosData.localidades).map(x => x.nombre), centro: act(catalogosData.centros_costo).map(x => x.nombre),
+      tipo: IMP_TIPOS_EMPLEADO, turno: IMP_TURNOS,
+      tt: IMP_IMSS_OPC.tt.map(o => o.join(' - ')), ts: IMP_IMSS_OPC.ts.map(o => o.join(' - ')), jo: IMP_IMSS_OPC.jo.map(o => o.join(' - ')),
+      fp: act(clasificaciones).map(c => c.nombre), per: act(periodicidades).map(x => x.nombre), mod: ['Bruto', 'Neto']
+    };
+    const deLista = c => c.clave === 'fp1' || c.clave === 'fp2' ? 'fp' : /^per\d$/.test(c.clave) ? 'per' : /^mod\d$/.test(c.clave) ? 'mod' : c.clave;
+    const wb = new EJ.Workbook(); wb.creator = 'BeeHuman';
+    const ws = wb.addWorksheet('Personal', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const ls = wb.addWorksheet('Listas', { state: 'hidden' });
+    const col = n => { let t = ''; n++; while (n) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26); } return t; };
+    const rangos = {}; let k = 0;
+    Object.entries(listas).forEach(([clave, vals]) => { if (!vals.length) return; ls.getCell(1, k + 1).value = clave; vals.forEach((v, r) => { ls.getCell(r + 2, k + 1).value = v; }); rangos[clave] = `Listas!$${col(k)}$2:$${col(k)}$${vals.length + 1}`; k++; });
+    ws.columns = IMP_COLUMNAS.map(c => ({ header: c.titulo, key: c.clave, width: Math.max(14, c.titulo.length + 4) }));
+    const cab = ws.getRow(1); cab.font = { bold: true, color: { argb: 'FF16264A' } }; cab.height = 22;
+    IMP_COLUMNAS.forEach((c, j) => { const cel = cab.getCell(j + 1); cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.obligatoria ? 'FFF5B400' : (['rfc', 'curp', 'nss', 'cp'].includes(c.clave) ? 'FFFFE8A3' : 'FFE5E9F1') } }; cel.alignment = { vertical: 'middle', wrapText: true };
+      if (['rfc', 'curp', 'nss', 'cp'].includes(c.clave)) cel.note = 'Punto amarillo: indispensable para timbrar (IMSS o tradicional). Puedes dejarlo vacío y completarlo después.'; });
+    const FILAS = 1000;
+    IMP_COLUMNAS.forEach((c, j) => {
+      const letra = col(j), lista = rangos[deLista(c)];
+      if (IMP_COLUMNAS_TEXTO.has(c.clave)) ws.getColumn(j + 1).numFmt = '@';
+      if (['inicio', 'vence', 'ingreso', 'antig'].includes(c.clave)) ws.getColumn(j + 1).numFmt = 'dd/mm/yyyy';
+      if (lista) for (let r = 2; r <= FILAS + 1; r++) ws.getCell(`${letra}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [lista], showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Valor fuera de la lista', error: 'Este valor no está en tus catálogos de BeeHuman. Puedes dejarlo; al importar te diremos si lo reconocemos.' };
+    });
+    const ins = wb.addWorksheet('Instrucciones'); ins.getColumn(1).width = 120;
+    [['Cómo llenar la plantilla'], [''],
+     ['• Una fila por persona. Encabezados amarillos = obligatorios (Nombres, Primer apellido y Empresa). Lo demás puedes dejarlo vacío y completarlo después en BeeHuman.'],
+     ['• Las columnas con flecha tienen una LISTA con tus catálogos de BeeHuman (empresas, proyectos, niveles, puestos, formas de pago, periodicidades…). Elige de la lista.'],
+     ['• RFC, CURP, NSS y CP fiscal (encabezado amarillo claro) son indispensables para timbrar. Están en formato texto: no pierden los ceros.'],
+     ['• Nivel de estructura: el nivel donde trabaja la persona (por ejemplo «1.2 CDMX»). Al importar, BeeHuman la coloca en ese nivel.'],
+     ['• Fechas en DD/MM/AAAA. Importes con punto decimal (450.50).'],
+     ['• Salario diario: si no tienes el SDI, BeeHuman lo calcula con prestaciones de ley según la antigüedad.'],
+     ['• Formas de pago: hasta DOS por persona, en la MISMA fila (Forma de pago 1, Periodicidad 1, Modalidad 1, Importe 1 y lo mismo con 2). Una tercera se agrega después en su ficha.'],
+     ['• Modalidad: «Bruto» = el importe antes de impuestos; «Neto» = lo que recibe el trabajador.'],
+     ['• Carga inicial: si no tienes la Fecha de ingreso, la persona se crea igual y queda pendiente de completar.']
+    ].forEach((t, r) => { const c = ins.getCell(r + 1, 1); c.value = t[0]; if (r === 0) c.font = { bold: true, size: 14 }; c.alignment = { wrapText: true }; });
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'plantilla_importacion_personal.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) { console.error(e); return impDescargarPlantillaSimple(); }
+}
+// Respaldo sin listas (si ExcelJS no carga).
+async function impDescargarPlantillaSimple(){
   try {
     const X = await cargarXlsxNOI();
     const ws = {}; const filasTexto = 500;

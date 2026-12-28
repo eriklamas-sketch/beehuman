@@ -1875,7 +1875,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
           </div>
           <div></div>
         </div>
-        <div class="grid">
+        <div class="grid3">
           <div>
             <label>Coordinador a cargo</label>
             <div class="checks" style="margin-bottom:8px;">
@@ -1886,6 +1886,7 @@ body.rol-consulta #panel-lista .per-kpi{border-right:0}
             <input id="f-coordinador-externo" type="text" placeholder="Nombre del coordinador externo" style="display:none;margin-top:8px;">
           </div>
           <div><label>Jefe directo</label><select id="f-jefe"></select></div>
+          <div></div>
         </div>
 
         <h4 class="alta-subtitle">Clasificación organizacional</h4>
@@ -8149,15 +8150,15 @@ async function guardarEmpresa(){
 
   const campos = {
     nombre,
-    razon_social: document.getElementById('em-razon-social').value.trim() || null,
+    razon_social: document.getElementById('em-razon-social').value.trim().toUpperCase() || null,
     rfc: rfcParaGuardar,
     codigo_postal: document.getElementById('em-cp').value.trim() || null,
-    estado: document.getElementById('em-estado').value.trim() || null,
-    municipio: document.getElementById('em-municipio').value.trim() || null,
-    colonia: document.getElementById('em-colonia').value.trim() || null,
-    calle: document.getElementById('em-calle').value.trim() || null,
-    numero_exterior: document.getElementById('em-numext').value.trim() || null,
-    numero_interior: document.getElementById('em-numint').value.trim() || null
+    estado: document.getElementById('em-estado').value.trim().toUpperCase() || null,
+    municipio: document.getElementById('em-municipio').value.trim().toUpperCase() || null,
+    colonia: document.getElementById('em-colonia').value.trim().toUpperCase() || null,
+    calle: document.getElementById('em-calle').value.trim().toUpperCase() || null,
+    numero_exterior: document.getElementById('em-numext').value.trim().toUpperCase() || null,
+    numero_interior: document.getElementById('em-numint').value.trim().toUpperCase() || null
   };
 
   btn.disabled = true;
@@ -8761,7 +8762,7 @@ document.addEventListener('wheel', e => { const el = document.activeElement; if 
     const ids = ['rfc', 'curp', 'nss', 'cp-fiscal'].map(x => document.getElementById(pre + '-' + x)).filter(Boolean);
     ids.forEach(inp => { const lab = inp.parentElement.querySelector('label'); if (lab && !lab.querySelector('.punto-timbrar')) { lab.innerHTML = '<span class="punto-timbrar" title="Indispensable para timbrar"></span>' + lab.innerHTML.replace(/\s*\(opcional\)/i, ''); } });
     // Leyenda discreta junto al título de la sección (no en medio del formulario).
-    if (ids[0]) { const sec = ids[0].closest('.detail-section, section, .card'); const tit = sec && sec.querySelector('h2, h3');
+    if (ids[0]) { const sec = pre === 'f' ? ids[0].closest('.card') : ids[0].closest('.detail-section, section, .card'); const tit = sec && sec.querySelector(pre === 'f' ? ':scope > h2' : 'h2, h3');
       if (tit && !tit.querySelector('.leyenda-timbrar')) { tit.style.display = 'flex'; tit.style.alignItems = 'baseline'; tit.style.flexWrap = 'wrap'; tit.style.gap = '6px 14px';
         tit.insertAdjacentHTML('beforeend', '<span class="leyenda-timbrar" title="Si tendrá esquema IMSS o tradicional, complétalos: los necesitas para timbrar su recibo. Puedes guardar sin ellos y completarlos después."><span class="punto-timbrar"></span>Indispensable para timbrar (IMSS o tradicional) · puedes guardar sin ellos</span>'); } }
   });

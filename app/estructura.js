@@ -523,7 +523,7 @@
   }
 
   // ------------------------------------------------------------------ pendientes de vincular
-  const filtroPend = { estado: 'pendiente', texto: '' };
+  const filtroPend = { estado: 'pendiente', texto: '' }; let ultimosDescartes = [];
   function pintarPendientes() {
     const pers = (typeof personal !== 'undefined' ? personal : []).filter((p) => !p.fecha_baja);
     const lista = D.pendientes.filter((p) => (filtroPend.estado === 'todos' || p.estado === filtroPend.estado) && (!filtroPend.texto || p.texto.includes(filtroPend.texto.toUpperCase())));
@@ -536,18 +536,21 @@
       <p class="est-ayuda">Se importaron sin empresa porque el archivo no la traía o porque la empresa del archivo no está registrada en Empresas. Elige la empresa; si es nueva, regístrala primero en Empresas y aquí aparecerá para ligarla. BeeHuman recordará la equivalencia para la próxima importación.</p>
       ${sinEmp.length ? `<table class="est-t"><thead><tr><th>Proyecto</th><th>Empresa en el archivo</th><th>Empresa operativa</th><th></th></tr></thead><tbody>${sinEmp.map((p) => { const sug = empPorTexto(p.empresa_pendiente); return `<tr><td>${esc(p.nombre)}</td><td>${esc(p.empresa_pendiente || '—')}</td><td><select data-pe-sel="${p.id}" style="margin:0"><option value="">— Elige —</option>${D.empresas.filter((e) => e.activo !== false).map((e) => `<option value="${e.id}"${sug && sug.id === e.id ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></td><td>${esAdmin() ? `<button type="button" class="est-btn" data-pe-ok="${p.id}">Guardar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="est-ok">Todos los proyectos tienen empresa operativa.</p>'}</div>
       <div class="est-card"><h3>Personas por vincular</h3>
-      <p class="est-ayuda">Trabajadores y responsables que venían en un archivo sin ficha en BeeHuman. Se conservan con su nivel, sus filas originales y su localidad. Al vincularlos con su ficha se crea su asignación (o su responsabilidad) en ese nivel. No cuentan en el HC hasta que se vinculan. Descartar no borra: queda con el motivo.</p>
+      <p class="est-ayuda">Trabajadores y responsables que venían en un archivo sin ficha en BeeHuman. Se conservan con su nivel, sus filas originales y su localidad. Al vincularlos con su ficha se crea su asignación (o su responsabilidad) en ese nivel. No cuentan en el HC hasta que se vinculan. Si la persona todavía no tiene ficha (por ejemplo, viene en una nómina que aún no cargas), déjala pendiente. Descartar no borra y se puede deshacer.</p>
       <div class="est-fil"><select id="pd-est" style="width:auto"><option value="pendiente"${filtroPend.estado === 'pendiente' ? ' selected' : ''}>Pendientes</option><option value="vinculado"${filtroPend.estado === 'vinculado' ? ' selected' : ''}>Vinculados</option><option value="descartado"${filtroPend.estado === 'descartado' ? ' selected' : ''}>Descartados</option><option value="todos"${filtroPend.estado === 'todos' ? ' selected' : ''}>Todos</option></select>
         <input id="pd-txt" placeholder="Buscar texto…" value="${esc(filtroPend.texto)}" style="max-width:220px;margin:0">
         ${exactos.length ? `<button type="button" class="est-btn pri" id="pd-exactos">Vincular las ${exactos.length} coincidencias exactas</button>` : ''}
+        <button type="button" class="est-btn" id="pd-des-sel" style="display:none">Descartar seleccionadas</button>
         <label style="font-size:12px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="pd-cp" style="width:auto;margin:0"> Si ya tiene principal en otro nivel, cerrarla</label></div>
       <div class="est-msg" id="pd-msg"></div>
       ${pers.length ? '' : '<div class="est-msg info" style="display:block">Todavía no hay personal en este cliente: carga el personal (layout o alta individual) y vuelve aquí para vincular.</div>'}
-      <div style="overflow:auto;max-height:65vh"><table class="est-t"><thead><tr><th>Nivel</th><th>Texto original</th><th>Rol</th><th>Filas del archivo</th><th class="n">HC fuente</th><th>Localidad</th><th>Vincular con / estado</th></tr></thead><tbody>
-      ${lista.map((p) => { const s2 = sug.get(p.id) || []; return `<tr><td>${esc(etiquetaNodo(p.nodo_id))}</td><td><b>${esc(p.texto)}</b></td><td>${p.rol === 'responsable' ? 'Responsable' + (p.tambien_trabaja ? ' (también trabaja)' : '') : 'Trabajador'}</td><td>${esc((p.filas || []).join(', '))}</td><td class="n">${p.hc_fuente ?? ''}</td><td>${esc(loc(p.localidad_id) || '')}</td>
+      <div style="overflow:auto;max-height:65vh"><table class="est-t"><thead><tr><th style="width:28px">${lista.some((p) => p.estado === 'pendiente') ? '<input type="checkbox" id="pd-todos" title="Seleccionar todas las visibles" style="width:auto;margin:0">' : ''}</th><th>Nivel</th><th>Texto original</th><th>Rol</th><th>Filas del archivo</th><th class="n">HC fuente</th><th>Localidad</th><th>Vincular con / estado</th></tr></thead><tbody>
+      ${lista.map((p) => { const s2 = sug.get(p.id) || []; return `<tr><td>${p.estado === 'pendiente' ? `<input type="checkbox" data-pd-chk="${p.id}" style="width:auto;margin:0">` : ''}</td><td>${esc(etiquetaNodo(p.nodo_id))}</td><td><b>${esc(p.texto)}</b></td><td>${p.rol === 'responsable' ? 'Responsable' + (p.tambien_trabaja ? ' (también trabaja)' : '') : 'Trabajador'}</td><td>${esc((p.filas || []).join(', '))}</td><td class="n">${p.hc_fuente ?? ''}</td><td>${esc(loc(p.localidad_id) || '')}</td>
         <td>${p.estado === 'pendiente' ? `<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-pd-sel="${p.id}" style="margin:0;min-width:220px"><option value="">— Elige la ficha —</option>${s2.map((x) => `<option value="${x.persona.id}">${esc(x.persona.nombre_completo)}${x.exacto ? ' (exacta)' : ` (${x.comunes} palabra(s))`}</option>`).join('')}${s2.length ? '<option disabled>──────────</option>' : ''}${pers.filter((x) => !s2.some((y) => y.persona.id === x.id)).map((x) => `<option value="${x.id}">${esc(x.nombre_completo)}</option>`).join('')}</select><button type="button" class="est-btn" data-pd-vin="${p.id}">Vincular</button><button type="button" class="est-btn" data-pd-des="${p.id}">Descartar</button></span>`
-          : p.estado === 'vinculado' ? `<span class="est-ok">Vinculado con ${esc((pers.find((x) => x.id === p.personal_id) || {}).nombre_completo || 'ficha')}</span>` : `<span class="est-her">Descartado: ${esc(p.motivo || '')}</span>`}</td></tr>`; }).join('') || '<tr><td colspan="7">Sin registros.</td></tr>'}</tbody></table></div></div>`;
+          : p.estado === 'vinculado' ? `<span class="est-ok">Vinculado con ${esc((pers.find((x) => x.id === p.personal_id) || {}).nombre_completo || 'ficha')}</span>` : `<span style="display:flex;gap:8px;align-items:center"><span class="est-her">Descartado${p.motivo && p.motivo !== 'Descartado sin motivo' ? ': ' + esc(p.motivo) : ''}</span><button type="button" class="est-btn" data-pd-res="${p.id}">Restaurar</button></span>`}</td></tr>`; }).join('') || '<tr><td colspan="8">Sin registros.</td></tr>'}</tbody></table></div></div>`;
     $('pd-est').onchange = (e) => { filtroPend.estado = e.target.value; pintarPendientes(); };
+    const contarSel = () => { const n = document.querySelectorAll('[data-pd-chk]:checked').length; const b = $('pd-des-sel'); b.style.display = n ? '' : 'none'; b.textContent = `Descartar seleccionadas (${n})`; };
+    $('est-cuerpo').onchange = (e) => { if (e.target.id === 'pd-todos') document.querySelectorAll('[data-pd-chk]').forEach((c) => { c.checked = e.target.checked; }); if (e.target.id === 'pd-todos' || e.target.matches('[data-pd-chk]')) contarSel(); };
     $('pd-txt').onchange = (e) => { filtroPend.texto = e.target.value.trim(); pintarPendientes(); };
     const resolver = async (id, accion, personaId, motivo) => {
       const { error } = await sb.rpc('estructura_resolver_pendiente', { p_id: id, p_accion: accion, p_personal: personaId || null, p_cerrar_principal: $('pd-cp').checked, p_reemplazar: false, p_motivo: motivo || null, p_desde: hoy() });
@@ -569,12 +572,20 @@
         const er = await resolver(bv.dataset.pdVin, 'vincular', sel); if (er) return msg('pd-msg', 'No se vinculó: ' + textoError(er), 'err');
         await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Vinculado: se creó su asignación en el nivel.', 'ok'); return;
       }
-      if (bd) {
-        const fila = bd.closest('tr'); if (!fila.querySelector('.pd-mot')) { bd.insertAdjacentHTML('beforebegin', '<input class="pd-mot" placeholder="Motivo para descartar" style="margin:0;max-width:200px">'); bd.textContent = 'Confirmar descarte'; return; }
-        const mot = fila.querySelector('.pd-mot').value.trim(); if (!mot) return msg('pd-msg', 'Escribe el motivo para descartar.', 'err');
-        const er = await resolver(bd.dataset.pdDes, 'descartar', null, mot); if (er) return msg('pd-msg', 'No se descartó: ' + textoError(er), 'err');
-        await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Descartado (queda en el registro con el motivo).', 'ok'); return;
-      }
+      // Descartar es un toque (sin motivo obligatorio) y se puede deshacer.
+      const descartar = async (ids) => {
+        let ok2 = 0; const errs = [];
+        for (const id of ids) { const er = await resolver(id, 'descartar'); if (er) errs.push(textoError(er)); else ok2++; }
+        ultimosDescartes = ids;
+        await recargarSilencioso(); pintarPendientes();
+        msg('pd-msg', `${ok2 === 1 ? 'Descartada 1 persona' : `Descartadas ${ok2} personas`}.` + (errs.length ? ` ${errs.length} no se pudieron: ${errs[0]}` : ''), errs.length ? 'err' : 'ok');
+        const m = $('pd-msg'); if (ok2) { m.insertAdjacentHTML('beforeend', ' <a href="#" id="pd-deshacer" style="font-weight:700">Deshacer</a>'); }
+      };
+      if (bd) return descartar([bd.dataset.pdDes]);
+      if (e.target.id === 'pd-des-sel') return descartar([...document.querySelectorAll('[data-pd-chk]:checked')].map((c) => c.dataset.pdChk));
+      if (e.target.id === 'pd-deshacer') { e.preventDefault(); const ids = ultimosDescartes; ultimosDescartes = []; for (const id of ids) await resolver(id, 'restaurar'); await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Listo: se deshizo el descarte.', 'ok'); return; }
+      const br = e.target.closest('[data-pd-res]');
+      if (br) { const er = await resolver(br.dataset.pdRes, 'restaurar'); if (er) return msg('pd-msg', 'No se restauró: ' + textoError(er), 'err'); await recargarSilencioso(); pintarPendientes(); msg('pd-msg', 'Restaurada: vuelve a estar pendiente de vincular.', 'ok'); return; }
       if (e.target.id === 'pd-exactos') {
         let ok2 = 0; const errs = [];
         for (const [id, s2] of exactos) { const er = await resolver(id, 'vincular', s2[0].persona.id); if (er) errs.push(textoError(er)); else ok2++; }

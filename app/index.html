@@ -7102,6 +7102,24 @@ const ESTADOS_MEXICO = [
   'Sinaloa','Sonora','Tabasco','Tamaulipas','Tlaxcala','Veracruz','Yucatán','Zacatecas'
 ];
 
+// Ejercicio (29-dic, Erik): abreviaturas y variantes se convierten al nombre oficial.
+// «CDMX», «D.F.», «Distrito Federal» → Ciudad de México; «Edo. Mex.», «EDOMEX», «Estado de México» → México;
+// «NL» → Nuevo León; sin importar mayúsculas, acentos, puntos ni espacios. Devuelve null si no lo reconoce.
+const ESTADOS_ALIAS = {
+  cdmx:'Ciudad de México', df:'Ciudad de México', distritofederal:'Ciudad de México', mexicodf:'Ciudad de México', ciudaddemexico:'Ciudad de México', cdmexico:'Ciudad de México', cddemexico:'Ciudad de México', ciudadmexico:'Ciudad de México', cdmex:'Ciudad de México',
+  edomex:'México', edomx:'México', edodemexico:'México', estadodemexico:'México', mex:'México', mexico:'México', emex:'México',
+  ags:'Aguascalientes', bc:'Baja California', bajacalifornianorte:'Baja California', bcn:'Baja California', bcs:'Baja California Sur', camp:'Campeche', chis:'Chiapas', chih:'Chihuahua',
+  coah:'Coahuila', coahuiladezaragoza:'Coahuila', col:'Colima', dgo:'Durango', gto:'Guanajuato', gro:'Guerrero', hgo:'Hidalgo', jal:'Jalisco',
+  mich:'Michoacán', michoacandeocampo:'Michoacán', mor:'Morelos', nay:'Nayarit', nl:'Nuevo León', oax:'Oaxaca', pue:'Puebla', qro:'Querétaro', queretarodearteaga:'Querétaro',
+  qroo:'Quintana Roo', qr:'Quintana Roo', slp:'San Luis Potosí', sin:'Sinaloa', son:'Sonora', tab:'Tabasco', tamps:'Tamaulipas', tamp:'Tamaulipas', tlax:'Tlaxcala',
+  ver:'Veracruz', veracruzdeignaciodelallave:'Veracruz', yuc:'Yucatán', zac:'Zacatecas'
+};
+function claveEstado(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, ''); }
+function normalizarEstado(valor){
+  const k = claveEstado(valor); if (!k) return null;
+  return ESTADOS_MEXICO.find(e => claveEstado(e) === k) || ESTADOS_ALIAS[k] || null;
+}
+
 // Llena el <select> de estado con el catálogo cerrado. Si el valor
 // actualmente guardado no coincide (sin distinguir mayúsculas/espacios)
 // con ninguna entidad del catálogo, se agrega como opción adicional
@@ -7112,7 +7130,7 @@ function fillSelectEstado(sel, valorActual){
   // Coincidencia sin distinguir mayúsculas/minúsculas: "morelos" y "Morelos"
   // son la misma entidad. Si coincide, se selecciona la grafía oficial
   // (esto solo se guarda si el usuario efectivamente da clic en Guardar).
-  const canonico = val ? ESTADOS_MEXICO.find(e => e.toLowerCase() === val.toLowerCase()) : null;
+  const canonico = normalizarEstado(val);
   let opciones = ESTADOS_MEXICO.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`);
   if (val && !canonico) {
     opciones.unshift(`<option value="${escapeHtml(val)}">${escapeHtml(val)} (valor histórico, corrígelo si quieres)</option>`);
